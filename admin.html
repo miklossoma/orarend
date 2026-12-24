@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Belgyógyászat 5. év – szervezői oldal</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="bar"><h1>Szervezői oldal</h1></div></header>
+<main>
+  <h2>1. Excel ellenőrzése és titkosítása</h2>
+  <input type="file" id="file" accept=".xlsx">
+  <div id="report"></div>
+  <p><input id="pw" type="text" autocomplete="off" autocapitalize="none" placeholder="Jelszó (legalább 12 karakter)" style="width:100%;padding:10px;font:inherit"></p>
+  <button id="enc" class="primary">Titkosított órarend letöltése (orarend.enc)</button>
+  <p class="empty">A letöltött orarend.enc fájlt töltsd fel a tárhelyre. Magát az Excelt soha ne töltsd fel. Ha a jelszót megváltoztatod, a hallgatóknak az újat kell beírniuk.</p>
+  <h2>2. QR-kód a hallgatóknak</h2>
+  <input id="url" type="url" style="width:100%;padding:10px;font:inherit">
+  <p><canvas id="qr" style="max-width:100%;width:300px"></canvas></p>
+  <p id="warn" class="empty"></p>
+  <button id="dl" class="primary">QR-kód letöltése (PNG)</button>
+</main>
+<script src="vendor/read-excel-file.min.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script src="common.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let checked = null;
+$('enc').onclick = async () => {
+  const pw = $('pw').value.trim();
+  if (!checked) return alert('Előbb válassz ki egy olvasható Excel-fájlt.');
+  if (pw.length < 12) return alert('A jelszó legyen legalább 12 karakter.');
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(await encryptFile(await checked.arrayBuffer(), pw));
+  link.download = 'orarend.enc'; link.click();
+};
+$('file').onchange = async e => {
+  checked = null;
+  const f = e.target.files[0]; if (!f) return;
+  const out = $('report'); out.textContent = 'Ellenőrzés…';
+  try {
+    const d = await readTimetable(f);
+    if (d.events.length) checked = f;
+    const lines = [`Beolvasott órák: ${d.events.length}`, `Csoportok: ${d.groups.join(', ') || '–'}`,
+      d.errors.length ? `Hibák (${d.errors.length}) – ezek a sorok nem jelennek meg:` : 'Nincs hiba.', ...d.errors];
+    out.replaceChildren(...lines.map(t => Object.assign(document.createElement('p'), { textContent: t })));
+  } catch (err) { out.textContent = 'A fájl nem olvasható: ' + err.message; }
+};
+function draw() {
+  const url = $('url').value.trim(), q = qrcode(0, 'M');
+  q.addData(encodeURI(url)); q.make();
+  const n = q.getModuleCount(), s = 16, m = 4, c = $('qr'), x = c.getContext('2d');
+  c.width = c.height = (n + 2*m) * s;
+  x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#000';
+  for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) x.fillRect((k+m)*s, (r+m)*s, s, s);
+  $('warn').textContent = url.startsWith('https://') ? '' : 'Figyelem: a telefonos telepítéshez nyilvános https:// cím kell.';
+}
+$('url').value = new URL('./', location.href).href;
+$('url').oninput = draw; draw();
+$('dl').onclick = () => { const a = document.createElement('a'); a.href = $('qr').toDataURL('image/png'); a.download = 'orarend-qr.png'; a.click(); };
+</script>
+</body>
+</html>

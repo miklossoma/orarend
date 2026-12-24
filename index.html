@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#232F61">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Belgyógy. 5">
+<title>Belgyógyászat 5. év</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/app-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="bar"><div class="titles"><h1>Belgyógyászat 5. év</h1><span id="block" hidden></span></div>
+    <button id="groupsBtn" class="ghost">Csoportom</button></div>
+  <nav id="tabs">
+    <button data-view="day">Napi</button><button data-view="week">Heti</button><button data-view="month">Havi</button>
+  </nav>
+  <div id="pager"><button id="prev" aria-label="Előző">‹</button><button id="range" title="Ugrás a mai napra"></button><button id="next" aria-label="Következő">›</button></div>
+</header>
+<main>
+  <div id="install" hidden></div>
+  <p id="status">Betöltés…</p>
+  <section id="lock" hidden>
+    <h2>Add meg a jelszót</h2>
+    <p>A jelszót az oktatásszervezőtől kaptad. Elég egyszer beírni.</p>
+    <form id="lockForm">
+      <input id="password" type="password" required autocomplete="current-password" autocapitalize="none" autocorrect="off" aria-label="Jelszó">
+      <p id="lockError" role="alert"></p>
+      <button class="primary">Belépés</button>
+    </form>
+  </section>
+  <section id="picker" hidden>
+    <h2>Melyik csoportokba tartozol?</h2>
+    <p>Jelöld be mindet (évfolyam, szeminárium, gyakorlat).</p>
+    <div id="groupList"></div>
+    <button id="save" class="primary">Mentés</button>
+  </section>
+  <div id="list"></div>
+</main>
+<dialog id="detail"></dialog>
+<dialog id="map"></dialog>
+<script src="vendor/read-excel-file.min.js"></script>
+<script src="common.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

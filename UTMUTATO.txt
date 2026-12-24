@@ -1,0 +1,18 @@
+BELGYÓGYÁSZAT 5. ÉV – APP – ÚTMUTATÓ
+
+1) Adatok és jelszó: az orarend.enc a titkosított blokk4 órarend. Új vagy javított Excel esetén nyisd meg a <cím>/admin.html oldalt, válaszd ki az Excelt, írd be a jelszót, töltsd le az orarend.enc fájlt, és ezt töltsd fel a tárhelyre. Az .xlsx fájlt NE töltsd fel. A jelszót ne tedd a tárhelyre.
+
+2) Közzététel (egyik a kettő közül)
+   a) Netlify: https://app.netlify.com/drop – húzd rá az orarend-app mappát. Regisztrálj, hogy az oldal megmaradjon.
+   b) GitHub Pages: hozz létre egy nyilvános repót, töltsd fel a mappa TARTALMÁT, majd Settings > Pages > Deploy from a branch.
+   Kapsz egy https:// címet.
+
+3) QR-kód: nyisd meg a <cím>/admin.html oldalt, töltsd le a QR-kódot.
+
+4) Hallgatók
+   iPhone: kamerával beolvasás > Safariban megnyílik > Megosztás > Főképernyőhöz adás > az ikonról megnyitva csoportválasztás.
+   Android: beolvasás > Chrome > "Alkalmazás telepítése" (vagy a menüben "Hozzáadás a kezdőképernyőhöz").
+
+Frissítés: csak az új orarend.enc fájlt töltsd fel.
+
+A jelszót add át a hallgatóknak (ne a QR-kód mellett, nyilvánosan). Aki ismeri, az látja az órarendet.
