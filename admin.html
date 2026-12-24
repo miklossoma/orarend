@@ -97,16 +97,32 @@ function listItems() {
 }
 $('mLoad').onclick = async () => {
   const pw = val('pw');
-  if (pw.length < 12) return alert('Írd be fent a jelszót.');
+  if (!pw) return alert('Írd be fent a jelszót.');
+  const get = async path => {
+    const res = await fetch(path, { cache: 'no-cache' });
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`${path} nem tölthető be (hibakód: ${res.status}).`);
+    return res.arrayBuffer();
+  };
   try {
-    const xlsx = await fetchDecrypted('orarend.enc', pw);
-    const list = await fetchDecrypted('anyagok.enc', pw);
+    const timetable = await get('orarend.enc');
+    if (!timetable) return alert('Az orarend.enc nincs fent a tárhelyen. Fent készítsd el az Excelből, és töltsd fel.');
+    let xlsx;
+    try { xlsx = await decryptFile(timetable, pw); }
+    catch { return alert('Ez a jelszó nem nyitja a tárhelyen lévő orarend.enc fájlt. Írd be azt, amellyel az készült, vagy fent készíts új orarend.enc fájlt, és töltsd fel.'); }
+    const listFile = await get('anyagok.enc');
+    let list = [];
+    if (listFile) {
+      try { list = JSON.parse(await (await decryptFile(listFile, pw)).text()); }
+      catch {
+        if (!confirm('A jelszó jó az órarendhez, de az anyagok.enc más jelszóval készült. Kezdesz új, ÜRES listát? (A régi anyagokat újra fel kell venni. Ha tudod a régi jelszót, válaszd a Mégse gombot.)')) return;
+      }
+    }
     const titles = [...new Set((await readTimetable(xlsx)).events.map(e => e.title))].filter(t => t !== 'Ebédszünet').sort((a,b) => a.localeCompare(b, 'hu'));
-    items = list ? JSON.parse(await list.text()) : [];
-    mPw = pw;
+    items = list; mPw = pw;
     $('mTitle').replaceChildren(new Option('Általános (nem kötődik órához)', ''), new Option('TÉTELSOR', '#tetelsor'), ...titles.map(t => new Option(t, t)));
     $('mForm').hidden = false; listItems();
-  } catch { alert('Nem sikerült a betöltés. Ellenőrizd a jelszót.'); }
+  } catch (err) { alert('Nem sikerült a betöltés: ' + err.message); }
 };
 $('mAdd').onclick = async () => {
   const name = val('mName'), url = val('mUrl'), file = $('mFile').files[0], text = val('mText');

@@ -51,11 +51,15 @@ let materials = [], blobUrls = [];
 const TOPICS = '#tetelsor';
 const materialsFor = title => materials.filter(m => m.title === title);
 
+let materialsError = '';
 async function loadMaterials() {
-  try {
-    const res = await fetch('anyagok.enc', { cache: 'no-cache' });
-    materials = res.ok ? JSON.parse(await (await decryptFile(await res.arrayBuffer(), store.get(PW))).text()) : [];
-  } catch { materials = []; }
+  materials = []; materialsError = '';
+  let res;
+  try { res = await fetch('anyagok.enc', { cache: 'no-cache' }); }
+  catch { materialsError = 'Az anyaglista most nem tölthető be (nincs internet?).'; return; }
+  if (!res.ok) { materialsError = `Az anyagok.enc fájl nincs fent a tárhelyen (hibakód: ${res.status}).`; return; }
+  try { materials = JSON.parse(await (await decryptFile(await res.arrayBuffer(), store.get(PW))).text()); }
+  catch { materialsError = 'Az anyagok.enc más jelszóval készült, mint az órarend, vagy sérült.'; }
 }
 
 // PDF megjelenítése az appon belül; az oldalak görgetéskor rajzolódnak ki
@@ -84,6 +88,7 @@ async function pdfView(blob) {
 }
 
 function renderTopics() {
+  if (materialsError) return $('list').append(el('p', 'err', materialsError));
   const list = materialsFor(TOPICS);
   if (!list.length) return $('list').append(el('p', 'empty', 'A tételsor még nincs feltöltve.'));
   const box = el('section', 'matbox');
@@ -157,6 +162,7 @@ function materialButton(title) {
 }
 
 function renderMaterials() {
+  if (materialsError) return $('list').append(el('p', 'err', materialsError));
   const titles = [...new Set(materials.map(m => m.title))].filter(t => t !== TOPICS).sort((a,b) => a.localeCompare(b, 'hu'));
   for (const t of titles) {
     const box = el('section', 'matbox');
