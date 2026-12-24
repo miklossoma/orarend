@@ -1,7 +1,7 @@
 const $ = id => document.getElementById(id);
 const KEY = 'orarend.groups', VIEW = 'orarend.view';
 const store = { get(k){ try { return localStorage.getItem(k) } catch { return null } }, set(k,v){ try { localStorage.setItem(k,v) } catch {} } };
-let data, mine = [], view = ['day','week','month'].includes(store.get(VIEW)) ? store.get(VIEW) : 'day', cursor;
+let data, mine = [], view = ['day','week','month','materials'].includes(store.get(VIEW)) ? store.get(VIEW) : 'day', cursor;
 
 const parse = s => new Date(s + 'T12:00:00');
 const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -46,6 +46,69 @@ function mapButton(place) {
   return m;
 }
 
+// Segédanyagok: az anyagok.enc lista, a fájlok a-<azonosító>.enc néven
+let materials = [], blobUrls = [];
+const materialsFor = title => materials.filter(m => m.title === title);
+
+async function loadMaterials() {
+  try {
+    const res = await fetch('anyagok.enc', { cache: 'no-cache' });
+    materials = res.ok ? JSON.parse(await (await decryptFile(await res.arrayBuffer(), store.get(PW))).text()) : [];
+  } catch { materials = []; }
+}
+
+function materialRow(m) {
+  const row = el('div', 'material');
+  row.append(el('strong', '', m.name));
+  if (m.url) {
+    if (!/^https?:\/\//i.test(m.url)) return row;
+    const a = el('a', 'link', 'Link megnyitása'); a.href = m.url; a.target = '_blank'; a.rel = 'noopener';
+    row.append(a); return row;
+  }
+  const kind = m.mime.split('/')[0];
+  const b = el('button', 'show', `${{ video:'Videó lejátszása', audio:'Hang lejátszása' }[kind] || 'Fájl megnyitása'} (${(m.size/1048576).toFixed(1)} MB)`);
+  b.onclick = async () => {
+    b.disabled = true; b.textContent = 'Betöltés…';
+    try {
+      const res = await fetch(m.file);
+      if (!res.ok) throw new Error();
+      const blob = new Blob([await decryptFile(await res.arrayBuffer(), store.get(PW))], { type: m.mime });
+      const url = URL.createObjectURL(blob); blobUrls.push(url);
+      let view;
+      if (kind === 'video' || kind === 'audio') { view = el(kind); view.controls = true; view.playsInline = true; view.src = url; }
+      else if (kind === 'image') { view = el('img'); view.src = url; view.alt = m.name; }
+      else if (m.mime === 'text/plain') view = el('pre', '', await blob.text());
+      const a = el('a', 'link', 'Mentés / megnyitás'); a.href = url; a.download = m.filename;
+      b.replaceWith(...(view ? [view, a] : [a]));
+    } catch { b.disabled = false; b.textContent = 'Nem sikerült, próbáld újra'; }
+  };
+  row.append(b); return row;
+}
+
+function showMaterials(title) {
+  const d = $('materials'), close = el('button', 'primary', 'Bezárás');
+  close.onclick = () => d.close();
+  d.onclose = () => { d.replaceChildren(); };
+  d.replaceChildren(el('h3', '', title), ...materialsFor(title).map(materialRow), close);
+  d.showModal();
+}
+
+function materialButton(title) {
+  const n = materialsFor(title).length, b = el('button', 'show', `📎 Anyagok (${n})`);
+  b.onclick = ev => { ev.stopPropagation(); showMaterials(title); };
+  return b;
+}
+
+function renderMaterials() {
+  const titles = [...new Set(materials.map(m => m.title))].sort((a,b) => a.localeCompare(b, 'hu'));
+  for (const t of titles) {
+    const box = el('section', 'matbox');
+    box.append(el('h2', '', t || 'Általános segédanyagok'), ...materialsFor(t).map(materialRow));
+    $('list').append(box);
+  }
+  if (!titles.length) $('list').append(el('p', 'empty', 'Még nincs feltöltött segédanyag.'));
+}
+
 const typeClass = e => ({ 'előadás':'lec', 'szeminárium':'sem', 'gyakorlat':'lab' }[e.type.toLocaleLowerCase('hu')] || '');
 const groupText = e => e.groupText || e.groups.join(', ');
 
@@ -58,6 +121,7 @@ function showDetail(e) {
     if (value) { const p = el('p'); p.append(el('span','label',label+': '), value); d.append(p); }
   if (e.link) { const l = el('a', 'link', 'Csatlakozás (Zoom)'); l.href = e.link; l.target = '_blank'; l.rel = 'noopener'; d.append(l); }
   if (locate(e.place)) d.append(mapButton(e.place));
+  if (materialsFor(e.title).length) { const b = materialButton(e.title); b.addEventListener('click', () => d.close()); d.append(b); }
   d.append(close); d.showModal();
 }
 
@@ -68,6 +132,7 @@ function item(e, cls) {
   body.append(el('strong', '', e.title), el('small', '', [e.place, e.teachers.join(', ')].filter(Boolean).join(' · ')));
   b.append(el('span', 'time', cls === 'row' ? `${e.start}\n${e.end}` : `${e.start}–${e.end}`), body);
   if (locate(e.place)) body.append(mapButton(e.place));
+  if (materialsFor(e.title).length) body.append(materialButton(e.title));
   b.onclick = () => showDetail(e);
   return b;
 }
@@ -97,6 +162,7 @@ function render() {
   if (picking) return;
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.view === view));
   const events = myEvents(), today = iso(new Date());
+  if (view === 'materials') { $('pager').hidden = true; return renderMaterials(); }
   if (view === 'day') {
     $('range').textContent = fmt(cursor, { month:'long', day:'numeric', weekday:'long' });
     const list = events.filter(e => e.date === cursor);
@@ -210,6 +276,7 @@ function load() {
     if (!res.ok) throw new Error('Az órarend fájl nem található.');
     data = await readTimetable(await unlock(await res.arrayBuffer()));
     if (!data.events.length) throw new Error(data.errors[0] || 'Az órarend üres.');
+    await loadMaterials();
     $('status').hidden = true;
     $('block').textContent = data.block || ''; $('block').hidden = !data.block;
   })().finally(() => loading = null);

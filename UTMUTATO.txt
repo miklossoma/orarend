@@ -16,3 +16,5 @@ BELGYÓGYÁSZAT 5. ÉV – APP – ÚTMUTATÓ
 Frissítés: csak az új orarend.enc fájlt töltsd fel.
 
 A jelszót add át a hallgatóknak (ne a QR-kód mellett, nyilvánosan). Aki ismeri, az látja az órarendet.
+
+Segédanyagok: <cím>/admin.html > jelszó > Segédanyagok betöltése > hozzáadás > Lista letöltése. Az anyagok.enc és az a-....enc fájlokat töltsd fel a tárhely gyökerébe. Ha a böngésző "anyagok (1).enc" néven menti, nevezd vissza anyagok.enc-re. Nagy videókat linkként adj meg.

@@ -14,6 +14,20 @@
   <p><input id="pw" type="text" autocomplete="off" autocapitalize="none" placeholder="Jelszó (legalább 12 karakter)" style="width:100%;padding:10px;font:inherit"></p>
   <button id="enc" class="primary">Titkosított órarend letöltése (orarend.enc)</button>
   <p class="empty">A letöltött orarend.enc fájlt töltsd fel a tárhelyre. Magát az Excelt soha ne töltsd fel. Ha a jelszót megváltoztatod, a hallgatóknak az újat kell beírniuk.</p>
+  <h2>Segédanyagok</h2>
+  <p class="empty">Először írd be fent a jelszót (ugyanazt, amivel az órarendet titkosítottad).</p>
+  <button id="mLoad" class="primary">Segédanyagok betöltése</button>
+  <div id="mForm" hidden>
+    <p><select id="mTitle" style="width:100%;padding:10px;font:inherit"></select></p>
+    <p><input id="mName" placeholder="Megnevezés (pl. Előadás diái)" style="width:100%;padding:10px;font:inherit"></p>
+    <p><input id="mUrl" type="url" placeholder="Link (https://…) – videóhoz ez ajánlott" style="width:100%;padding:10px;font:inherit"></p>
+    <p>vagy fájl (legfeljebb 24 MB): <input id="mFile" type="file"></p>
+    <button id="mAdd" class="primary">Hozzáadás</button>
+    <p id="mMsg" role="status"></p>
+    <div id="mList"></div>
+    <button id="mSave" class="primary">Lista letöltése (anyagok.enc)</button>
+    <p class="empty">Töltsd fel a GitHubra az anyagok.enc fájlt és az újonnan letöltött a-….enc fájlokat, a nevük változtatása nélkül. Ha jelszót cserélsz, a segédanyagokat újra fel kell venni.</p>
+  </div>
   <h2>2. QR-kód a hallgatóknak</h2>
   <input id="url" type="url" style="width:100%;padding:10px;font:inherit">
   <p><canvas id="qr" style="max-width:100%;width:300px"></canvas></p>
@@ -58,6 +72,59 @@ function draw() {
 $('url').value = new URL('./', location.href).href;
 $('url').oninput = draw; draw();
 $('dl').onclick = () => { const a = document.createElement('a'); a.href = $('qr').toDataURL('image/png'); a.download = 'orarend-qr.png'; a.click(); };
+</script>
+<script>
+let items = [], mPw = '';
+const val = id => $(id).value.trim();
+function save(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+}
+async function fetchDecrypted(path, pw) {
+  const res = await fetch(path, { cache: 'no-cache' });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error('nem tölthető be: ' + path);
+  return decryptFile(await res.arrayBuffer(), pw);
+}
+function listItems() {
+  $('mList').replaceChildren(...items.map(m => {
+    const p = document.createElement('p'), b = document.createElement('button');
+    b.textContent = 'Törlés';
+    b.onclick = () => { items = items.filter(x => x !== m); listItems(); $('mMsg').textContent = 'Törölve. Töltsd le újra a listát.' + (m.file ? ' A tárhelyről törölheted ezt is: ' + m.file : ''); };
+    p.append(`${m.title || 'Általános'}: ${m.name}${m.file ? ' (' + m.file + ')' : ''} `, b);
+    return p;
+  }));
+}
+$('mLoad').onclick = async () => {
+  const pw = val('pw');
+  if (pw.length < 12) return alert('Írd be fent a jelszót.');
+  try {
+    const xlsx = await fetchDecrypted('orarend.enc', pw);
+    const list = await fetchDecrypted('anyagok.enc', pw);
+    const titles = [...new Set((await readTimetable(xlsx)).events.map(e => e.title))].filter(t => t !== 'Ebédszünet').sort((a,b) => a.localeCompare(b, 'hu'));
+    items = list ? JSON.parse(await list.text()) : [];
+    mPw = pw;
+    $('mTitle').replaceChildren(new Option('Általános (nem kötődik órához)', ''), ...titles.map(t => new Option(t, t)));
+    $('mForm').hidden = false; listItems();
+  } catch { alert('Nem sikerült a betöltés. Ellenőrizd a jelszót.'); }
+};
+$('mAdd').onclick = async () => {
+  const name = val('mName'), url = val('mUrl'), file = $('mFile').files[0];
+  if (!name || (!url === !file)) return alert('Adj meg megnevezést, és vagy egy linket, vagy egy fájlt.');
+  const m = { title: $('mTitle').value, name };
+  if (url) {
+    if (!/^https?:\/\//i.test(url)) return alert('A link https:// kezdetű legyen.');
+    m.url = url;
+  } else {
+    if (file.size > 24 * 1048576) return alert('A fájl túl nagy. Tedd fel pl. OneDrive-ra, és a linkjét add meg.');
+    const id = [...crypto.getRandomValues(new Uint8Array(6))].map(x => x.toString(16).padStart(2,'0')).join('');
+    Object.assign(m, { file: `a-${id}.enc`, filename: file.name, size: file.size, mime: file.type || 'application/octet-stream' });
+    save(await encryptFile(await file.arrayBuffer(), mPw), m.file);
+  }
+  items.push(m); listItems();
+  $('mName').value = $('mUrl').value = $('mFile').value = '';
+  $('mMsg').textContent = 'Hozzáadva. A végén töltsd le a listát.';
+};
+$('mSave').onclick = async () => save(await encryptFile(new TextEncoder().encode(JSON.stringify(items)), mPw), 'anyagok.enc');
 </script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 // Először a hálózatról tölt (friss órarend), internet nélkül a mentett másolatot adja
-const CACHE = 'belgy5-v7';
+const CACHE = 'belgy5-v8';
 const FILES = ['./','index.html','style.css','common.js','app.js','vendor/read-excel-file.min.js','orarend.enc','map.svg','manifest.webmanifest','icons/app-192.png','fonts/montserrat-latin-400-normal.woff2','fonts/montserrat-latin-ext-400-normal.woff2','fonts/montserrat-latin-600-normal.woff2','fonts/montserrat-latin-ext-600-normal.woff2','fonts/montserrat-latin-700-normal.woff2','fonts/montserrat-latin-ext-700-normal.woff2','fonts/noto-serif-latin-700-normal.woff2','fonts/noto-serif-latin-ext-700-normal.woff2'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
