@@ -57,6 +57,31 @@ async function loadMaterials() {
   } catch { materials = []; }
 }
 
+// PDF megjelenítése az appon belül; az oldalak görgetéskor rajzolódnak ki
+async function pdfView(blob) {
+  const pdfjs = await import('./vendor/pdfjs/pdf.js');
+  pdfjs.GlobalWorkerOptions.workerSrc = 'vendor/pdfjs/pdf.worker.js';
+  const doc = await pdfjs.getDocument({ data: await blob.arrayBuffer(),
+    standardFontDataUrl: 'vendor/pdfjs/standard_fonts/', wasmUrl: 'vendor/pdfjs/wasm/' }).promise;
+  const box = el('div', 'pdf');
+  const seen = new IntersectionObserver(entries => entries.forEach(async en => {
+    if (!en.isIntersecting) return;
+    seen.unobserve(en.target);
+    const page = await doc.getPage(+en.target.dataset.page);
+    const base = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale: Math.min(1600, box.clientWidth * Math.min(devicePixelRatio, 2) * 1.5) / base.width });
+    const canvas = en.target;
+    canvas.width = viewport.width; canvas.height = viewport.height; canvas.style.aspectRatio = 'auto';
+    await page.render({ canvas, viewport }).promise;
+    canvas.dataset.done = '1';
+  }), { rootMargin: '300px' });
+  for (let n = 1; n <= doc.numPages; n++) {
+    const c = el('canvas'); c.dataset.page = n; c.width = c.height = 1;
+    box.append(c); seen.observe(c);
+  }
+  return box;
+}
+
 function materialRow(m) {
   const row = el('div', 'material');
   row.append(el('strong', '', m.name));
@@ -72,14 +97,22 @@ function materialRow(m) {
     try {
       const res = await fetch(m.file);
       if (!res.ok) throw new Error();
-      const blob = new Blob([await decryptFile(await res.arrayBuffer(), store.get(PW))], { type: m.mime });
+      const isPdf = m.mime === 'application/pdf' || /\.pdf$/i.test(m.filename);
+      const blob = new Blob([await decryptFile(await res.arrayBuffer(), store.get(PW))], { type: isPdf ? 'application/pdf' : m.mime });
       const url = URL.createObjectURL(blob); blobUrls.push(url);
       let view;
       if (kind === 'video' || kind === 'audio') { view = el(kind); view.controls = true; view.playsInline = true; view.src = url; }
       else if (kind === 'image') { view = el('img'); view.src = url; view.alt = m.name; }
+      else if (isPdf) view = await pdfView(blob);
       else if (m.mime === 'text/plain') view = el('pre', '', await blob.text());
       const a = el('a', 'link', 'Mentés / megnyitás'); a.href = url; a.download = m.filename;
-      b.replaceWith(...(view ? [view, a] : [a]));
+      const extra = [a], file = new File([blob], m.filename, { type: blob.type });
+      if (navigator.canShare?.({ files: [file] })) {
+        const share = el('button', 'show', 'Megosztás / megnyitás másik appban');
+        share.onclick = () => navigator.share({ files: [file] }).catch(() => {});
+        extra.push(share);
+      }
+      b.replaceWith(...(view ? [view, ...extra] : extra));
     } catch { b.disabled = false; b.textContent = 'Nem sikerült, próbáld újra'; }
   };
   row.append(b); return row;
