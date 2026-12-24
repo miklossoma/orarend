@@ -96,9 +96,17 @@ function renderTopics() {
   $('list').append(box);
 }
 
+// Ikon az anyag fajtájához: fülhallgató = hang/podcast, lejátszás = videó
+function materialIcon(m) {
+  const hint = `${m.name} ${m.url || ''} ${m.filename || ''}`.toLocaleLowerCase('hu');
+  if (m.mime?.startsWith('audio/') || /podcast|spotify\.com|soundcloud\.com|\.(mp3|m4a|wav)\b/.test(hint)) return '🎧';
+  if (m.mime?.startsWith('video/') || /youtube\.com|youtu\.be|vimeo\.com|videó|video|\.(mp4|mov|webm)\b/.test(hint)) return '▶️';
+  return '';
+}
+
 function materialRow(m) {
   const row = el('div', 'material');
-  row.append(el('strong', '', m.name));
+  row.append(el('strong', '', [materialIcon(m), m.name].filter(Boolean).join(' ')));
   if (m.text) {
     const list = el('ol', 'topics');
     // a beillesztett szöveg saját sorszámozását elhagyjuk
