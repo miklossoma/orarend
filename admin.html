@@ -22,6 +22,7 @@
     <p><input id="mName" placeholder="Megnevezés (pl. Előadás diái)" style="width:100%;padding:10px;font:inherit"></p>
     <p><input id="mUrl" type="url" placeholder="Link (https://…) – videóhoz ez ajánlott" style="width:100%;padding:10px;font:inherit"></p>
     <p>vagy fájl (legfeljebb 24 MB): <input id="mFile" type="file"></p>
+    <p>vagy beillesztett szöveg (soronként egy tétel):<br><textarea id="mText" rows="8" style="width:100%;padding:10px;font:inherit"></textarea></p>
     <button id="mAdd" class="primary">Hozzáadás</button>
     <p id="mMsg" role="status"></p>
     <div id="mList"></div>
@@ -90,7 +91,7 @@ function listItems() {
     const p = document.createElement('p'), b = document.createElement('button');
     b.textContent = 'Törlés';
     b.onclick = () => { items = items.filter(x => x !== m); listItems(); $('mMsg').textContent = 'Törölve. Töltsd le újra a listát.' + (m.file ? ' A tárhelyről törölheted ezt is: ' + m.file : ''); };
-    p.append(`${m.title || 'Általános'}: ${m.name}${m.file ? ' (' + m.file + ')' : ''} `, b);
+    p.append(`${m.title === '#tetelsor' ? 'TÉTELSOR' : m.title || 'Általános'}: ${m.name}${m.file ? ' (' + m.file + ')' : ''} `, b);
     return p;
   }));
 }
@@ -103,15 +104,16 @@ $('mLoad').onclick = async () => {
     const titles = [...new Set((await readTimetable(xlsx)).events.map(e => e.title))].filter(t => t !== 'Ebédszünet').sort((a,b) => a.localeCompare(b, 'hu'));
     items = list ? JSON.parse(await list.text()) : [];
     mPw = pw;
-    $('mTitle').replaceChildren(new Option('Általános (nem kötődik órához)', ''), ...titles.map(t => new Option(t, t)));
+    $('mTitle').replaceChildren(new Option('Általános (nem kötődik órához)', ''), new Option('TÉTELSOR', '#tetelsor'), ...titles.map(t => new Option(t, t)));
     $('mForm').hidden = false; listItems();
   } catch { alert('Nem sikerült a betöltés. Ellenőrizd a jelszót.'); }
 };
 $('mAdd').onclick = async () => {
-  const name = val('mName'), url = val('mUrl'), file = $('mFile').files[0];
-  if (!name || (!url === !file)) return alert('Adj meg megnevezést, és vagy egy linket, vagy egy fájlt.');
+  const name = val('mName'), url = val('mUrl'), file = $('mFile').files[0], text = val('mText');
+  if (!name || [url, file, text].filter(Boolean).length !== 1) return alert('Adj meg megnevezést, és pontosan egyet: linket, fájlt vagy szöveget.');
   const m = { title: $('mTitle').value, name };
-  if (url) {
+  if (text) m.text = text;
+  else if (url) {
     if (!/^https?:\/\//i.test(url)) return alert('A link https:// kezdetű legyen.');
     m.url = url;
   } else {
@@ -121,7 +123,7 @@ $('mAdd').onclick = async () => {
     save(await encryptFile(await file.arrayBuffer(), mPw), m.file);
   }
   items.push(m); listItems();
-  $('mName').value = $('mUrl').value = $('mFile').value = '';
+  $('mName').value = $('mUrl').value = $('mFile').value = $('mText').value = '';
   $('mMsg').textContent = 'Hozzáadva. A végén töltsd le a listát.';
 };
 $('mSave').onclick = async () => save(await encryptFile(new TextEncoder().encode(JSON.stringify(items)), mPw), 'anyagok.enc');

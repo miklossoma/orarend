@@ -1,7 +1,7 @@
 const $ = id => document.getElementById(id);
 const KEY = 'orarend.groups', VIEW = 'orarend.view';
 const store = { get(k){ try { return localStorage.getItem(k) } catch { return null } }, set(k,v){ try { localStorage.setItem(k,v) } catch {} } };
-let data, mine = [], view = ['day','week','month','materials'].includes(store.get(VIEW)) ? store.get(VIEW) : 'day', cursor;
+let data, mine = [], view = ['day','week','month','materials','topics'].includes(store.get(VIEW)) ? store.get(VIEW) : 'day', cursor;
 
 const parse = s => new Date(s + 'T12:00:00');
 const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -48,6 +48,7 @@ function mapButton(place) {
 
 // Segédanyagok: az anyagok.enc lista, a fájlok a-<azonosító>.enc néven
 let materials = [], blobUrls = [];
+const TOPICS = '#tetelsor';
 const materialsFor = title => materials.filter(m => m.title === title);
 
 async function loadMaterials() {
@@ -82,9 +83,23 @@ async function pdfView(blob) {
   return box;
 }
 
+function renderTopics() {
+  const list = materialsFor(TOPICS);
+  if (!list.length) return $('list').append(el('p', 'empty', 'A tételsor még nincs feltöltve.'));
+  const box = el('section', 'matbox');
+  box.append(...list.map(materialRow));
+  $('list').append(box);
+}
+
 function materialRow(m) {
   const row = el('div', 'material');
   row.append(el('strong', '', m.name));
+  if (m.text) {
+    const list = el('ol', 'topics');
+    // a beillesztett szöveg saját sorszámozását elhagyjuk
+    m.text.split('\n').map(t => t.trim().replace(/^\d{1,3}[.)]\s+/, '')).filter(Boolean).forEach(t => list.append(el('li', '', t)));
+    row.append(list); return row;
+  }
   if (m.url) {
     if (!/^https?:\/\//i.test(m.url)) return row;
     const a = el('a', 'link', 'Link megnyitása'); a.href = m.url; a.target = '_blank'; a.rel = 'noopener';
@@ -94,16 +109,22 @@ function materialRow(m) {
   const b = el('button', 'show', `${{ video:'Videó lejátszása', audio:'Hang lejátszása' }[kind] || 'Fájl megnyitása'} (${(m.size/1048576).toFixed(1)} MB)`);
   b.onclick = async () => {
     b.disabled = true; b.textContent = 'Betöltés…';
+    row.querySelector('.err')?.remove();
+    let step = 'A fájl letöltése nem sikerült (nincs internet?).';
     try {
       const res = await fetch(m.file);
-      if (!res.ok) throw new Error();
+      if (!res.ok) { step = `A(z) ${m.file} fájl nincs fent a tárhelyen (hibakód: ${res.status}).`; throw new Error(); }
+      step = `A(z) ${m.file} nem nyitható ki: más jelszóval készült, vagy sérült.`;
       const isPdf = m.mime === 'application/pdf' || /\.pdf$/i.test(m.filename);
       const blob = new Blob([await decryptFile(await res.arrayBuffer(), store.get(PW))], { type: isPdf ? 'application/pdf' : m.mime });
       const url = URL.createObjectURL(blob); blobUrls.push(url);
       let view;
       if (kind === 'video' || kind === 'audio') { view = el(kind); view.controls = true; view.playsInline = true; view.src = url; }
       else if (kind === 'image') { view = el('img'); view.src = url; view.alt = m.name; }
-      else if (isPdf) view = await pdfView(blob);
+      else if (isPdf) {
+        try { view = await pdfView(blob); }
+        catch (err) { view = el('p', 'err', `A PDF nem jeleníthető meg itt (${err.message}). Mentsd el az alábbi linkkel.`); }
+      }
       else if (m.mime === 'text/plain') view = el('pre', '', await blob.text());
       const a = el('a', 'link', 'Mentés / megnyitás'); a.href = url; a.download = m.filename;
       const extra = [a], file = new File([blob], m.filename, { type: blob.type });
@@ -113,7 +134,10 @@ function materialRow(m) {
         extra.push(share);
       }
       b.replaceWith(...(view ? [view, ...extra] : extra));
-    } catch { b.disabled = false; b.textContent = 'Nem sikerült, próbáld újra'; }
+    } catch (err) {
+      b.disabled = false; b.textContent = 'Próbáld újra';
+      row.append(el('p', 'err', err.message ? `${step} (${err.message})` : step));
+    }
   };
   row.append(b); return row;
 }
@@ -133,7 +157,7 @@ function materialButton(title) {
 }
 
 function renderMaterials() {
-  const titles = [...new Set(materials.map(m => m.title))].sort((a,b) => a.localeCompare(b, 'hu'));
+  const titles = [...new Set(materials.map(m => m.title))].filter(t => t !== TOPICS).sort((a,b) => a.localeCompare(b, 'hu'));
   for (const t of titles) {
     const box = el('section', 'matbox');
     box.append(el('h2', '', t || 'Általános segédanyagok'), ...materialsFor(t).map(materialRow));
@@ -196,6 +220,7 @@ function render() {
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.view === view));
   const events = myEvents(), today = iso(new Date());
   if (view === 'materials') { $('pager').hidden = true; return renderMaterials(); }
+  if (view === 'topics') { $('pager').hidden = true; return renderTopics(); }
   if (view === 'day') {
     $('range').textContent = fmt(cursor, { month:'long', day:'numeric', weekday:'long' });
     const list = events.filter(e => e.date === cursor);
