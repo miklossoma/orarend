@@ -1,0 +1,87 @@
+﻿Hematológia
+1. Anaemiás beteg kivizsgálása
+2. Vashiányos anaemia
+3. Macrocytaer anaemia
+4. Krónikus betegséghez asszociált anaemia
+5. Hemolitikus anaemia
+6. Aplasztikus anaemia
+7. Alvadási rendszer vizsgálata
+8. Thrombosis kivizsgálása
+9. Szerzett thrombophiliák
+10. Antifoszfolipid szindróma
+11. Öröklött haemophiliák (haemophilia A és B)
+12. Von Willebrand betegség
+13. Antikoaguláns terápia indikációi és módjai
+14. DIC
+15. Thrombocytopeniás beteg kivizsgálása
+16. Thrombocytosis
+17. TTP/HUS
+18. ITP
+19. Lymphoproliferatív betegségek tünettana
+20. Lymphadenopathia kivizsgálása
+21. Non-Hodgkin lymphomák
+22. Follicularis lymphoma
+23. Diffúz nagy B-sejtes lymphoma
+24. Krónikus lymphoid leukémia/ kislymphocytás lymphoma
+25. Myeloma multiplex
+26. Hodgkin-lymphoma
+27. Myeloproliferatív betegségek tünettana
+28. Akut myeloid leukémia
+29. Akut lymphoid leukémia
+30. Ph-negatív myeloproliferatív neoplasmák (PV, ET, MF)
+31. Krónikus myeloid leukémia
+32. Myelodysplasia szindróma
+33. Autológ őssejtátültetés
+34. Allogén őssejtátültetés
+
+Infektológia
+1. Az antimikrobális kezelés alapelvei, infektológiai gondolkodásmód (infektológiai
+anamnézis és betegvizsgálat sajátosságai, definitív, empirikus, profilaktikus terápia,
+góctalanítás jelentősége, véráram-fertőzések)
+2. Gyakori antibiotikumok, antibiotikum csoportok klinikai alkalmazása (Kiemelve:
+penicillinek, cephalosporinok, carbapenemek, glycopeptidek, metronidazol;
+bakteriosztatikus és baktericid szerek, várható érzékenység – természetes
+rezisztenciák, terápiát befolyásoló faktorok /host, farmakokinetika, farmakodinámia/)
+3. Gyakori antibiotikumok, antibiotikum csoportok klinikai alkalmazása (Kiemelve:
+lincosamidok, macrolidek, rifampin, tetracyclinek, fosfomycin, nitrofurantoin,
+fluorokinolonok; bakteriosztatikus és baktericid szerek, várható érzékenység –
+természetes rezisztenciák, terápiát befolyásoló faktorok /host, farmakokinetika,
+farmakodinámia/)
+4. FUO – lázas beteg kivizsgálása
+5. Felső légúti infekciók (nátha, pharyngitis, otitis media, sinusitis, akut bronchitis)
+6. Mononucleosis szindróma
+7. Területen szerzett tüdőgyulladás
+8. Nozokomiális tüdőgyulladás
+9. UTI (tünetmentes bacteriuria, cystitis, prostatitis)
+10. UTI (pyelonephritis, katéter-asszociált UTI)
+11. Szepszis, szeptikus sokk
+12. Intraabdominális infekciók (cholangitis/cholecystitis, hasi tályog [máj, lép, psoas],
+diverticulitis, peritonitis)
+13. Endocarditis
+14. Lyme
+15. Akut bakteriális meningitis, agytályog, neurotop vírusfertőzések
+16. Erysipelas, cellulitis, fasciitis necrotisans, toxikus schock syndroma, arthritis
+infectiosa, osteomyelitis
+17. Neutropéniás láz, szisztémás mycosisok, immunszupprimált beteg további fertőzései
+18. Fertőzés okozta hasmenés (bakteriális, virális, Clostridium difficile), ételmérgezések
+19. HIV. AIDS és AIDS related kórképek
+20. Felnőttkori védőoltások és jelentőségük. Influenza
+21. Antimikrobás rezisztencia, rezisztens kórokozók klinikai jelentősége, antimikrobás
+stewardship
+
+Immunológia/reumatológia
+1. SLE klinikai képe
+2. SLE diagnosztikája, kezelése
+3. Rheumatoid arthritis klinikai képe
+4. Rheumatoid arthritis diagnosztikája, kezelése
+5. Seronegativ spondylarthritisek
+6. Köszvény
+7. Kisereket érintő vasculitisek
+8. Nagyereket érintő vasculitisek
+9. Polyarteritis nodosa
+10. Sjögren-szindróma
+11. Autoimmun myopathiák
+12. Progresszív szisztémás sclerosis
+13. Primer és szekunder immundeficienciák
+14. Allergiás kórképek
+15. Ízületi gyulladás differenciáldiagnosztikája
