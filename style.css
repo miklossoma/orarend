@@ -49,3 +49,8 @@ dialog::backdrop{background:#0b0f2299}dialog h3{font:700 1.1rem NotoSerif,Georgi
 input[type=checkbox],input[type=radio]{width:20px;height:20px;accent-color:var(--darkgold)}
 #groupList.grid{display:grid;grid-template-columns:1fr 1fr;column-gap:16px}a.link{display:inline-block;margin-top:6px;color:#008BD2;font-weight:600}
 .primary{width:100%;background:var(--blue);color:#fff;font-weight:700;margin-top:12px;border:1px solid var(--gold)}#install .primary{margin:0}
+
+.topic{align-items:flex-start}.topic .time{width:28px;height:28px;border-radius:50%;background:var(--blue);color:var(--gold);display:flex;align-items:center;justify-content:center}
+.topic .body{flex:1}.topic.bare{cursor:default}.chips{display:flex;flex-wrap:wrap;gap:6px}
+.topichead{font:700 1rem NotoSerif,Georgia,serif;margin:14px 0 6px}
+.field{width:100%;padding:10px;font:inherit}

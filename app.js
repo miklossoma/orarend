@@ -87,17 +87,73 @@ async function pdfView(blob) {
   return box;
 }
 
-function renderTopics() {
-  if (materialsError) return $('list').append(el('p', 'err', materialsError));
-  const list = materialsFor(TOPICS);
-  if (!list.length) return $('list').append(el('p', 'empty', 'A tételsor még nincs feltöltve.'));
-  const box = el('section', 'matbox');
-  box.append(...list.map(materialRow));
+// Tételsor: tetelek.txt (a tételek nevei), tetelek-anyagok.json (az admin oldalon csatolt anyagok), esetleg tetelek.pdf
+const KINDS = { pdf:['📄','PDF'], video:['▶️','Videó'], audio:['🎧','Podcast'], link:['🔗','Egyéb'] };
+function kindOf(m) {
+  if (m.kind in KINDS) return m.kind;
+  const icon = materialIcon(m);
+  if (icon) return icon === '🎧' ? 'audio' : 'video';
+  return m.mime === 'application/pdf' || /pdf|drive\.google\.com/i.test(`${m.name} ${m.url || ''}`) ? 'pdf' : 'link';
+}
+function topicCard(title, items, n) {
+  const card = el('div', 'row topic'), body = el('span', 'body'), chips = el('span', 'chips');
+  body.append(el('strong', '', title.replace(/^\d{1,3}[.)]\s*/, '')));
+  for (const [kind, [icon, label]] of Object.entries(KINDS)) {
+    const list = items.filter(m => kindOf(m) === kind);
+    if (!list.length) continue;
+    const b = el('button', 'show', `${icon} ${label}${list.length > 1 ? ` (${list.length})` : ''}`);
+    b.onclick = ev => { ev.stopPropagation(); showMaterials(title, list); };
+    chips.append(b);
+  }
+  if (items.length) { body.append(chips); card.onclick = () => showMaterials(title, items); }
+  else card.classList.add('bare');
+  card.append(el('span', 'time', n), body);
+  return card;
+}
+
+async function renderTopics() {
+  const box = el('div');
+  box.append(el('p', 'empty', 'Betöltés…'));
   $('list').append(box);
+  const get = async name => {
+    try { const res = await fetch(name, { cache: 'no-cache' }); return res.ok ? await res.blob() : null; }
+    catch { return null; }
+  };
+  const [txt, pdf, extra] = await Promise.all([get('tetelek.txt'), get('tetelek.pdf'), get('tetelek-anyagok.json')]);
+  let attached = {};
+  try { if (extra) attached = JSON.parse(await extra.text()); } catch {}
+  const parts = [];
+  if (txt) {
+    const topics = parseTopics(decodeText(await txt.arrayBuffer()));
+    const numbered = topics.some(t => /^\d/.test(t.title));
+    let n = 0;
+    for (const t of topics) {
+      if (!t.title) { const g = el('section', 'matbox'); g.append(...t.items.map(materialRow)); parts.push(g); continue; }
+      const items = [...t.items, ...(attached[topicKey(t.title)] || [])];
+      // számozott tételsorban a szám és anyag nélküli sor alcím
+      if (numbered && !/^\d/.test(t.title) && !items.length) { parts.push(el('h2', 'topichead', t.title)); continue; }
+      n++;
+      parts.push(topicCard(t.title, items, t.title.match(/^\d{1,3}/)?.[0] || String(n)));
+    }
+  }
+  if (pdf) {
+    const a = el('a', 'link', 'Tételsor PDF mentése / megnyitása');
+    a.href = 'tetelek.pdf'; a.target = '_blank'; a.rel = 'noopener';
+    try { parts.push(await pdfView(new Blob([pdf], { type: 'application/pdf' }))); }
+    catch { parts.push(el('p', 'err', 'A PDF itt nem jeleníthető meg, nyisd meg az alábbi linkkel.')); }
+    parts.push(a);
+  }
+  if (!parts.length) {
+    const old = materialsFor(TOPICS);
+    if (old.length) parts.push(...old.map(materialRow));
+    else parts.push(materialsError ? el('p', 'err', materialsError) : el('p', 'empty', 'A tételsor még nincs feltöltve.'));
+  }
+  box.replaceChildren(...parts);
 }
 
 // Ikon az anyag fajtájához: fülhallgató = hang/podcast, lejátszás = videó
 function materialIcon(m) {
+  if (m.kind) return { audio:'🎧', video:'▶️' }[m.kind] || '';
   const hint = `${m.name} ${m.url || ''} ${m.filename || ''}`.toLocaleLowerCase('hu');
   if (m.mime?.startsWith('audio/') || /podcast|spotify\.com|soundcloud\.com|\.(mp3|m4a|wav)\b/.test(hint)) return '🎧';
   if (m.mime?.startsWith('video/') || /youtube\.com|youtu\.be|vimeo\.com|videó|video|\.(mp4|mov|webm)\b/.test(hint)) return '▶️';
@@ -117,6 +173,27 @@ function materialRow(m) {
     if (!/^https?:\/\//i.test(m.url)) return row;
     const a = el('a', 'link', 'Link megnyitása'); a.href = m.url; a.target = '_blank'; a.rel = 'noopener';
     row.append(a); return row;
+  }
+  if (m.plain) {
+    const src = encodeURI(m.plain).replace(/#/g, '%23'), type = m.mime.split('/')[0];
+    const a = el('a', 'link', 'Megnyitás / mentés'); a.href = src; a.target = '_blank'; a.rel = 'noopener';
+    const missing = () => el('p', 'err', `A(z) ${m.plain} fájl nincs fent a tárhelyen (a név betűre pontosan egyezzen).`);
+    if (type === 'audio' || type === 'video') {
+      const v = el(type); v.controls = true; v.playsInline = true; v.preload = 'metadata'; v.src = src;
+      v.onerror = () => v.replaceWith(missing());
+      row.append(v, a);
+    } else if (m.mime === 'application/pdf') {
+      const open = el('button', 'show', 'PDF megnyitása');
+      open.onclick = async () => {
+        open.disabled = true; open.textContent = 'Betöltés…';
+        const res = await fetch(src).catch(() => null);
+        if (!res?.ok) return open.replaceWith(missing());
+        try { open.replaceWith(await pdfView(await res.blob()), a); }
+        catch { open.replaceWith(a); }
+      };
+      row.append(open);
+    } else row.append(a);
+    return row;
   }
   const kind = m.mime.split('/')[0];
   const b = el('button', 'show', `${{ video:'Videó lejátszása', audio:'Hang lejátszása' }[kind] || 'Fájl megnyitása'} (${(m.size/1048576).toFixed(1)} MB)`);
@@ -155,11 +232,11 @@ function materialRow(m) {
   row.append(b); return row;
 }
 
-function showMaterials(title) {
+function showMaterials(title, items = materialsFor(title)) {
   const d = $('materials'), close = el('button', 'primary', 'Bezárás');
   close.onclick = () => d.close();
   d.onclose = () => { d.replaceChildren(); };
-  d.replaceChildren(el('h3', '', title), ...materialsFor(title).map(materialRow), close);
+  d.replaceChildren(el('h3', '', title), ...items.map(materialRow), close);
   d.showModal();
 }
 
@@ -354,6 +431,20 @@ function load() {
   })().finally(() => loading = null);
 }
 
+// Reggeli e-mail: a gomb csak akkor látszik, ha az email.txt fent van a tárhelyen
+async function mailLink() {
+  try {
+    const res = await fetch('email.txt', { cache: 'no-cache' });
+    const url = res.ok ? (await res.text()).trim() : '';
+    if (!/^https:\/\/script\.google\.com\/\S+\/exec$/.test(url)) return;
+    const a = el('a', 'link', '✉️ Reggeli órarend e-mailben');
+    a.target = '_blank'; a.rel = 'noopener';
+    a.href = url;
+    a.onclick = () => { a.href = url + (mine.length === 1 ? '?cs=' + encodeURIComponent(mine[0]) : ''); };
+    document.querySelector('main').append(a);
+  } catch {}
+}
+
 (async () => {
   installHint();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
@@ -364,5 +455,6 @@ function load() {
   cursor = (data.events.find(e => e.date >= today) || data.events.at(-1)).date;
   if (today >= data.events[0].date && today <= data.events.at(-1).date) cursor = today;
   if (mine.length) render(); else openPicker();
+  mailLink();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) load().then(render).catch(() => {}); });
 })();

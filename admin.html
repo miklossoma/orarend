@@ -6,8 +6,32 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><div class="bar"><h1>Szervezői oldal</h1></div></header>
+<header><div class="bar"><h1>Szervezői oldal</h1></div>
+  <nav id="tabs"><button data-tab="main" class="on">Órarend és anyagok</button><button data-tab="topics">Tételsor</button></nav></header>
 <main>
+<div id="tab-topics" hidden>
+  <h2>Tételsor segédanyagai</h2>
+  <p class="empty">Ehhez nem kell jelszó, csak a GitHub hozzáférési kulcs. Az itt feltöltött fájlok nyilvánosak.</p>
+  <p><input id="tToken" type="password" class="field" autocomplete="off" placeholder="GitHub hozzáférési kulcs (github_pat_…)"></p>
+  <p><label><input type="checkbox" id="tKeep"> Jegyezze meg ezen a gépen (csak saját számítógépen)</label></p>
+  <button id="tLoad" class="primary">Tételek betöltése</button>
+  <div id="tForm" hidden>
+    <h2>1. Tétel kiválasztása</h2>
+    <p><select id="tTopic" class="field"></select></p>
+    <div id="tList"></div>
+    <h2>2. PDF feltöltése</h2>
+    <p><input id="tFile" type="file" accept=".pdf,.mp3,.m4a"></p>
+    <p><input id="tFileName" class="field" placeholder="Megnevezés (elhagyható)"></p>
+    <button id="tUpload" class="primary">Fájl feltöltése a tételhez</button>
+    <h2>3. YouTube vagy podcast link</h2>
+    <p><select id="tKind" class="field"><option value="video">YouTube-videó</option><option value="audio">Podcast</option><option value="pdf">PDF link (pl. Google Drive)</option><option value="link">Egyéb link</option></select></p>
+    <p><input id="tUrl" type="url" class="field" placeholder="https://…"></p>
+    <p><input id="tUrlName" class="field" placeholder="Megnevezés (elhagyható)"></p>
+    <button id="tAdd" class="primary">Link csatolása a tételhez</button>
+  </div>
+  <p id="tMsg" role="status"></p>
+</div>
+<div id="tab-main">
   <h2>1. Excel ellenőrzése és titkosítása</h2>
   <input type="file" id="file" accept=".xlsx">
   <div id="report"></div>
@@ -27,6 +51,7 @@
     <p id="mMsg" role="status"></p>
     <div id="mList"></div>
     <button id="mSave" class="primary">Lista letöltése (anyagok.enc)</button>
+    <button id="mCsv" class="primary">Lista a reggeli e-mailhez (anyagok.csv) – ne töltsd fel a GitHubra</button>
     <p class="empty">Töltsd fel a GitHubra az anyagok.enc fájlt és az újonnan letöltött a-….enc fájlokat, a nevük változtatása nélkül. Ha jelszót cserélsz, a segédanyagokat újra fel kell venni.</p>
   </div>
   <h2>2. QR-kód a hallgatóknak</h2>
@@ -34,6 +59,7 @@
   <p><canvas id="qr" style="max-width:100%;width:300px"></canvas></p>
   <p id="warn" class="empty"></p>
   <button id="dl" class="primary">QR-kód letöltése (PNG)</button>
+</div>
 </main>
 <script src="vendor/read-excel-file.min.js"></script>
 <script src="vendor/qrcode.js"></script>
@@ -95,6 +121,30 @@ function listItems() {
     return p;
   }));
 }
+// A régi jelszóval készült lista és fájlok átírása a mostani jelszóra
+async function convertList(listFile, pw, get) {
+  const old = (prompt('Az anyaglista egy korábbi jelszóval készült. Írd be a RÉGI jelszót, és átteszem a mostanira:') || '').trim();
+  if (!old) return null;
+  let list;
+  try { list = JSON.parse(await (await decryptFile(listFile, old)).text()); }
+  catch { alert('Ez a régi jelszó sem nyitja az anyaglistát. Kattints újra a betöltésre, és próbálj másikat.'); return null; }
+  const missing = [];
+  let done = 0;
+  for (const m of list.filter(x => x.file)) {
+    try {
+      const data = await get(m.file);
+      let plain;
+      try { plain = await decryptFile(data, old); }
+      catch { await decryptFile(data, pw); continue; }   // ez már az új jelszóval készült
+      save(await encryptFile(await plain.arrayBuffer(), pw), m.file);
+      done++;
+      await new Promise(r => setTimeout(r, 800));
+    } catch { missing.push(`${m.name} (${m.file})`); }
+  }
+  save(await encryptFile(new TextEncoder().encode(JSON.stringify(list)), pw), 'anyagok.enc');
+  alert(`Kész. Letöltve: anyagok.enc és ${done} db a-….enc fájl. Töltsd fel mindet a tárhelyre.` + (missing.length ? ` Ezeket nem sikerült átírni, vedd fel újra: ${missing.join(', ')}` : ''));
+  return list;
+}
 $('mLoad').onclick = async () => {
   const pw = val('pw');
   if (!pw) return alert('Írd be fent a jelszót.');
@@ -115,7 +165,8 @@ $('mLoad').onclick = async () => {
     if (listFile) {
       try { list = JSON.parse(await (await decryptFile(listFile, pw)).text()); }
       catch {
-        if (!confirm('A jelszó jó az órarendhez, de az anyagok.enc más jelszóval készült. Kezdesz új, ÜRES listát? (A régi anyagokat újra fel kell venni. Ha tudod a régi jelszót, válaszd a Mégse gombot.)')) return;
+        list = await convertList(listFile, pw, get);
+        if (!list) return;
       }
     }
     const titles = [...new Set((await readTimetable(xlsx)).events.map(e => e.title))].filter(t => t !== 'Ebédszünet').sort((a,b) => a.localeCompare(b, 'hu'));
@@ -143,6 +194,130 @@ $('mAdd').onclick = async () => {
   $('mMsg').textContent = 'Hozzáadva. A végén töltsd le a listát.';
 };
 $('mSave').onclick = async () => save(await encryptFile(new TextEncoder().encode(JSON.stringify(items)), mPw), 'anyagok.enc');
+// a Google-táblázat "Anyagok" lapjához: óra | megnevezés | link | fájlnév | típus
+$('mCsv').onclick = () => {
+  const cell = v => '"' + String(v || '').replace(/"/g, '""') + '"';
+  const rows = [['óra', 'megnevezés', 'link', 'fájlnév', 'típus'],
+    ...items.filter(m => m.title && m.title !== '#tetelsor' && !m.text).map(m => [m.title, m.name, m.url, m.filename, m.mime])];
+  save(new Blob(['\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv' }), 'anyagok.csv');
+};
+</script>
+<script>
+// Tételsor: közvetlen feltöltés a GitHubra
+const REPO = location.hostname.endsWith('.github.io')
+  ? location.hostname.split('.')[0] + '/' + location.pathname.split('/')[1] : 'miklossoma/orarend';
+const TOKEN = 'orarend.ghtoken', DATA = 'tetelek-anyagok.json';
+let topics = [], attached = {};
+$('tabs').onclick = e => {
+  const tab = e.target.dataset.tab; if (!tab) return;
+  for (const t of ['main', 'topics']) $('tab-' + t).hidden = t !== tab;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b === e.target));
+};
+try { $('tToken').value = localStorage.getItem(TOKEN) || ''; $('tKeep').checked = !!$('tToken').value; } catch {}
+const say = text => $('tMsg').textContent = text;
+
+async function gh(path, options = {}) {
+  const res = await fetch(`https://api.github.com/repos/${REPO}/contents/${encodeURIComponent(path)}`, { cache: 'no-store', ...options,
+    headers: { Authorization: 'Bearer ' + val('tToken'), Accept: 'application/vnd.github+json' } });
+  if (res.status === 404 && !options.method) return null;
+  if (res.ok) return res.json();
+  if (res.status === 401) throw new Error('A kulcs hibás vagy lejárt.');
+  if (res.status === 403 || res.status === 404) throw new Error('A kulcsnak nincs írási joga ehhez a tárhelyhez (Contents: Read and write kell).');
+  if (res.status === 409 || res.status === 422) throw new Error('A tárhely közben változott. Próbáld újra.');
+  throw new Error('GitHub hiba: ' + res.status);
+}
+const fromB64 = s => Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0));
+const toB64 = blob => new Promise((ok, fail) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1] || ''); r.onerror = () => fail(new Error('A fájl nem olvasható.')); r.readAsDataURL(blob); });
+const put = async (path, blob, sha) => gh(path, { method: 'PUT', body: JSON.stringify({ message: 'Tételsor: ' + path, content: await toB64(blob), ...(sha && { sha }) }) });
+async function readData() {
+  const file = await gh(DATA);
+  return { sha: file?.sha, data: file ? JSON.parse(decodeText(fromB64(file.content))) : {} };
+}
+// mindig a legfrissebb listát módosítjuk
+async function change(edit) {
+  const { sha, data } = await readData();
+  edit(data);
+  await put(DATA, new Blob([JSON.stringify(data, null, 1)]), sha);
+  attached = data;
+}
+
+function fillTopics() {
+  const old = $('tTopic').value;
+  const titles = topics.map(t => [topicKey(t.title), t.title]);
+  const orphans = Object.keys(attached).filter(k => attached[k].length && !titles.some(t => t[0] === k));
+  $('tTopic').replaceChildren(...[...titles, ...orphans.map(k => [k, '(már nincs a tetelek.txt-ben) ' + k])]
+    .map(([k, label]) => new Option(label + (attached[k]?.length ? ` – ${attached[k].length} csatolmány` : ''), k)));
+  if ([...$('tTopic').options].some(o => o.value === old)) $('tTopic').value = old;
+  listAttached();
+}
+function listAttached() {
+  const key = $('tTopic').value;
+  $('tList').replaceChildren(...(attached[key] || []).map(m => {
+    const p = document.createElement('p'), b = document.createElement('button');
+    b.textContent = 'Törlés';
+    b.onclick = () => confirm(`Törlöd ezt: ${m.name}?`) && run(async () => {
+      await change(d => { d[key] = (d[key] || []).filter(x => (x.plain || x.url) !== (m.plain || m.url)); if (!d[key].length) delete d[key]; });
+      if (m.plain?.startsWith('tetel-')) {
+        const file = await gh(m.plain);
+        if (file) await gh(m.plain, { method: 'DELETE', body: JSON.stringify({ message: 'Törlés: ' + m.plain, sha: file.sha }) });
+      }
+      return 'Törölve.';
+    });
+    p.append(`${m.name} (${m.plain || m.url}) `, b);
+    return p;
+  }));
+}
+$('tTopic').onchange = listAttached;
+
+let busy = false;
+async function run(job) {
+  if (busy) return;
+  busy = true; say('Dolgozom…');
+  document.querySelectorAll('#tab-topics button').forEach(b => b.disabled = true);
+  try { say(await job()); if (!$('tForm').hidden) fillTopics(); }
+  catch (err) { say('Nem sikerült: ' + err.message); }
+  busy = false;
+  document.querySelectorAll('#tab-topics button').forEach(b => b.disabled = false);
+}
+$('tLoad').onclick = () => {
+  if (!val('tToken')) return alert('Írd be a GitHub hozzáférési kulcsot.');
+  run(async () => {
+    const file = await gh('tetelek.txt');
+    if (!file) throw new Error('A tetelek.txt nincs fent a tárhelyen (vagy a kulcs nem látja a tárhelyet). Előbb töltsd fel.');
+    topics = parseTopics(decodeText(fromB64(file.content))).filter(t => t.title);
+    attached = (await readData()).data;
+    try { $('tKeep').checked ? localStorage.setItem(TOKEN, val('tToken')) : localStorage.removeItem(TOKEN); } catch {}
+    $('tForm').hidden = false;
+    return `Beolvasott tételek: ${topics.length}.`;
+  });
+};
+const done = 'Kész. Az appban 1–3 perc múlva jelenik meg.';
+$('tUpload').onclick = () => {
+  const file = $('tFile').files[0], key = $('tTopic').value;
+  const ext = file?.name.match(/\.(pdf|mp3|m4a)$/i)?.[1].toLowerCase();
+  if (!key || !ext) return alert('Válassz tételt és egy PDF- (vagy mp3/m4a) fájlt.');
+  if (file.size > 24 * 1048576) return alert('A fájl túl nagy (legfeljebb 24 MB). Tedd fel a Google Drive-ra, és a linkjét csatold.');
+  run(async () => {
+    const id = [...crypto.getRandomValues(new Uint8Array(5))].map(x => x.toString(16).padStart(2, '0')).join('');
+    const path = `tetel-${id}.${ext}`;
+    await put(path, file);
+    const m = { name: val('tFileName') || file.name.replace(/\.[^.]+$/, ''), plain: path, filename: file.name,
+      mime: { pdf:'application/pdf', mp3:'audio/mpeg', m4a:'audio/mp4' }[ext], kind: ext === 'pdf' ? 'pdf' : 'audio' };
+    await change(d => (d[key] ||= []).push(m));
+    $('tFile').value = $('tFileName').value = '';
+    return done;
+  });
+};
+$('tAdd').onclick = () => {
+  const url = val('tUrl'), key = $('tTopic').value, kind = $('tKind').value;
+  if (!key || !/^https?:\/\/\S+$/i.test(url)) return alert('Válassz tételt, és adj meg egy https:// kezdetű linket.');
+  run(async () => {
+    const name = val('tUrlName') || $('tKind').selectedOptions[0].textContent.replace(/ \(.*/, '');
+    await change(d => (d[key] ||= []).push({ name, url, kind }));
+    $('tUrl').value = $('tUrlName').value = '';
+    return done;
+  });
+};
 </script>
 </body>
 </html>

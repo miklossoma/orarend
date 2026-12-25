@@ -115,3 +115,29 @@ async function readTimetable(blob) {
     .sort((a,b) => a.localeCompare(b, 'hu', { numeric: true }));
   return { events, errors, groups };
 }
+
+// Tételsor – az app és az admin oldal is ezt használja
+function decodeText(buf) {   // a Jegyzettömb régi (ANSI) mentését is elfogadjuk
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+  catch { return new TextDecoder('windows-1250').decode(buf); }
+}
+// a tétel azonosítója a sorszám nélküli címe, így átszámozáskor is megmaradnak a csatolmányok
+const topicKey = t => t.replace(/^\d{1,3}[.)]\s*/, '').trim().toLocaleLowerCase('hu');
+// A tetelek.txt sorai: tétel, alatta a hozzá tartozó anyagok, soronként "Megnevezés | link vagy fájlnév"
+// (a megnevezés elhagyható)
+const PLAIN = { pdf:'application/pdf', mp3:'audio/mpeg', m4a:'audio/mp4', wav:'audio/wav', mp4:'video/mp4', webm:'video/webm', mov:'video/quicktime',
+  jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png', docx:'', pptx:'' };
+function parseTopics(text) {
+  const topics = [];
+  for (const line of text.split('\n').map(t => t.trim()).filter(Boolean)) {
+    const cut = line.lastIndexOf('|');
+    const target = line.slice(cut + 1).trim(), name = cut < 0 ? '' : line.slice(0, cut).trim();
+    const ext = target.match(/\.([a-z0-9]+)$/i)?.[1].toLowerCase();
+    let m = null;
+    if (/^https?:\/\/\S+$/i.test(target)) m = { url: target, name: name || (/youtu/i.test(target) ? 'YouTube-videó' : 'Link') };
+    else if (ext in PLAIN) m = { plain: target, filename: target, mime: PLAIN[ext], name: name || target };
+    if (!m) topics.push({ title: line, items: [] });
+    else { if (!topics.length) topics.push({ title: '', items: [] }); topics.at(-1).items.push(m); }
+  }
+  return topics;
+}
