@@ -16,18 +16,18 @@
   <p><label><input type="checkbox" id="tKeep"> Jegyezze meg ezen a gépen (csak saját számítógépen)</label></p>
   <button id="tLoad" class="primary">Tételek betöltése</button>
   <div id="tForm" hidden>
-    <h2>1. Tétel kiválasztása</h2>
+    <h2>1. Tétel vagy főcím kiválasztása</h2>
     <p><select id="tTopic" class="field"></select></p>
     <div id="tList"></div>
-    <h2>2. PDF feltöltése</h2>
+    <h2>2. PDF vagy podcast-fájl (mp3, m4a) feltöltése</h2>
     <p><input id="tFile" type="file" accept=".pdf,.mp3,.m4a"></p>
     <p><input id="tFileName" class="field" placeholder="Megnevezés (elhagyható)"></p>
-    <button id="tUpload" class="primary">Fájl feltöltése a tételhez</button>
+    <button id="tUpload" class="primary">Fájl feltöltése</button>
     <h2>3. YouTube vagy podcast link</h2>
     <p><select id="tKind" class="field"><option value="video">YouTube-videó</option><option value="audio">Podcast</option><option value="pdf">PDF link (pl. Google Drive)</option><option value="link">Egyéb link</option></select></p>
     <p><input id="tUrl" type="url" class="field" placeholder="https://…"></p>
     <p><input id="tUrlName" class="field" placeholder="Megnevezés (elhagyható)"></p>
-    <button id="tAdd" class="primary">Link csatolása a tételhez</button>
+    <button id="tAdd" class="primary">Link csatolása</button>
   </div>
   <p id="tMsg" role="status"></p>
 </div>
@@ -243,7 +243,7 @@ async function change(edit) {
 
 function fillTopics() {
   const old = $('tTopic').value;
-  const titles = topics.map(t => [topicKey(t.title), t.title]);
+  const titles = topics.map(t => [topicKey(t.title), t.head ? '★ FŐCÍM: ' + t.title : t.title]);
   const orphans = Object.keys(attached).filter(k => attached[k].length && !titles.some(t => t[0] === k));
   $('tTopic').replaceChildren(...[...titles, ...orphans.map(k => [k, '(már nincs a tetelek.txt-ben) ' + k])]
     .map(([k, label]) => new Option(label + (attached[k]?.length ? ` – ${attached[k].length} csatolmány` : ''), k)));
@@ -252,7 +252,8 @@ function fillTopics() {
 }
 function listAttached() {
   const key = $('tTopic').value;
-  $('tList').replaceChildren(...(attached[key] || []).map(m => {
+  const full = Object.assign(document.createElement('p'), { className: 'label', textContent: $('tTopic').selectedOptions[0]?.textContent || '' });
+  $('tList').replaceChildren(full, ...(attached[key] || []).map(m => {
     const p = document.createElement('p'), b = document.createElement('button');
     b.textContent = 'Törlés';
     b.onclick = () => confirm(`Törlöd ezt: ${m.name}?`) && run(async () => {

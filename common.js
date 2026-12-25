@@ -127,17 +127,30 @@ const topicKey = t => t.replace(/^\d{1,3}[.)]\s*/, '').trim().toLocaleLowerCase(
 // (a megnevezés elhagyható)
 const PLAIN = { pdf:'application/pdf', mp3:'audio/mpeg', m4a:'audio/mp4', wav:'audio/wav', mp4:'video/mp4', webm:'video/webm', mov:'video/quicktime',
   jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png', docx:'', pptx:'' };
+// Ha a tételek számozottak, a sorszám választja el őket: a szám nélküli sor az előző tétel folytatása.
+// Alcím az a szám nélküli sor, amely a fájl elején vagy üres sor után áll, illetve amelyet 1. tétel követ.
 function parseTopics(text) {
-  const topics = [];
-  for (const line of text.split('\n').map(t => t.trim()).filter(Boolean)) {
+  const topics = [], lines = text.split('\n').map(t => t.trim());
+  const num = /^\d{1,3}[.)](\s|$)/, numbered = lines.some(t => num.test(t));
+  let blank = true, current = null;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (!line) { blank = true; continue; }
+    const afterBlank = blank; blank = false;
     const cut = line.lastIndexOf('|');
     const target = line.slice(cut + 1).trim(), name = cut < 0 ? '' : line.slice(0, cut).trim();
     const ext = target.match(/\.([a-z0-9]+)$/i)?.[1].toLowerCase();
     let m = null;
     if (/^https?:\/\/\S+$/i.test(target)) m = { url: target, name: name || (/youtu/i.test(target) ? 'YouTube-videó' : 'Link') };
     else if (ext in PLAIN) m = { plain: target, filename: target, mime: PLAIN[ext], name: name || target };
-    if (!m) topics.push({ title: line, items: [] });
-    else { if (!topics.length) topics.push({ title: '', items: [] }); topics.at(-1).items.push(m); }
+    if (m) {
+      if (!current) topics.push(current = { title: '', items: [] });
+      current.items.push(m); continue;
+    }
+    const head = numbered && !num.test(line) && (afterBlank || /^1[.)]\s/.test(lines.slice(i + 1).find(Boolean) || ''));
+    if (head) { topics.push({ title: line, items: [], head: true }); current = null; }
+    else if (numbered && !num.test(line) && current?.title) current.title += ' ' + line;
+    else topics.push(current = { title: line, items: [] });
   }
   return topics;
 }

@@ -95,9 +95,8 @@ function kindOf(m) {
   if (icon) return icon === '🎧' ? 'audio' : 'video';
   return m.mime === 'application/pdf' || /pdf|drive\.google\.com/i.test(`${m.name} ${m.url || ''}`) ? 'pdf' : 'link';
 }
-function topicCard(title, items, n) {
-  const card = el('div', 'row topic'), body = el('span', 'body'), chips = el('span', 'chips');
-  body.append(el('strong', '', title.replace(/^\d{1,3}[.)]\s*/, '')));
+function kindButtons(title, items) {
+  const chips = el('span', 'chips');
   for (const [kind, [icon, label]] of Object.entries(KINDS)) {
     const list = items.filter(m => kindOf(m) === kind);
     if (!list.length) continue;
@@ -105,7 +104,23 @@ function topicCard(title, items, n) {
     b.onclick = ev => { ev.stopPropagation(); showMaterials(title, list); };
     chips.append(b);
   }
-  if (items.length) { body.append(chips); card.onclick = () => showMaterials(title, items); }
+  return chips;
+}
+// főcím (pl. Hematológia) a hozzá csatolt anyagok gombjaival
+function topicHead(title, items) {
+  const head = el('section', 'topichead');
+  head.append(el('h2', '', title));
+  if (items.length) head.append(kindButtons(title, items));
+  return head;
+}
+function topicCard(title, items, n) {
+  const card = el('div', 'row topic'), body = el('span', 'body');
+  // hosszú tételnél a zárójeles részletezés külön, kisebb betűvel jelenik meg
+  const text = title.replace(/^\d{1,3}[.)]\s*/, '');
+  const [, main, more] = (text.length > 70 && text.match(/^([^(]{12,}?)\s*(\(.*)$/)) || [null, text, ''];
+  body.append(el('strong', '', main));
+  if (more) body.append(el('small', '', more.replace(/^\((.*)\)$/, '$1')));
+  if (items.length) { body.append(kindButtons(title, items)); card.onclick = () => showMaterials(title, items); }
   else card.classList.add('bare');
   card.append(el('span', 'time', n), body);
   return card;
@@ -125,13 +140,11 @@ async function renderTopics() {
   const parts = [];
   if (txt) {
     const topics = parseTopics(decodeText(await txt.arrayBuffer()));
-    const numbered = topics.some(t => /^\d/.test(t.title));
     let n = 0;
     for (const t of topics) {
       if (!t.title) { const g = el('section', 'matbox'); g.append(...t.items.map(materialRow)); parts.push(g); continue; }
       const items = [...t.items, ...(attached[topicKey(t.title)] || [])];
-      // számozott tételsorban a szám és anyag nélküli sor alcím
-      if (numbered && !/^\d/.test(t.title) && !items.length) { parts.push(el('h2', 'topichead', t.title)); continue; }
+      if (t.head) { parts.push(topicHead(t.title, items)); continue; }
       n++;
       parts.push(topicCard(t.title, items, t.title.match(/^\d{1,3}/)?.[0] || String(n)));
     }
