@@ -1,7 +1,7 @@
 const $ = id => document.getElementById(id);
 const KEY = 'orarend.groups', VIEW = 'orarend.view';
 const store = { get(k){ try { return localStorage.getItem(k) } catch { return null } }, set(k,v){ try { localStorage.setItem(k,v) } catch {} } };
-let data, mine = [], view = ['day','week','month','materials','topics'].includes(store.get(VIEW)) ? store.get(VIEW) : 'day', cursor;
+let data, mine = [], view = ['day','week','month','materials','topics','messages'].includes(store.get(VIEW)) ? store.get(VIEW) : 'day', cursor;
 
 const parse = s => new Date(s + 'T12:00:00');
 const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -270,6 +270,58 @@ function renderMaterials() {
   if (!titles.length) $('list').append(el('p', 'empty', 'Még nincs feltöltött segédanyag.'));
 }
 
+// Üzenetek: uzenetek.enc; az üres csoportlista mindenkinek szól
+const READ = 'orarend.read';
+let messages = [], messagesError = '';
+async function loadMessages() {
+  messagesError = '';
+  let res;
+  try { res = await fetch('uzenetek.enc', { cache: 'no-cache' }); }
+  catch { messagesError = 'Az üzenetek most nem tölthetők be (nincs internet?).'; return; }
+  if (res.status === 404) { messages = []; return; }
+  if (!res.ok) { messagesError = `Az üzenetek nem tölthetők be (hibakód: ${res.status}).`; return; }
+  try { messages = JSON.parse(await (await decryptFile(await res.arrayBuffer(), store.get(PW))).text()); }
+  catch { messagesError = 'Az üzenetek más jelszóval készültek, mint az órarend, vagy sérültek.'; }
+}
+const myMessages = () => messages.filter(m => !m.groups.length || m.groups.some(g => mine.includes(g))).sort((a,b) => b.date.localeCompare(a.date));
+function readIds() { try { return JSON.parse(store.get(READ)) || []; } catch { return []; } }
+const unread = () => { const seen = readIds(); return myMessages().filter(m => !seen.includes(m.id)); };
+
+function messageCard(m, fresh) {
+  const card = el('article', 'msg' + (fresh ? ' fresh' : ''));
+  const when = new Date(m.date).toLocaleString('hu-HU', { month:'long', day:'numeric', hour:'2-digit', minute:'2-digit' });
+  card.append(el('small', '', `${when} · ${m.groups.length ? m.groups.join(', ') : 'Mindenkinek'}`));
+  const p = el('p');
+  m.text.split(/(https?:\/\/[^\s]+)/).forEach((part, i) => {
+    if (!(i % 2)) return p.append(part);
+    const a = el('a', 'link', part); a.href = part; a.target = '_blank'; a.rel = 'noopener'; p.append(a);
+  });
+  card.append(p);
+  return card;
+}
+
+// Felugró ablak az olvasatlan üzenetekkel; bezáráskor olvasottnak számítanak
+function showPopup() {
+  const d = $('popup'), list = unread();
+  if (d.open || !list.length || !$('picker').hidden || !$('lock').hidden) return;
+  const x = el('button', 'x', '✕'), close = el('button', 'primary', 'Bezárás');
+  x.setAttribute('aria-label', 'Bezárás');
+  x.onclick = close.onclick = () => d.close();
+  const head = el('div', 'pophead');
+  head.append(el('h3', '', list.length > 1 ? `Új üzenetek (${list.length})` : 'Új üzenet'), x);
+  d.onclose = () => { store.set(READ, JSON.stringify([...readIds(), ...list.map(m => m.id)].slice(-500))); render(); };
+  d.replaceChildren(head, ...list.map(m => messageCard(m)), close);
+  d.showModal();
+}
+
+function renderMessages() {
+  if (messagesError) $('list').append(el('p', 'err', messagesError));
+  const list = myMessages();
+  if (!list.length && !messagesError) return $('list').append(el('p', 'empty', 'Még nem kaptál üzenetet.'));
+  const seen = readIds();
+  $('list').append(...list.map(m => messageCard(m, !seen.includes(m.id))));
+}
+
 const typeClass = e => ({ 'előadás':'lec', 'szeminárium':'sem', 'gyakorlat':'lab' }[e.type.toLocaleLowerCase('hu')] || '');
 const groupText = e => e.groupText || e.groups.join(', ');
 
@@ -322,7 +374,10 @@ function render() {
   $('list').replaceChildren();
   if (picking) return;
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.view === view));
+  const n = unread().length;
+  document.querySelector('[data-view=messages]').dataset.count = n || '';
   const events = myEvents(), today = iso(new Date());
+  if (view === 'messages') { $('pager').hidden = true; return renderMessages(); }
   if (view === 'materials') { $('pager').hidden = true; return renderMaterials(); }
   if (view === 'topics') { $('pager').hidden = true; return renderTopics(); }
   if (view === 'day') {
@@ -382,7 +437,7 @@ $('save').onclick = () => {
   const sel = [...$('groupList').querySelectorAll('input:checked')].map(i => i.value);
   if (!sel.length) return alert('Válaszd ki a csoportodat!');
   mine = sel; store.set(KEY, JSON.stringify(mine));
-  $('picker').hidden = true; render();
+  $('picker').hidden = true; render(); showPopup();
 };
 $('groupsBtn').onclick = openPicker;
 $('tabs').onclick = e => {
@@ -439,6 +494,7 @@ function load() {
     data = await readTimetable(await unlock(await res.arrayBuffer()));
     if (!data.events.length) throw new Error(data.errors[0] || 'Az órarend üres.');
     await loadMaterials();
+    await loadMessages();
     $('status').hidden = true;
     $('block').textContent = data.block || ''; $('block').hidden = !data.block;
   })().finally(() => loading = null);
@@ -468,6 +524,9 @@ async function mailLink() {
   cursor = (data.events.find(e => e.date >= today) || data.events.at(-1)).date;
   if (today >= data.events[0].date && today <= data.events.at(-1).date) cursor = today;
   if (mine.length) render(); else openPicker();
+  showPopup();
   mailLink();
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) load().then(render).catch(() => {}); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) load().then(render).then(showPopup).catch(() => {}); });
+  // nyitva hagyott appban 3 percenként megnézi, jött-e új üzenet
+  setInterval(() => { if (!document.hidden && $('lock').hidden) loadMessages().then(() => { if (unread().length) { render(); showPopup(); } }); }, 180000);
 })();

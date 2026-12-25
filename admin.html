@@ -7,13 +7,30 @@
 </head>
 <body>
 <header><div class="bar"><h1>Szervezői oldal</h1></div>
-  <nav id="tabs"><button data-tab="main" class="on">Órarend és anyagok</button><button data-tab="topics">Tételsor</button></nav></header>
+  <nav id="tabs"><button data-tab="main" class="on">Órarend és anyagok</button><button data-tab="topics">Tételsor</button><button data-tab="messages">Üzenetek</button></nav></header>
 <main>
-<div id="tab-topics" hidden>
-  <h2>Tételsor segédanyagai</h2>
-  <p class="empty">Ehhez nem kell jelszó, csak a GitHub hozzáférési kulcs. Az itt feltöltött fájlok nyilvánosak.</p>
+<div id="ghBox" hidden>
   <p><input id="tToken" type="password" class="field" autocomplete="off" placeholder="GitHub hozzáférési kulcs (github_pat_…)"></p>
   <p><label><input type="checkbox" id="tKeep"> Jegyezze meg ezen a gépen (csak saját számítógépen)</label></p>
+</div>
+<div id="tab-messages" hidden>
+  <h2>Üzenet a hallgatóknak</h2>
+  <p class="empty">A jelszó ugyanaz, amivel az órarendet titkosítottad. Kell hozzá a fenti GitHub-kulcs is.</p>
+  <p><input id="uPw" type="password" class="field" autocomplete="off" placeholder="Jelszó"></p>
+  <button id="uLoad" class="primary">Üzenetek betöltése</button>
+  <div id="uForm" hidden>
+    <h2>Címzettek</h2>
+    <p><label><input type="checkbox" id="uAll"> <b>Mindenki</b></label></p>
+    <div id="uGroups" class="checks"></div>
+    <p><textarea id="uText" rows="5" class="field" maxlength="2000" placeholder="Az üzenet szövege"></textarea></p>
+    <button id="uSend" class="primary">Üzenet elküldése</button>
+  </div>
+  <p id="uMsg" role="status"></p>
+  <div id="uList"></div>
+</div>
+<div id="tab-topics" hidden>
+  <h2>Tételsor segédanyagai</h2>
+  <p class="empty">Ehhez nem kell jelszó, csak a fenti GitHub hozzáférési kulcs. Az itt feltöltött fájlok nyilvánosak.</p>
   <button id="tLoad" class="primary">Tételek betöltése</button>
   <div id="tForm" hidden>
     <h2>1. Tétel vagy főcím kiválasztása</h2>
@@ -210,7 +227,8 @@ const TOKEN = 'orarend.ghtoken', DATA = 'tetelek-anyagok.json';
 let topics = [], attached = {};
 $('tabs').onclick = e => {
   const tab = e.target.dataset.tab; if (!tab) return;
-  for (const t of ['main', 'topics']) $('tab-' + t).hidden = t !== tab;
+  for (const t of ['main', 'topics', 'messages']) $('tab-' + t).hidden = t !== tab;
+  $('ghBox').hidden = tab === 'main';
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b === e.target));
 };
 try { $('tToken').value = localStorage.getItem(TOKEN) || ''; $('tKeep').checked = !!$('tToken').value; } catch {}
@@ -228,7 +246,7 @@ async function gh(path, options = {}) {
 }
 const fromB64 = s => Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0));
 const toB64 = blob => new Promise((ok, fail) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1] || ''); r.onerror = () => fail(new Error('A fájl nem olvasható.')); r.readAsDataURL(blob); });
-const put = async (path, blob, sha) => gh(path, { method: 'PUT', body: JSON.stringify({ message: 'Tételsor: ' + path, content: await toB64(blob), ...(sha && { sha }) }) });
+const put = async (path, blob, sha) => gh(path, { method: 'PUT', body: JSON.stringify({ message: 'Admin: ' + path, content: await toB64(blob), ...(sha && { sha }) }) });
 async function readData() {
   const file = await gh(DATA);
   return { sha: file?.sha, data: file ? JSON.parse(decodeText(fromB64(file.content))) : {} };
@@ -317,6 +335,80 @@ $('tAdd').onclick = () => {
     await change(d => (d[key] ||= []).push({ name, url, kind }));
     $('tUrl').value = $('tUrlName').value = '';
     return done;
+  });
+};
+</script>
+<script>
+// Üzenetek: uzenetek.enc a GitHubon, az órarend jelszavával titkosítva
+const MSG = 'uzenetek.enc';
+let sent = [], uPass = '';
+const uSay = text => $('uMsg').textContent = text;
+$('uGroups').replaceChildren(...SUBGROUPS.map(g => {
+  const l = document.createElement('label'), i = document.createElement('input');
+  i.type = 'checkbox'; i.value = g; l.append(i, ' ' + g); return l;
+}));
+const boxes = () => [...$('uGroups').querySelectorAll('input')];
+$('uAll').onchange = () => boxes().forEach(i => { i.disabled = $('uAll').checked; if ($('uAll').checked) i.checked = false; });
+
+async function readMessages() {
+  const file = await gh(MSG);
+  if (!file) return { list: [] };
+  try { return { sha: file.sha, list: JSON.parse(await (await decryptFile(fromB64(file.content), uPass)).text()) }; }
+  catch { throw new Error('Az eddigi üzenetek más jelszóval készültek. Írd be azt a jelszót, vagy töröld a GitHubon az uzenetek.enc fájlt.'); }
+}
+async function changeMessages(edit) {
+  const { sha, list } = await readMessages();
+  const next = edit(list);
+  await put(MSG, await encryptFile(new TextEncoder().encode(JSON.stringify(next)), uPass), sha);
+  sent = next;
+}
+function listSent() {
+  $('uList').replaceChildren(Object.assign(document.createElement('h2'), { textContent: 'Elküldött üzenetek' }), ...[...sent].reverse().map(m => {
+    const box = document.createElement('article'), b = document.createElement('button');
+    box.className = 'msg'; b.textContent = 'Törlés';
+    b.onclick = () => confirm('Törlöd ezt az üzenetet? A hallgatóknál is eltűnik.') && uRun(async () => {
+      await changeMessages(l => l.filter(x => x.id !== m.id));
+      return 'Törölve.';
+    });
+    box.append(Object.assign(document.createElement('small'), { textContent: `${new Date(m.date).toLocaleString('hu-HU')} · ${m.groups.join(', ') || 'Mindenkinek'}` }),
+      Object.assign(document.createElement('p'), { textContent: m.text }), b);
+    return box;
+  }));
+}
+let uBusy = false;
+async function uRun(job) {
+  if (uBusy) return;
+  uBusy = true; uSay('Dolgozom…');
+  document.querySelectorAll('#tab-messages button').forEach(b => b.disabled = true);
+  try { uSay(await job()); listSent(); }
+  catch (err) { uSay('Nem sikerült: ' + err.message); }
+  uBusy = false;
+  document.querySelectorAll('#tab-messages button').forEach(b => b.disabled = false);
+}
+$('uLoad').onclick = () => {
+  if (!val('tToken') || !val('uPw')) return alert('Írd be a GitHub-kulcsot és a jelszót.');
+  uRun(async () => {
+    uPass = val('uPw'); $('uForm').hidden = true;
+    const timetable = await fetch('orarend.enc', { cache: 'no-cache' });
+    if (!timetable.ok) throw new Error('Az orarend.enc nem tölthető be.');
+    try { await decryptFile(await timetable.arrayBuffer(), uPass); }
+    catch { throw new Error('Hibás jelszó (nem nyitja az órarendet).'); }
+    sent = (await readMessages()).list;
+    try { $('tKeep').checked ? localStorage.setItem(TOKEN, val('tToken')) : localStorage.removeItem(TOKEN); } catch {}
+    $('uForm').hidden = false;
+    return `Eddigi üzenetek: ${sent.length}.`;
+  });
+};
+$('uSend').onclick = () => {
+  const text = val('uText'), all = $('uAll').checked, groups = boxes().filter(i => i.checked).map(i => i.value);
+  if (!text) return alert('Írd be az üzenetet.');
+  if (!all && !groups.length) return alert('Jelölj be legalább egy csoportot, vagy a „Mindenki” lehetőséget.');
+  if (!confirm(`Elküldöd ${all ? 'MINDENKINEK' : 'ezeknek: ' + groups.join(', ')}?`)) return;
+  uRun(async () => {
+    const m = { id: crypto.randomUUID(), date: new Date().toISOString(), groups: all ? [] : groups, text };
+    await changeMessages(l => [...l, m].slice(-200));
+    $('uText').value = '';
+    return 'Elküldve. A hallgatóknál 1–3 perc múlva jelenik meg.';
   });
 };
 </script>

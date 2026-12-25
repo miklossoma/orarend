@@ -56,3 +56,11 @@ input[type=checkbox],input[type=radio]{width:20px;height:20px;accent-color:var(-
 .topichead:first-child{margin-top:4px}.topichead h2{margin:0;font:700 1.3rem NotoSerif,Georgia,serif;text-transform:uppercase;letter-spacing:.05em;overflow-wrap:anywhere}
 .topichead .chips{justify-content:center;margin-top:6px}.topichead .show{background:var(--gold);color:var(--blue);font-size:.85rem;padding:5px 14px}
 .field{width:100%;padding:10px;font:inherit}
+#tabs{gap:3px}#tabs button{flex:1 1 auto;font-size:.7rem;padding-left:1px;padding-right:1px;position:relative}
+#tabs button[data-count]:not([data-count=""])::after{content:attr(data-count);position:absolute;top:-6px;right:-2px;background:#c0392b;color:#fff;border-radius:10px;min-width:17px;font-size:.65rem;font-weight:700;line-height:17px}
+.msg{background:var(--card);border-left:4px solid var(--darkgold);border-radius:8px;padding:10px 12px;margin-bottom:8px;box-shadow:0 1px 2px #0002}
+.msg.fresh{border-left-color:#c0392b}.msg p{white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0 0}.msg a.link{margin:0}
+.pophead{display:flex;align-items:center;gap:10px;position:sticky;top:-18px;background:var(--card);padding:6px 0;margin-bottom:8px}.pophead h3{flex:1;margin:0}
+.x{width:40px;height:40px;flex:none;border-radius:50%;background:var(--blue);color:var(--gold);font-weight:700;padding:0}
+#popup .msg{box-shadow:none;background:#8881}
+.checks{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}
