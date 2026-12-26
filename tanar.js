@@ -83,18 +83,17 @@ async function refreshAccept() {
 }
 const accepts = name => !!readJson(ACCEPT_STORE).list?.includes(name);
 
-// mozgó ikonok: [sor az anim.png-ben, egy ciklus hossza másodpercben]
-const ANIM = { 'Űrsikló': [0, .6], 'Mozdony': [1, 1.6], 'Lánchíd': [2, 1.2], 'Villamos': [3, 1.6] };
+// mozgó ikonok: [sor az anim.png-ben (32 képkocka), a 32 képkocka hossza másodpercben]
+const ANIM = { 'Űrsikló': [0, 2.4], 'Mozdony': [1, 6.4], 'Lánchíd': [2, 4.8], 'Villamos': [3, 6.4], 'Föld és a Hold': [4, 4] };
 function tIcon(i, size) {
   const s = el('span', 'achicon tach');
   s.style.width = s.style.height = size + 'px';
   s.style.backgroundSize = `${T_ALL * size}px ${size}px`;
   s.style.backgroundPosition = `${-i * size}px 0`;
-  if (i === T_ALL - 1) { s.classList.add('orbit'); s.style.backgroundSize = s.style.backgroundPosition = ''; }   // a Hold kering
-  const move = ANIM[TACH[i]?.[1]];
+  const move = ANIM[(TACH[i] || TMILES[i - TACH.length])?.[1]];
   if (move) {
     s.classList.add('anim'); s.style.backgroundSize = s.style.backgroundPosition = '';
-    s.style.backgroundPositionY = `${move[0] * 100 / 3}%`; s.style.animationDuration = move[1] + 's';
+    s.style.backgroundPositionY = `${move[0] * 100 / 4}%`; s.style.animationDuration = move[1] + 's';
   }
   s.setAttribute('aria-hidden', 'true');
   return s;

@@ -595,6 +595,7 @@ function openPicker() {
   $('picker').querySelector('p').textContent = data.single ? 'Válaszd ki a betűjeledet és a feledet (pl. E/1).' : 'Jelöld be mindet.';
   $('groupList').className = data.single ? 'grid' : '';
   $('teacherBtn').hidden = false; $('teacherLogin').hidden = $('teacherSet').hidden = true;
+  $('teacherOut').hidden = !store.get(TPW);
   $('picker').hidden = false; render(); scrollTo(0,0);
 }
 
@@ -629,12 +630,19 @@ function showTeacherSet() {
   $('teacherName').value = names.includes(saved.name) ? saved.name : '';
   $('teacherMail').value = saved.email || '';
   $('teacherBtn').hidden = $('teacherLogin').hidden = true; $('teacherSet').hidden = false;
+  $('teacherOut').hidden = false;
 }
 $('teacherBtn').onclick = async () => {
   if (store.get(TPW)) {
     try { tcfg = await loadTeacherConfig(store.get(TPW)); return showTeacherSet(); } catch {}
   }
   $('teacherBtn').hidden = true; $('teacherLogin').hidden = false; $('teacherPw').focus();
+};
+// kijelentkezés: az eszköz elfelejti az oktatói jelszót; az újratöltés a memóriából is törli a visszafejtett adatokat
+$('teacherOut').onclick = () => {
+  if (!confirm('Kijelentkezel? Legközelebb újra kérni fogja az oktatói jelszót.')) return;
+  store.set(TPW, ''); store.set(TEACHER, ''); store.set(VIEW, 'day');
+  location.reload();
 };
 $('teacherLogin').onsubmit = async ev => {
   ev.preventDefault();

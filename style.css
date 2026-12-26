@@ -156,11 +156,7 @@ button.achcard.pick{font:inherit;cursor:pointer;color:#fff;border-width:2px}
 .switch input:checked{background:#2f8a52}.switch input:checked::after{left:23px}
 .logrow{display:flex;align-items:center;gap:8px;background:#fff;color:#1d2140;border-radius:8px;padding:5px 10px;margin-bottom:4px}.logrow small{margin-left:auto;white-space:nowrap}
 #rate .ratefoot .primary:disabled{opacity:.45}
-.achicon.tach.orbit{background-image:url(orbit.png);background-size:3200% 100%;background-position:0 0;image-rendering:pixelated;animation:orbit 4s steps(32) infinite}
-@keyframes orbit{to{background-position:103.2258% 0}}
-.achcard.locked .achicon.orbit{animation:none}
-@media (prefers-reduced-motion:reduce){.achicon.tach.orbit{animation:none}}
-.achicon.tach.anim{background-image:url(anim.png);background-size:800% 400%;background-position-x:0;image-rendering:pixelated;animation:frames 1s steps(8) infinite}
-@keyframes frames{to{background-position-x:114.2857%}}
+.achicon.tach.anim{background-image:url(anim.png);background-size:3200% 500%;background-position-x:0;image-rendering:pixelated;animation:frames 4s steps(32) infinite}
+@keyframes frames{to{background-position-x:103.2258%}}
 .achcard.locked .achicon.anim{animation:none}
 @media (prefers-reduced-motion:reduce){.achicon.tach.anim{animation:none}}
