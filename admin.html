@@ -7,7 +7,7 @@
 </head>
 <body>
 <header><div class="bar"><h1>Szervezői oldal</h1></div>
-  <nav id="tabs"><button data-tab="main" class="on">Órarend és anyagok</button><button data-tab="topics">Tételsor</button><button data-tab="messages">Üzenetek</button><button data-tab="teachers">Oktatók</button><button data-tab="duty">Ügyelet</button><button data-tab="rota">Beosztás</button><button data-tab="att">Jelenlét</button></nav></header>
+  <nav id="tabs"><button data-tab="main" class="on">Órarend és anyagok</button><button data-tab="topics">Tételsor</button><button data-tab="messages">Üzenetek</button><button data-tab="teachers">Oktatók</button><button data-tab="duty">Ügyelet</button><button data-tab="rota">Beosztás</button><button data-tab="att">Jelenlét</button><button data-tab="rate">Tanári díjak</button></nav></header>
 <main>
 <div id="ghBox">
   <p><input id="tToken" type="password" class="field" autocomplete="off" placeholder="GitHub hozzáférési kulcs (github_pat_…)"></p>
@@ -69,6 +69,17 @@
   <button id="jCsv" class="primary" hidden>Eredmény letöltése (CSV)</button>
   <div id="jReport" role="status"></div>
 </div>
+<div id="tab-rate" hidden>
+  <h2>1. A szolgáltatás kódja (egyszer kell)</h2>
+  <p class="empty">Írd be az oktatói jelszót, és másold ki a kódot. A lépéseket a mellékelt útmutató írja le.</p>
+  <p><input id="kPw" type="password" class="field" placeholder="Oktatói jelszó" autocapitalize="none"></p>
+  <button id="kCode" class="primary">Kód elkészítése és másolása</button>
+  <p><textarea id="kText" class="field" rows="6" readonly hidden></textarea></p>
+  <h2>2. A webalkalmazás címe</h2>
+  <p><input id="kUrl" type="url" class="field" placeholder="https://script.google.com/macros/s/…/exec"></p>
+  <button id="kSave" class="primary">Ellenőrzés és mentés</button>
+  <div id="kReport" role="status"></div>
+</div>
 <div id="tab-topics" hidden>
   <h2>Tételsor segédanyagai</h2>
   <p class="empty">Ehhez nem kell jelszó, csak a fenti GitHub hozzáférési kulcs. Az itt feltöltött fájlok nyilvánosak.</p>
@@ -124,6 +135,7 @@
 <script src="vendor/read-excel-file.min.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="common.js"></script>
+<script src="tanar.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 let checked = null;
@@ -289,7 +301,7 @@ const TOKEN = 'orarend.ghtoken', DATA = 'tetelek-anyagok.json';
 let topics = [], attached = {};
 $('tabs').onclick = e => {
   const tab = e.target.dataset.tab; if (!tab) return;
-  for (const t of ['main', 'topics', 'messages', 'teachers', 'duty', 'rota', 'att']) $('tab-' + t).hidden = t !== tab;
+  for (const t of ['main', 'topics', 'messages', 'teachers', 'duty', 'rota', 'att', 'rate']) $('tab-' + t).hidden = t !== tab;
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b === e.target));
 };
 try { $('tToken').value = localStorage.getItem(TOKEN) || ''; $('tKeep').checked = !!$('tToken').value; } catch {}
@@ -599,6 +611,39 @@ function staffTab(p, file, parse, check, merge, filled) {
   };
 }
 // a feltöltött hónapok lecserélődnek, a többi megmarad
+// tanári achievmentek: Google Apps Script szolgáltatás
+$('kCode').onclick = async () => {
+  const pw = val('kPw');
+  if (!pw) return alert('Írd be az oktatói jelszót.');
+  lines('kReport', ['Készítem…']);
+  try {
+    const res = await fetch('oktato.enc', { cache: 'no-cache' });
+    if (!res.ok) throw new Error('Előbb állítsd be az oktatói belépést (Oktatók fül).');
+    let cfg;
+    try { cfg = JSON.parse(await (await decryptFile(await res.arrayBuffer(), pw)).text()); } catch { throw new Error('Hibás oktatói jelszó.'); }
+    const source = await (await fetch('tanari-szolgaltatas.gs', { cache: 'no-cache' })).text();
+    if (!source.includes('__KULCS__')) throw new Error('A tanari-szolgaltatas.gs fájl hiányzik a tárhelyről.');
+    const code = source.replace("'__KULCS__'", JSON.stringify(await teacherKey(cfg.secret)))
+      .replace("['__ACH__']", JSON.stringify(TACH.map(a => a[1])));
+    $('kText').value = code; $('kText').hidden = false;
+    try { await navigator.clipboard.writeText(code); lines('kReport', ['A kód a vágólapon van. Illeszd be az Apps Script szerkesztőbe.']); }
+    catch { $('kText').select(); lines('kReport', ['Jelöld ki és másold ki a fenti mező teljes tartalmát.']); }
+  } catch (err) { lines('kReport', ['Nem sikerült: ' + err.message]); }
+};
+$('kSave').onclick = async () => {
+  const api = val('kUrl');
+  if (!val('tToken')) return alert('Írd be fent a GitHub hozzáférési kulcsot.');
+  if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(api)) return alert('A cím https://script.google.com/… kezdetű és /exec végű legyen.');
+  lines('kReport', ['Ellenőrzés…']);
+  try {
+    let out;
+    try { out = await (await fetch(api + '?a=status', { cache: 'no-store' })).json(); } catch {}
+    if (!out?.ok) throw new Error('A szolgáltatás nem válaszol. A közzétételnél a „Hozzáférés” legyen „Bárki”.');
+    const old = await gh('ertekeles.json');
+    await put('ertekeles.json', new Blob([JSON.stringify({ api })]), old?.sha);
+    lines('kReport', ['Működik, elmentve. Az appban 1–3 perc múlva él.']);
+  } catch (err) { lines('kReport', ['Nem sikerült: ' + err.message]); }
+};
 staffTab('d', 'ugyelet.enc', async f => parseDuty(await readSheets(f)), checkDuty, (prev, next) => {
   const months = new Set(Object.keys(next.days).map(d => d.slice(0, 7)));
   const kept = Object.fromEntries(Object.entries(prev?.days || {}).filter(([d]) => !months.has(d.slice(0, 7))));

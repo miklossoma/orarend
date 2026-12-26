@@ -108,13 +108,12 @@ function achProgress() {
 const mileNeed = (m, total) => Math.ceil(total * m.part - 1e-9);
 function mileDone() { try { return JSON.parse(store.get(ACH_MILE)) || {}; } catch { return {}; } }
 
-// az óra mellett: hallgatónál a megszerzett, oktatónál a megszerezhető achievment (koppintásra az animáció)
+// az óra mellett a hallgató megszerzett achievmentje
 function achLine(e) {
   const i = achIndex(e.title);
-  if (i < 0 || (!teacher && !(lessonKey(e) in achDone()))) return null;
-  const line = el(teacher ? 'button' : 'span', 'achline');
-  line.append(achIcon(i, 26), el('small', '', `${teacher ? 'Achievment' : 'Teljesítve'} · ${ACH[i][1]}`));
-  if (teacher) line.onclick = ev => { ev.stopPropagation(); celebrate(i, 'Ezt kapja a hallgató ezért az óráért', ACH[i][1], ACH[i][0], line.firstChild); };
+  if (teacher || i < 0 || !(lessonKey(e) in achDone())) return null;
+  const line = el('span', 'achline');
+  line.append(achIcon(i, 26), el('small', '', `Teljesítve · ${ACH[i][1]}`));
   return line;
 }
 
@@ -140,30 +139,6 @@ function achCard(icon, has, name, sub, cls = '') {
   return card;
 }
 
-// oktatói nézet: minden achievment látszik, koppintásra lejátszik
-function renderTeacherAchievements() {
-  const own = new Set(myEvents().map(e => achIndex(e.title)).filter(i => i >= 0));
-  const play = (card, icon, name, sub) => {
-    card.tabIndex = 0; card.setAttribute('role', 'button');
-    const go = () => celebrate(icon, 'Ezt kapja a hallgató', name, sub, card.firstChild);
-    card.onclick = go;
-    card.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go(); } };
-    return card;
-  };
-  const section = (head, list) => {
-    const grid = el('div', 'achgrid');
-    list.forEach(i => grid.append(play(achCard(i, true, ACH[i][1], ACH[i][0]), i, ACH[i][1], ACH[i][0])));
-    return list.length ? [el('h2', 'achcount', head), grid] : [];
-  };
-  const miles = el('div', 'achgrid miles');
-  MILES.forEach(m => miles.append(play(achCard(m.icon, true, m.name, m.label, ' mile'), m.icon, m.name, m.label)));
-  const all = ACH.map((a, i) => i);
-  $('list').replaceChildren(el('p', 'empty', 'Koppints egy achievmentre az animáció lejátszásához.'),
-    ...section('Az óráidért járó', all.filter(i => own.has(i))),
-    el('h2', 'achcount', 'Mérföldkövek'), miles,
-    ...section('A többi óráért járó', all.filter(i => !own.has(i))));
-}
-
 function renderAchievements() {
   if (teacher) return renderTeacherAchievements();
   const { earned, total, have } = achProgress(), got = mileDone();
@@ -173,7 +148,7 @@ function renderAchievements() {
     miles.append(achCard(m.icon, has, has ? m.name : '???', has ? m.label : `${m.label.replace(' megvan', '')}: ${Math.min(have, mileNeed(m, total))} / ${mileNeed(m, total)}`, ' mile'));
   });
   ACH.forEach(([title, name], i) => grid.append(achCard(i, earned.has(i), earned.has(i) ? name : '???', earned.has(i) ? title : 'Még nem szerezted meg')));
-  $('list').replaceChildren(scanButton(), el('h2', 'achcount', `Achievements: ${have} / ${total}`),
+  $('list').replaceChildren(scanButton(), ...openRatings(), el('h2', 'achcount', `Achievements: ${have} / ${total}`),
     el('p', 'empty', 'Az eredményeid ezen a készüléken tárolódnak.'), miles, grid);
 }
 
@@ -222,15 +197,15 @@ function checkCode(text) {
   if (url.protocol !== 'https:' || !/^forms\.(cloud\.microsoft|office\.com)$/.test(url.hostname)) return { error: 'Ez nem jelenléti QR-kód.' };
   let m;
   for (const v of url.searchParams.values())
-    if ((m = v.match(/^(\d{4}-\d\d-\d\d) (\d\d:\d\d)–\d\d:\d\d \| (.*?) \| .* \| K:([0-9a-z]+)\.[\w-]{10}$/))) break;
+    if ((m = v.match(/^(\d{4}-\d\d-\d\d) (\d\d:\d\d)–\d\d:\d\d \| (.*?) \| (.*) \| K:([0-9a-z]+)\.[\w-]{10}$/))) break;
   if (!m) return { error: 'Ez nem jelenléti QR-kód.' };
-  const [, date, start, title, t] = m;
+  const [, date, start, title, who, t] = m, end = m[0].slice(17, 22);
   if (Math.abs(Date.now() / 1000 - parseInt(t, 36)) > 120) return { error: 'Ez a kód már lejárt. Olvasd be a most kivetített kódot (és ellenőrizd a telefon óráját).' };
-  if (title === 'Próba óra') return { url: url.href, demo: true, lesson: { title } };
+  if (title === 'Próba óra') return { url: url.href, demo: true, lesson: { title, date, start, end, teacher: who } };
   if (date !== iso(new Date())) return { error: 'Ez a kód nem a mai órához tartozik.' };
   const lesson = myEvents().find(e => e.date === date && e.start === start && e.title.replace(/\|/g, '/').slice(0, 50) === title);
   if (!lesson) return { error: 'Ez a kód nem a te alcsoportod órájához tartozik.' };
-  return { url: url.href, lesson: { date: lesson.date, start: lesson.start, title: lesson.title } };
+  return { url: url.href, lesson: { date: lesson.date, start: lesson.start, end: lesson.end, title: lesson.title, teacher: who } };
 }
 
 function confirmScan(r) {
@@ -241,7 +216,12 @@ function confirmScan(r) {
   const sent = el('button', 'primary', r.demo || achIndex(r.lesson.title) >= 0 ? '2. Beküldtem – kérem az achievmentet' : '2. Beküldtem'), later = el('button', 'ghostbtn', 'Később');
   sent.disabled = true;
   form.onclick = () => { sent.disabled = false; };
-  sent.onclick = () => { d.close(); store.set(ACH_PENDING, ''); award(r); };
+  sent.onclick = async () => {
+    d.close(); store.set(ACH_PENDING, '');
+    const key = r.lesson.teacher ? allowRating(r.lesson) : null;
+    await award(r);
+    if (key) { render(); await openRating(key); render(); }
+  };
   later.onclick = () => d.close();
   d.onclose = null;
   d.replaceChildren(el('h3', '', 'Kód beolvasva'), el('p', '', r.lesson.title),
@@ -284,7 +264,7 @@ function toast(text, i) {
 function celebrate(i, headline, name, sub, target) {
   return new Promise(closed => {
   const d = $('celebrate'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const canvas = el('canvas', 'fireworks'), box = el('div', 'celebox'), icon = achIcon(i, 192), close = el('button', 'primary', 'Bezárás');
+  const canvas = el('canvas', 'fireworks'), box = el('div', 'celebox'), icon = typeof i === 'function' ? i(192) : achIcon(i, 192), close = el('button', 'primary', 'Bezárás');
   box.append(el('p', 'celehead', headline), icon, el('h3', '', name), el('p', '', sub), close);
   d.replaceChildren(canvas, box);
   d.showModal(); close.focus();

@@ -484,6 +484,7 @@ function item(e, cls) {
   b.append(el('span', 'time', cls === 'row' ? (e.allDay ? 'egész\nnap' : `${e.start}\n${e.end}`) : timeText(e)), body);
   if (e.type === 'Külső gyakorlat') body.prepend(el('small', 'extlabel', 'Külső gyakorlat'));
   const won = achLine(e); if (won) body.append(won);
+  const rate = rateButton(e); if (rate) body.append(rate);
   if (locate(e.place)) body.append(mapButton(e.place));
   if (materialsFor(e.title).length) body.append(materialButton(e.title));
   if (teacher && !e.allDay) body.append(qrButton(e));
@@ -898,6 +899,7 @@ async function mailLink() {
   if (teacher || mine.length) render(); else openPicker();
   showPopup();
   resumeScan();
+  if (!teacher) refreshAccept().then(list => { if (list) render(); });
   mailLink();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) load().then(render).then(showPopup).catch(() => {}); });
   // nyitva hagyott appban 3 percenként megnézi, jött-e új üzenet

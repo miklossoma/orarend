@@ -137,3 +137,30 @@ button.achline{background:none;border:1px dashed var(--darkgold);border-radius:8
 #tabs.staff{display:grid;grid-template-columns:repeat(4,minmax(max-content,1fr));gap:4px}
 #tabs.staff button{font-size:.74rem;white-space:nowrap;padding-left:2px;padding-right:2px}
 .achcard[role=button]{cursor:pointer}
+
+/* oktatói achievmentek */
+.achicon.tach{background-image:url(tach.png)}
+.ratebtn{align-self:flex-start;margin-top:4px;background:var(--gold);color:var(--blue);font-weight:700;font-size:.75rem;padding:5px 10px}
+.ratebtn.wide{display:block;width:100%;margin:0 0 8px;font-size:.85rem}
+#rate{width:min(94vw,560px);max-height:88vh;padding:0 12px;box-sizing:border-box}
+.ratehead,.ratefoot{position:sticky;background:#fff;color:#1d2140;z-index:1}
+.ratehead{top:0;display:flex;align-items:flex-start;gap:8px;padding:10px 0}.ratehead>div{flex:1}.ratehead h3{margin:0}
+.rateclose{width:40px;height:40px;border-radius:50%;background:#eee;color:#1d2140;flex:none}
+.ratefoot{bottom:0;padding:6px 0 10px}.ratefoot .empty{margin:0 0 4px;font-size:.8rem}.ratefoot .primary{width:100%;margin:3px 0}
+button.achcard.pick{font:inherit;cursor:pointer;color:#fff;border-width:2px}
+.achcard.pick.sel{background:#3a4a9a;border-color:#fff08a;box-shadow:0 0 0 3px var(--gold)}
+.formlink.disabled{opacity:.45;pointer-events:none}.ratefoot .primary:disabled{opacity:.45}
+.switch{display:flex;align-items:center;gap:10px;background:#fff;border:2px solid var(--gold);border-radius:12px;padding:10px 12px;font-weight:700;font-size:.85rem;color:#1d2140;cursor:pointer}
+.switch input{appearance:none;-webkit-appearance:none;width:46px;height:26px;border-radius:20px;background:#b8bccb;position:relative;flex:none;cursor:pointer;margin:0}
+.switch input::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .2s}
+.switch input:checked{background:#2f8a52}.switch input:checked::after{left:23px}
+.logrow{display:flex;align-items:center;gap:8px;background:#fff;color:#1d2140;border-radius:8px;padding:5px 10px;margin-bottom:4px}.logrow small{margin-left:auto;white-space:nowrap}
+#rate .ratefoot .primary:disabled{opacity:.45}
+.achicon.tach.orbit{background-image:url(orbit.png);background-size:3200% 100%;background-position:0 0;image-rendering:pixelated;animation:orbit 4s steps(32) infinite}
+@keyframes orbit{to{background-position:103.2258% 0}}
+.achcard.locked .achicon.orbit{animation:none}
+@media (prefers-reduced-motion:reduce){.achicon.tach.orbit{animation:none}}
+.achicon.tach.anim{background-image:url(anim.png);background-size:800% 400%;background-position-x:0;image-rendering:pixelated;animation:frames 1s steps(8) infinite}
+@keyframes frames{to{background-position-x:114.2857%}}
+.achcard.locked .achicon.anim{animation:none}
+@media (prefers-reduced-motion:reduce){.achicon.tach.anim{animation:none}}

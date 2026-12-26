@@ -1,0 +1,58 @@
+// Belgyógyászat 5. év – oktatói achievmentek (Google Apps Script, egy Google Táblázathoz kötve)
+// Tárolt adat: oktató neve, az óra monogramja és időpontja, az achievment neve. Hallgatói adat nincs.
+const KEY = '__KULCS__';          // az oktatói olvasáshoz és a kapcsolóhoz
+const ACH = ['__ACH__'];
+const NAME = /^[\p{L}][\p{L}\p{M}.\- ]{1,60}$/u;
+
+function sheet_(name, head) {
+  const book = SpreadsheetApp.getActiveSpreadsheet();
+  let s = book.getSheetByName(name);
+  if (!s) { s = book.insertSheet(name); s.getRange('A:E').setNumberFormat('@'); s.appendRow(head); }
+  return s;
+}
+const awards_ = () => sheet_('Díjak', ['Oktató', 'Óra', 'Dátum', 'Kezdés', 'Achievment']);
+const settings_ = () => sheet_('Beállítás', ['Oktató', 'Fogad']);
+const rows_ = s => s.getDataRange().getDisplayValues().slice(1);
+const reply_ = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+const enabled_ = () => rows_(settings_()).filter(r => r[1] === 'igen').map(r => r[0]);
+
+function doGet() {
+  return reply_({ ok: true, enabled: enabled_() });
+}
+
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  try {
+    const q = JSON.parse(e.postData.contents);
+    if (!NAME.test(q.teacher || '')) return reply_({ ok: false, error: 'hibás név' });
+    lock.waitLock(20000);
+    if (q.a === 'send') return send_(q);
+    if (q.key !== KEY) return reply_({ ok: false, error: 'nincs jogosultság' });
+    if (q.a === 'mine') {
+      return reply_({ ok: true, on: enabled_().indexOf(q.teacher) >= 0,
+        items: rows_(awards_()).filter(r => r[0] === q.teacher).map(r => ({ code: r[1], date: r[2], start: r[3], ach: r[4] })) });
+    }
+    if (q.a === 'set') {
+      const s = settings_(), i = rows_(s).findIndex(r => r[0] === q.teacher), value = q.on ? 'igen' : 'nem';
+      if (i < 0) s.appendRow([q.teacher, value]); else s.getRange(i + 2, 2).setValue(value);
+      return reply_({ ok: true });
+    }
+    return reply_({ ok: false, error: 'ismeretlen kérés' });
+  } catch (err) {
+    return reply_({ ok: false, error: 'hiba' });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function send_(q) {
+  if (enabled_().indexOf(q.teacher) < 0) return reply_({ ok: false, error: 'az oktató nem fogad achievmentet' });
+  const ach = (Array.isArray(q.ach) ? q.ach : []).filter((a, i, all) => ACH.indexOf(a) >= 0 && all.indexOf(a) === i).slice(0, 2);
+  if (!ach.length || !/^[\p{L}\d]{1,20}$/u.test(q.code || '') || !/^\d{4}-\d\d-\d\d$/.test(q.date || '') || !/^\d\d:\d\d$/.test(q.start || ''))
+    return reply_({ ok: false, error: 'hibás adat' });
+  const age = (Date.now() - new Date(q.date + 'T12:00:00Z').getTime()) / 864e5;   // az óra után legfeljebb 24 óra
+  if (q.code !== 'PRÓBA' && (age < -1 || age > 2)) return reply_({ ok: false, error: 'lejárt' });
+  const s = awards_();
+  ach.forEach(a => s.appendRow([q.teacher, q.code, q.date, q.start, a]));
+  return reply_({ ok: true });
+}
