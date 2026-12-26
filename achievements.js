@@ -140,7 +140,32 @@ function achCard(icon, has, name, sub, cls = '') {
   return card;
 }
 
+// oktatói nézet: minden achievment látszik, koppintásra lejátszik
+function renderTeacherAchievements() {
+  const own = new Set(myEvents().map(e => achIndex(e.title)).filter(i => i >= 0));
+  const play = (card, icon, name, sub) => {
+    card.tabIndex = 0; card.setAttribute('role', 'button');
+    const go = () => celebrate(icon, 'Ezt kapja a hallgató', name, sub, card.firstChild);
+    card.onclick = go;
+    card.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go(); } };
+    return card;
+  };
+  const section = (head, list) => {
+    const grid = el('div', 'achgrid');
+    list.forEach(i => grid.append(play(achCard(i, true, ACH[i][1], ACH[i][0]), i, ACH[i][1], ACH[i][0])));
+    return list.length ? [el('h2', 'achcount', head), grid] : [];
+  };
+  const miles = el('div', 'achgrid miles');
+  MILES.forEach(m => miles.append(play(achCard(m.icon, true, m.name, m.label, ' mile'), m.icon, m.name, m.label)));
+  const all = ACH.map((a, i) => i);
+  $('list').replaceChildren(el('p', 'empty', 'Koppints egy achievmentre az animáció lejátszásához.'),
+    ...section('Az óráidért járó', all.filter(i => own.has(i))),
+    el('h2', 'achcount', 'Mérföldkövek'), miles,
+    ...section('A többi óráért járó', all.filter(i => !own.has(i))));
+}
+
 function renderAchievements() {
+  if (teacher) return renderTeacherAchievements();
   const { earned, total, have } = achProgress(), got = mileDone();
   const miles = el('div', 'achgrid miles'), grid = el('div', 'achgrid');
   MILES.forEach(m => {

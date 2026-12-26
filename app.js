@@ -516,9 +516,10 @@ function render() {
   if (!data) return;   // még töltődik
   $('list').replaceChildren();
   if (picking) return;
-  for (const v of ['messages','ach']) document.querySelector(`[data-view=${v}]`).hidden = !!teacher;
+  document.querySelector('[data-view=messages]').hidden = !!teacher;
+  $('tabs').classList.toggle('staff', !!teacher);
   for (const v of ['duty','rota']) document.querySelector(`[data-view=${v}]`).hidden = !teacher;
-  if (teacher ? view === 'messages' || view === 'ach' : view === 'duty' || view === 'rota') view = 'day';
+  if (teacher ? view === 'messages' : view === 'duty' || view === 'rota') view = 'day';
   document.body.classList.toggle('teacher', !!teacher);
   $('groupsBtn').textContent = teacher ? 'Váltás' : 'Csoportom';
   showBadge();
@@ -606,7 +607,7 @@ $('save').onclick = () => {
 $('groupsBtn').onclick = openPicker;
 
 function showBadge() {
-  const block = [data.block, teacher && `${tcfg.lang} nyelvű`, teacher && `${tcfg.year}. évfolyam`].filter(Boolean).join(' · ');
+  const block = [data.block, teacher && `${tcfg.lang} nyelvű`].filter(Boolean).join(' · ');
   $('block').textContent = teacher ? `${teacher.name} · ${block}` : block;
   $('block').hidden = !block;
 }

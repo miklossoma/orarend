@@ -133,3 +133,7 @@ button.achline{background:none;border:1px dashed var(--darkgold);border-radius:8
 @keyframes starglow{from{filter:drop-shadow(0 0 3px #ffd23c) brightness(1)}to{filter:drop-shadow(0 0 9px #fff08a) drop-shadow(0 0 22px #ffb627) brightness(1.2)}}
 .achcard.locked .achicon.star{animation:none}
 @media (prefers-reduced-motion:reduce){.achicon.star{animation:none;filter:drop-shadow(0 0 8px #ffd23c)}}
+/* az oktatói menü két sorban, 4 oszlopban; a hallgatói egy sorban marad */
+#tabs.staff{display:grid;grid-template-columns:repeat(4,minmax(max-content,1fr));gap:4px}
+#tabs.staff button{font-size:.74rem;white-space:nowrap;padding-left:2px;padding-right:2px}
+.achcard[role=button]{cursor:pointer}
