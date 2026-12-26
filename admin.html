@@ -7,7 +7,7 @@
 </head>
 <body>
 <header><div class="bar"><h1>Szervezői oldal</h1></div>
-  <nav id="tabs"><button data-tab="main" class="on">Órarend és anyagok</button><button data-tab="topics">Tételsor</button><button data-tab="messages">Üzenetek</button></nav></header>
+  <nav id="tabs"><button data-tab="main" class="on">Órarend és anyagok</button><button data-tab="topics">Tételsor</button><button data-tab="messages">Üzenetek</button><button data-tab="teachers">Oktatók</button><button data-tab="duty">Ügyelet</button><button data-tab="rota">Beosztás</button></nav></header>
 <main>
 <div id="ghBox" hidden>
   <p><input id="tToken" type="password" class="field" autocomplete="off" placeholder="GitHub hozzáférési kulcs (github_pat_…)"></p>
@@ -27,6 +27,38 @@
   </div>
   <p id="uMsg" role="status"></p>
   <div id="uList"></div>
+</div>
+<div id="tab-teachers" hidden>
+  <h2>Oktatói belépés és jelenlét</h2>
+  <p class="empty">Kell hozzá a fenti GitHub-kulcs. Az oktatói jelszó legyen más, mint a hallgatói.</p>
+  <p><input id="oPw" type="password" class="field" autocomplete="new-password" placeholder="Oktatói jelszó (legalább 8 karakter)"></p>
+  <button id="oLoad" class="primary">Meglévő beállítások betöltése</button>
+  <p><label>Évfolyam<input id="oYear" class="field" value="5"></label></p>
+  <p><label>A blokk nyelve<input id="oLang" class="field" value="magyar"></label></p>
+  <p><label>Jelenléti űrlap: a Microsoft Forms előre kitöltött linkje (az „Óra” mezőben TESZT)<input id="oForm" type="url" class="field" placeholder="https://forms.cloud.microsoft/…"></label></p>
+  <p class="empty">Ha Forms-űrlapot adsz meg, az alábbi két Google-mezővel nincs teendőd.</p>
+  <p><label>Google-szkript címe (csak ha nem Formsot használsz)<input id="oScript" type="url" class="field" placeholder="https://script.google.com/macros/s/…/exec"></label></p>
+  <p><label>Jelenléti titok (ezt kell a szkriptbe is bemásolni)<input id="oSecret" class="field" readonly></label></p>
+  <button id="oSave" class="primary">Mentés</button>
+  <p id="oMsg" role="status"></p>
+</div>
+<div id="tab-duty" hidden>
+  <h2>Ügyeleti lista feltöltése</h2>
+  <p class="empty">Kell hozzá a fenti GitHub-kulcs és az oktatói jelszó. A havi ügyeleti beosztás Excelje tölthető fel.</p>
+  <p><input id="dPw" type="password" class="field" autocomplete="off" placeholder="Oktatói jelszó" aria-label="Oktatói jelszó"></p>
+  <p><input id="dFile" type="file" accept=".xlsx" aria-label="Ügyeleti lista (Excel)"></p>
+  <div id="dReport"></div>
+  <button id="dSend" class="primary" hidden>Közzététel az oktatóknak</button>
+  <p id="dMsg" role="status"></p>
+</div>
+<div id="tab-rota" hidden>
+  <h2>Osztályos beosztás feltöltése</h2>
+  <p class="empty">Kell hozzá a fenti GitHub-kulcs és az oktatói jelszó. A heti bontású osztályos beosztás Excelje tölthető fel. A rejtett sorok nem kerülnek fel.</p>
+  <p><input id="rPw" type="password" class="field" autocomplete="off" placeholder="Oktatói jelszó" aria-label="Oktatói jelszó"></p>
+  <p><input id="rFile" type="file" accept=".xlsx" aria-label="Beosztás (Excel)"></p>
+  <div id="rReport"></div>
+  <button id="rSend" class="primary" hidden>Közzététel az oktatóknak</button>
+  <p id="rMsg" role="status"></p>
 </div>
 <div id="tab-topics" hidden>
   <h2>Tételsor segédanyagai</h2>
@@ -227,7 +259,7 @@ const TOKEN = 'orarend.ghtoken', DATA = 'tetelek-anyagok.json';
 let topics = [], attached = {};
 $('tabs').onclick = e => {
   const tab = e.target.dataset.tab; if (!tab) return;
-  for (const t of ['main', 'topics', 'messages']) $('tab-' + t).hidden = t !== tab;
+  for (const t of ['main', 'topics', 'messages', 'teachers', 'duty', 'rota']) $('tab-' + t).hidden = t !== tab;
   $('ghBox').hidden = tab === 'main';
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b === e.target));
 };
@@ -411,6 +443,140 @@ $('uSend').onclick = () => {
     return 'Elküldve. A hallgatóknál 1–3 perc múlva jelenik meg.';
   });
 };
+</script>
+<script>
+// Oktatói beállítások: oktato.enc, az oktatói jelszóval titkosítva
+const CFG = 'oktato.enc';
+const newSecret = () => [...crypto.getRandomValues(new Uint8Array(24))].map(x => x.toString(16).padStart(2, '0')).join('');
+$('oSecret').value = newSecret();
+const oSay = text => $('oMsg').textContent = text;
+async function oRun(job) {
+  $('oLoad').disabled = $('oSave').disabled = true; oSay('Dolgozom…');
+  try { oSay(await job()); try { $('tKeep').checked ? localStorage.setItem(TOKEN, val('tToken')) : localStorage.removeItem(TOKEN); } catch {} }
+  catch (err) { oSay('Nem sikerült: ' + err.message); }
+  $('oLoad').disabled = $('oSave').disabled = false;
+}
+// az előre kitöltött linkből: alapcím + az „Óra” mező azonosítója
+function parseForm(link) {
+  let u; try { u = new URL(link); } catch { return null; }
+  if (u.protocol !== 'https:' || !/^forms\.(cloud\.microsoft|office\.com)$/.test(u.hostname) || !u.searchParams.get('id')) return null;
+  const field = [...u.searchParams].find(([, v]) => v.trim().replace(/^"|"$/g, '').toUpperCase() === 'TESZT')?.[0];
+  return field ? { link, field, url: `${u.origin}${u.pathname}?id=${encodeURIComponent(u.searchParams.get('id'))}` } : null;
+}
+$('oLoad').onclick = () => {
+  if (!val('tToken') || !val('oPw')) return alert('Írd be a GitHub-kulcsot és az oktatói jelszót.');
+  oRun(async () => {
+    const file = await gh(CFG);
+    if (!file) return 'Még nincs elmentett beállítás. Töltsd ki, és kattints a Mentésre.';
+    let c;
+    try { c = JSON.parse(await (await decryptFile(fromB64(file.content), val('oPw'))).text()); }
+    catch { throw new Error('Ez a jelszó nem nyitja a meglévő beállítást.'); }
+    $('oYear').value = c.year; $('oLang').value = c.lang; $('oScript').value = c.script; $('oSecret').value = c.secret; $('oForm').value = c.form?.link || '';
+    return 'Betöltve.';
+  });
+};
+$('oSave').onclick = () => {
+  const pw = val('oPw'), script = val('oScript');
+  if (!val('tToken')) return alert('Írd be a GitHub-kulcsot.');
+  if (pw.length < 8) return alert('Az oktatói jelszó legalább 8 karakter legyen.');
+  if (script && !/^https:\/\/script\.google\.com\/\S+\/exec$/.test(script)) return alert('A szkript címe https://script.google.com/… kezdetű és /exec végű.');
+  let form = null;
+  if (val('oForm')) {
+    form = parseForm(val('oForm'));
+    if (!form) return alert('Ez nem megfelelő Forms-link. Előre kitöltött link kell, amelyben az „Óra” mező értéke TESZT.');
+  }
+  oRun(async () => {
+    const file = await gh(CFG);
+    if (file) {
+      let same = true;
+      try { await decryptFile(fromB64(file.content), pw); } catch { same = false; }
+      if (!same && !confirm('Már van beállítás MÁSIK jelszóval. Felülírod? (Az új titkot a szkriptbe is be kell másolni.)')) return 'Nem mentettem.';
+    }
+    const cfg = { year: val('oYear') || '5', lang: val('oLang') || 'magyar', script, secret: val('oSecret'), ...(form && { form }) };
+    await put(CFG, await encryptFile(new TextEncoder().encode(JSON.stringify(cfg)), pw), file?.sha);
+    return 'Elmentve. 1–3 perc múlva él.';
+  });
+};
+</script>
+<script>
+// Ügyelet és beosztás: ugyelet.enc / beosztas.enc az oktatói jelszóval titkosítva
+const lines = (box, list) => $(box).replaceChildren(...list.map(t => Object.assign(document.createElement('p'), { textContent: t })));
+// elírásgyanú: két név csak egy-két betűben tér el
+function similar(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return false;
+  let row = [...Array(b.length + 1).keys()];
+  for (let i = 1; i <= a.length; i++) {
+    let prev = row[0]; row[0] = i;
+    for (let j = 1; j <= b.length; j++) { const t = row[j]; row[j] = Math.min(t + 1, row[j-1] + 1, prev + (a[i-1] !== b[j-1])); prev = t; }
+  }
+  return row[b.length] <= (Math.min(a.length, b.length) > 8 ? 2 : 1);
+}
+function typos(names) {
+  const list = [...new Set(names)], out = [];
+  list.forEach((a, i) => list.slice(i + 1).forEach(b => { if (similar(a, b)) out.push(`Elírás lehet? „${a}” és „${b}”`); }));
+  return out.slice(0, 10);
+}
+const monthName = m => new Date(m + '-15T12:00:00').toLocaleDateString('hu-HU', { year:'numeric', month:'long' });
+const parsed = {};
+function checkDuty(d) {
+  const dates = Object.keys(d.days).sort();
+  if (!dates.length) return ['Nem találtam olyan sort, amelyben dátum és név is van.'];
+  const out = [`${dates.length} nap beolvasva.`];
+  for (const m of [...new Set(dates.map(x => x.slice(0, 7)))]) {
+    const last = new Date(+m.slice(0, 4), +m.slice(5), 0).getDate(), n = dates.filter(x => x.startsWith(m)).length;
+    out.push(`${monthName(m)}: ${n} / ${last} nap${n < last ? ' (hiányos)' : ''}`);
+  }
+  const size = d.roles.length || 3;
+  const odd = dates.filter(x => d.days[x].filter(Boolean).length !== size);
+  out.push(odd.length ? `Hiányos (nem ${size} név) ezeken a napokon: ${odd.slice(0, 10).join(', ')}${odd.length > 10 ? '…' : ''}` : `Minden napon ${size} név szerepel.`);
+  if (d.roles.length) out.push('Szerepek: ' + d.roles.join(', '));
+  return [...out, ...typos(Object.values(d.days).flat().filter(Boolean))];
+}
+function checkRota(r) {
+  const months = Object.keys(r.months).sort();
+  if (!months.length) return ['Nem találtam beosztást. Kell egy sor a hetekkel (pl. 6-10.).', ...r.errors];
+  const wards = r.months[months[0]];
+  return [`Időszak: ${monthName(months[0])} – ${monthName(months.at(-1))}`, `${wards.length} osztály:`,
+    ...wards.map(w => `${w.ward} – ${w.doctors.length} orvos`), ...r.errors];
+}
+function staffTab(p, file, parse, check, merge, filled) {
+  const read = async () => {
+    delete parsed[p]; $(p + 'Send').hidden = true; $(p + 'Msg').textContent = '';
+    const f = $(p + 'File').files[0]; if (!f) return lines(p + 'Report', []);
+    try {
+      const data = await parse(f);
+      lines(p + 'Report', check(data));
+      if (filled(data)) { parsed[p] = data; $(p + 'Send').hidden = false; }
+    } catch (err) { lines(p + 'Report', ['A fájl nem olvasható: ' + err.message]); }
+  };
+  $(p + 'File').onchange = read;
+  $(p + 'Send').onclick = async () => {
+    const pw = val(p + 'Pw'), say = t => $(p + 'Msg').textContent = t;
+    if (!val('tToken') || !pw) return alert('Írd be a GitHub-kulcsot és az oktatói jelszót.');
+    $(p + 'Send').disabled = true; say('Dolgozom…');
+    try {
+      const cfg = await gh('oktato.enc');
+      if (!cfg) throw new Error('Előbb mentsd el az oktatói jelszót az „Oktatók” fülön.');
+      try { await decryptFile(fromB64(cfg.content), pw); } catch { throw new Error('Hibás oktatói jelszó.'); }
+      const old = await gh(file);
+      let prev = null;
+      if (old) { try { prev = JSON.parse(await (await decryptFile(fromB64(old.content), pw)).text()); } catch {
+        if (!confirm('A korábbi adat más jelszóval készült. Felülírod? (A korábbi hónapok elvesznek.)')) return say('Nem tettem közzé.'); } }
+      await put(file, await encryptFile(new TextEncoder().encode(JSON.stringify(merge(prev, parsed[p]))), pw), old?.sha);
+      try { $('tKeep').checked ? localStorage.setItem(TOKEN, val('tToken')) : localStorage.removeItem(TOKEN); } catch {}
+      say('Közzétéve. Az appban 1–3 perc múlva jelenik meg.');
+    } catch (err) { say('Nem sikerült: ' + err.message); }
+    finally { $(p + 'Send').disabled = false; }
+  };
+}
+// a feltöltött hónapok lecserélődnek, a többi megmarad
+staffTab('d', 'ugyelet.enc', async f => parseDuty(await readSheets(f)), checkDuty, (prev, next) => {
+  const months = new Set(Object.keys(next.days).map(d => d.slice(0, 7)));
+  const kept = Object.fromEntries(Object.entries(prev?.days || {}).filter(([d]) => !months.has(d.slice(0, 7))));
+  return { roles: next.roles, days: { ...kept, ...next.days } };
+}, d => Object.keys(d.days).length);
+staffTab('r', 'beosztas.enc', async f => parseRota(await readSheets(f), await hiddenRows(f)), checkRota,
+  (prev, next) => ({ months: { ...prev?.months, ...next.months } }), r => Object.keys(r.months).length);
 </script>
 </body>
 </html>

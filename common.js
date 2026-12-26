@@ -40,6 +40,8 @@ function parseRange(s) {
 function readBlock(rows, headRow) {
   const events = [], errors = [];
   let date = null, time = null;
+  // nem kötelező "Nyelv?" oszlop: az óra nyelve, ha eltér a blokkétól
+  const langCol = (rows[headRow] || []).findIndex(c => /^\s*nyelv\??\s*$/i.test(String(c ?? '')));
   rows.forEach((r, i) => {
     if (i <= headRow) return;
     const [a, b, c, d, e, f] = [0,1,2,3,4,5].map(k => String(r[k] ?? '').trim());
@@ -58,12 +60,17 @@ function readBlock(rows, headRow) {
     const title = lunch ? 'Ebédszünet' : c;
     const type = /szeminárium/i.test(c) ? 'Szeminárium' : /\bgyak/i.test(c) ? 'Gyakorlat' : '';
     events.push({ row: i+1, date, start: t[0], end: t[1], type, title, link, place: e,
-      groups, groupText: lunch ? 'mindenki' : d, teachers: f ? [f] : [] });
+      groups, groupText: lunch ? 'mindenki' : d, teachers: f ? [f] : [],
+      lang: langCol < 0 ? '' : String(r[langCol] ?? '').trim() });
   });
   events.sort((x,y) => (x.date+x.start).localeCompare(y.date+y.start));
   const name = String(rows[0]?.[0] ?? '').match(/blokk\s*(\d+)/i);
   return { events, errors, groups: SUBGROUPS, single: true, block: name ? 'Blokk ' + name[1] : '' };
 }
+
+// A "Kivel?" cella nevei külön-külön: "A. Béla/C. Dóra", "E. Ferenc (G. Hanna), I. János"
+const teacherNames = list => [...new Set(list.join('/').split(/[\/,;()]/)
+  .map(n => n.trim().replace(/\s+/g, ' ').replace(/\.+$/, '').replace(/^(\p{Lu}|Cs|Gy|Ly|Ny|Sz|Ty|Zs) /u, '$1. ')).filter(Boolean))];
 
 // Titkosítás: "ORA1" + só (16) + iv (12) + AES-GCM adat, a kulcs a jelszóból (PBKDF2)
 async function deriveKey(password, salt, use) {
@@ -153,4 +160,135 @@ function parseTopics(text) {
     else topics.push(current = { title: line, items: [] });
   }
   return topics;
+}
+
+// Ügyelet és osztályos beosztás – az app és az admin oldal is ezt használja
+const lowHu = v => String(v ?? '').trim().toLocaleLowerCase('hu');
+async function readSheets(blob) {
+  const out = await readXlsxFile(blob);
+  return out[0] && out[0].data ? out.map(s => ({ name: s.sheet || '', rows: s.data })) : [{ name: '', rows: out }];
+}
+// Ügyeleti lista: a hónap a címsorban, az A oszlopban a nap sorszáma, a fejlécben a szerepek.
+// (Az olyan táblázat is jó, amelyben teljes dátum áll a nevek előtt.)
+const MONTHS = ['január','február','március','április','május','június','július','augusztus','szeptember','október','november','december'];
+function toMonth(v) {
+  if (v instanceof Date) return toDate(v).slice(0, 7);
+  const t = lowHu(v);
+  let m = t.match(/^(\d{4})\s*[.\-\/ ]\s*(\d{1,2})(?!\d)/);
+  if (m && +m[2] >= 1 && +m[2] <= 12) return `${m[1]}-${pad(+m[2])}`;
+  m = t.match(/(\d{4})\D+?(\p{L}+)/u);
+  const i = m ? MONTHS.indexOf(m[2]) : -1;
+  return i < 0 ? null : `${m[1]}-${pad(i + 1)}`;
+}
+function parseDuty(sheets) {
+  const days = {}; let roles = [];
+  const clean = c => String(c ?? '').trim().replace(/\s+/g, ' ');
+  for (const { rows } of sheets) {
+    let month = null, cols = [];
+    for (const r of rows) {
+      const marked = r.map((c, i) => /^ügyelet(es|vezető)/.test(lowHu(c)) ? i : -1).filter(i => i >= 0);
+      if (marked.length > 1) {
+        cols = marked;
+        roles = marked.map(i => { const t = lowHu(r[i]); return t[0].toLocaleUpperCase('hu') + t.slice(1); });
+        continue;
+      }
+      let date = null;
+      const n = month && clean(r[0]).match(/^(\d{1,2})\.?$/);
+      if (n) date = toDate(`${month.replace('-', '.')}.${n[1]}`);
+      else {
+        const found = r.map(toMonth).find(Boolean), at = r.findIndex(c => toDate(c));
+        if (at >= 0) { date = toDate(r[at]); if (!cols.length) cols = r.map((c, i) => i > at && clean(c) ? i : -1).filter(i => i >= 0); }
+        else if (found) month = found;
+      }
+      if (!date || !cols.length) continue;
+      const names = cols.map(i => clean(r[i]));
+      if (names.some(Boolean)) days[date] = names;
+    }
+  }
+  return { days, roles };
+}
+// Osztályos beosztás: a 2. sorban a hetek ("6-10."), az A oszlopban osztályfejléc (NAGYBETŰS szóval),
+// alatta soronként egy orvos (a cellákban heti megjegyzés), vagy SZAKORVOS sor (heti nevek),
+// esetleg OSZTÁLYVEZETŐ sor.
+const WEEK = /^\s*(\d{1,2})\s*[-–]\s*\d{1,2}\s*\.?\s*$/;
+// az évet a táblázat nem tartalmazza: azt a kezdő hétfőt keressük, amelyre a hetek kezdőnapjai illenek
+function weekDates(starts, today = new Date()) {
+  let best = null;
+  const d = new Date(Date.UTC(today.getFullYear() - 3, 0, 1));
+  while (d.getUTCDay() !== 1) d.setUTCDate(d.getUTCDate() + 1);
+  for (; d.getUTCFullYear() <= today.getFullYear() + 1; d.setUTCDate(d.getUTCDate() + 7)) {
+    const list = starts.map((_, i) => new Date(+d + i * 7 * 864e5));
+    const hits = list.filter((x, i) => x.getUTCDate() === starts[i]).length;
+    const far = Math.abs(+list[list.length >> 1] - +today);
+    if (!best || hits > best.hits || (hits === best.hits && far < best.far)) best = { hits, far, list };
+  }
+  return best && best.hits >= starts.length * .9 ? best.list.map(x => toDate(x)) : null;
+}
+function parseRota(sheets, hidden = []) {
+  const months = {}, errors = [];
+  sheets.forEach(({ rows }, s) => {
+    const headRow = rows.findIndex(r => r.filter(c => WEEK.test(String(c ?? ''))).length >= 4);
+    if (headRow < 0) return;
+    const cols = rows[headRow].map((c, i) => ({ i, m: String(c ?? '').match(WEEK), label: String(c ?? '').trim().replace('-', '–') })).filter(c => c.m);
+    const dates = weekDates(cols.map(c => +c.m[1]));
+    if (!dates) return errors.push('A hetek fejlécéből nem lehet megállapítani a dátumokat.');
+    const wards = [];
+    let ward = null;
+    const cell = v => String(v ?? '').trim().replace(/\s+/g, ' ');
+    const weekly = r => cols.map((c, k) => [k, cell(r[c.i])]).filter(x => x[1]);
+    rows.slice(headRow + 1).forEach((r, n) => {
+      if (hidden[s]?.has(headRow + n + 2)) return;   // rejtett sor
+      const name = cell(r[0]);
+      if (!name) return;
+      if (/^osztályvezető/i.test(name)) return ward?.heads.push([name, weekly(r), cell(r[1])]);
+      if (/^szakorvos/i.test(name)) return ward?.spec.push(weekly(r));
+      if (/\p{Lu}{4,}/u.test(name) || /emelet|\d\s*ágy/i.test(name)) return wards.push(ward = { ward: name, heads: [], spec: [], docs: [], notes: weekly(r) });
+      if (ward) ward.docs.push({ name, notes: weekly(r) });
+    });
+    // hetek szétosztása hónapokra (egy hét mindkét hónapban látszik, ha átnyúlik)
+    const inMonth = {};
+    dates.forEach((d, k) => {
+      for (const x of [d, toDate(new Date(Date.parse(d) + 4 * 864e5))]) (inMonth[x.slice(0, 7)] ||= new Set()).add(k);
+    });
+    for (const [month, weeks] of Object.entries(inMonth)) {
+      const pick = list => list.filter(x => weeks.has(x[0])).map(([k, t]) => [cols[k].label, t]);
+      months[month] = wards.map(w => {
+        const spec = [...weeks].map(k => [cols[k].label, w.spec.map(row => row.find(x => x[0] === k)?.[1]).filter(Boolean)]).filter(x => x[1].length);
+        const heads = [...new Set(w.heads.flatMap(([, list, fixed]) => {
+          const own = list.filter(x => weeks.has(x[0])).map(x => x[1]);
+          return own.length ? own : fixed ? [fixed] : [];
+        }))];
+        return { ward: w.ward, heads, spec, doctors: w.docs.map(d => ({ name: d.name, notes: pick(d.notes) })), notes: pick(w.notes) };
+      });
+    }
+  });
+  return { months, errors };
+}
+// rejtett sorok munkalaponként (a beolvasó könyvtár ezt nem adja át)
+async function hiddenRows(file) {
+  const buf = new Uint8Array(await file.arrayBuffer()), v = new DataView(buf.buffer), out = [];
+  let end = buf.length - 22;
+  while (end > 0 && v.getUint32(end, true) !== 0x06054b50) end--;
+  let at = v.getUint32(end + 16, true);
+  for (let i = v.getUint16(end + 10, true); i > 0; i--) {
+    const method = v.getUint16(at + 10, true), size = v.getUint32(at + 20, true), len = v.getUint16(at + 28, true), local = v.getUint32(at + 42, true);
+    const name = new TextDecoder().decode(buf.subarray(at + 46, at + 46 + len));
+    at += 46 + len + v.getUint16(at + 30, true) + v.getUint16(at + 32, true);
+    const m = name.match(/^xl\/worksheets\/sheet(\d+)\.xml$/);
+    if (!m) continue;
+    const from = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true);
+    let part = new Blob([buf.subarray(from, from + size)]);
+    if (method === 8) part = await new Response(part.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
+    const xml = await part.text();
+    out[m[1] - 1] = new Set([...xml.matchAll(/<row [^>]*>/g)].filter(t => /\shidden="(1|true)"/.test(t[0])).map(t => +t[0].match(/\sr="(\d+)"/)?.[1]));
+  }
+  return out;
+}
+// "Dr. Nagy Zsolt" és az órarendi "N. Zsolt" ugyanaz a személy
+function samePerson(full, short) {
+  const clean = s => lowHu(s).replace(/\(.*?\)/g, ' ').replace(/\b(prof|dr|phd|med|habil)\b\.?/g, ' ').split(/[\s.]+/).filter(Boolean);
+  const a = clean(full), b = clean(short);
+  if (!a.length || !b.length) return false;
+  if (a.join(' ') === b.join(' ')) return true;
+  return b.length === 2 && b[0].length <= 2 && a.length >= 2 && a[0].startsWith(b[0]) && a.slice(1).includes(b[1]);
 }

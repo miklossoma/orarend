@@ -1,7 +1,7 @@
 const $ = id => document.getElementById(id);
 const KEY = 'orarend.groups', VIEW = 'orarend.view';
 const store = { get(k){ try { return localStorage.getItem(k) } catch { return null } }, set(k,v){ try { localStorage.setItem(k,v) } catch {} } };
-let data, mine = [], view = ['day','week','month','materials','topics','messages'].includes(store.get(VIEW)) ? store.get(VIEW) : 'day', cursor;
+let data, mine = [], view = ['day','week','month','materials','topics','messages','duty','rota'].includes(store.get(VIEW)) ? store.get(VIEW) : 'day', cursor;
 
 const parse = s => new Date(s + 'T12:00:00');
 const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -10,7 +10,13 @@ const monday = s => addDays(s, -((parse(s).getDay()+6)%7));
 const fmt = (s,o) => parse(s).toLocaleDateString('hu-HU', o);
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
 
-const myEvents = () => data.events.filter(e => e.groups.some(g => isAll(g) || mine.includes(g)));
+// oktatói mód: teacher = { name, email }, tcfg = az oktato.enc tartalma
+const TEACHER = 'orarend.teacher', TPW = 'orarend.teacherpw';
+let teacher = null, tcfg = null;
+const myEvents = () => teacher
+  ? data.events.filter(e => e.title !== 'Ebédszünet' && teacherNames(e.teachers).includes(teacher.name))
+  : data.events.filter(e => e.groups.some(g => isAll(g) || mine.includes(g)));
+const langOf = e => e.lang || tcfg?.lang || 'magyar';
 
 // Helyszín -> épület a térképen. pin: szárny jelölése a térkép koordinátáiban
 const ROOMS = [
@@ -303,7 +309,7 @@ function messageCard(m, fresh) {
 // Felugró ablak az olvasatlan üzenetekkel; bezáráskor olvasottnak számítanak
 function showPopup() {
   const d = $('popup'), list = unread();
-  if (d.open || !list.length || !$('picker').hidden || !$('lock').hidden) return;
+  if (teacher || d.open || !list.length || !$('picker').hidden || !$('lock').hidden) return;
   const x = el('button', 'x', '✕'), close = el('button', 'primary', 'Bezárás');
   x.setAttribute('aria-label', 'Bezárás');
   x.onclick = close.onclick = () => d.close();
@@ -330,12 +336,140 @@ function showDetail(e) {
   close.onclick = () => d.close();
   d.replaceChildren(el('h3', '', e.title));
   for (const [label, value] of [['Időpont', `${fmt(e.date,{month:'long',day:'numeric',weekday:'long'})}, ${e.start}–${e.end}`], ['Típus', e.type],
-    ['Helyszín', e.place], ['Oktató', e.teachers.join(', ')], ['Csoport', groupText(e)]])
+    ['Helyszín', e.place], ['Oktató', e.teachers.join(', ')], ['Csoport', groupText(e)], ['Nyelv', teacher ? langOf(e) : e.lang]])
     if (value) { const p = el('p'); p.append(el('span','label',label+': '), value); d.append(p); }
   if (e.link) { const l = el('a', 'link', 'Csatlakozás (Zoom)'); l.href = e.link; l.target = '_blank'; l.rel = 'noopener'; d.append(l); }
   if (locate(e.place)) d.append(mapButton(e.place));
   if (materialsFor(e.title).length) { const b = materialButton(e.title); b.addEventListener('click', () => d.close()); d.append(b); }
+  if (teacher) { const b = qrButton(e); b.addEventListener('click', () => d.close()); d.append(b); }
   d.append(close); d.showModal();
+}
+
+// ---------- Ügyelet és osztályos beosztás (oktatói jelszóval titkosítva) ----------
+let dutyMode = 'day', staffDay = iso(new Date()), rotaQuery = '';
+const staffCache = {};
+async function loadStaff(file) {
+  const res = await fetch(file, { cache: 'no-cache' }).catch(() => null);
+  if (!res) throw new Error('Most nem tölthető be (nincs internet?).');
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error('Nem tölthető be (hibakód: ' + res.status + ').');
+  const buf = await res.arrayBuffer(), tag = store.get(TPW) + new Uint8Array(buf.slice(4, 32)).join('.');
+  if (staffCache[file]?.tag === tag) return staffCache[file].data;
+  let data;
+  try { data = JSON.parse(await (await decryptFile(buf, store.get(TPW))).text()); }
+  catch { throw new Error('Az adat más oktatói jelszóval készült, vagy sérült.'); }
+  staffCache[file] = { tag, data };
+  return data;
+}
+const isMe = name => samePerson(name, teacher.name);
+function nameLine(name, tag = 'div') { return el(tag, isMe(name) ? 'me' : '', name); }
+
+function dutyCards(duty, day, big) {
+  const names = duty.days[day];
+  if (!names) return [el('p', 'empty', 'Erre a napra nincs feltöltött ügyelet.')];
+  return names.map((n, i) => {
+    if (!n) return '';
+    const c = el('div', 'duty' + (big ? ' big' : '') + (isMe(n) ? ' mine' : ''));
+    c.append(el('small', '', duty.roles[i] || `${i + 1}. ügyeletes`), el('strong', '', n));
+    return c;
+  });
+}
+
+function dutyView(duty) {
+  const out = [], today = iso(new Date());
+  const modes = el('div', 'modes');
+  for (const [mode, label] of [['day','Nap'], ['week','Hét'], ['month','Hónap']]) {
+    const b = el('button', mode === dutyMode ? 'on' : '', label);
+    b.onclick = () => { dutyMode = mode; render(); };
+    modes.append(b);
+  }
+  out.push(modes);
+  if (dutyMode === 'day') {
+    out.push(el('h2', 'staffhead', staffDay === today ? 'Mai ügyeletesek' : 'Ügyeletesek'), ...dutyCards(duty, staffDay, true));
+    const next = addDays(staffDay, 1);
+    if (duty.days[next]) out.push(el('p', 'nextday', `${staffDay === today ? 'Holnap' : 'Másnap'}: ${duty.days[next].filter(Boolean).join(', ')}`));
+  } else if (dutyMode === 'week') {
+    const m = monday(staffDay);
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(m, i), names = duty.days[d] || [];
+      const some = names.filter(Boolean);
+      const row = el('button', 'weekduty' + (d === today ? ' today' : '') + (i > 4 ? ' weekend' : '') + (names.some(isMe) ? ' mine' : ''));
+      const list = el('span');
+      some.forEach(n => list.append(nameLine(n)));
+      if (!some.length) list.textContent = '–';
+      row.append(el('b', '', fmt(d, { weekday:'short', day:'numeric' })), list);
+      row.onclick = () => { staffDay = d; dutyMode = 'day'; render(); };
+      out.push(row);
+    }
+  } else {
+    const month = staffDay.slice(0, 7), grid = el('div', 'cal');
+    ['H','K','Sze','Cs','P','Szo','V'].forEach(t => grid.append(el('b', '', t)));
+    const first = month + '-01';
+    for (let i = 0; i < (parse(first).getDay() + 6) % 7; i++) grid.append(el('span'));
+    for (let d = first; d.startsWith(month); d = addDays(d, 1)) {
+      const b = el('button', '', String(+d.slice(8)));
+      if ([0, 6].includes(parse(d).getDay())) b.classList.add('weekend');
+      if (duty.days[d]?.some(isMe)) b.classList.add('mine');
+      if (d === staffDay) b.classList.add('on');
+      b.setAttribute('aria-label', fmt(d, { month:'long', day:'numeric' }));
+      b.onclick = () => { staffDay = d; render(); };
+      grid.append(b);
+    }
+    out.push(grid, el('p', 'empty', 'Aranykeret: a saját ügyeleti napjaid. Koppints egy napra.'),
+      el('h2', 'staffhead', fmt(staffDay, { month:'long', day:'numeric', weekday:'long' })), ...dutyCards(duty, staffDay, false));
+  }
+  return out;
+}
+
+function rotaView(rota) {
+  const list = rota.months[staffDay.slice(0, 7)];
+  if (!list) return [el('p', 'empty', 'Erre a hónapra nincs feltöltött beosztás.')];
+  const search = el('input', 'field'), box = el('div');
+  search.type = 'search'; search.placeholder = 'Keresés névre vagy osztályra'; search.value = rotaQuery;
+  search.setAttribute('aria-label', search.placeholder);
+  const draw = () => {
+    const q = lowHu(rotaQuery);
+    const shown = list.filter(w => lowHu([w.ward, ...w.heads, ...w.spec.flatMap(x => x[1]), ...w.doctors.map(d => d.name)].join(' ')).includes(q));
+    box.replaceChildren(...shown.map(w => {
+      const card = el('section', 'ward'), body = el('div');
+      const weekRow = (label, ...content) => { const p = el('p', 'wk'); p.append(el('b', '', label), ...content); return p; };
+      w.notes.forEach(([week, text]) => body.append(weekRow(week, text)));
+      if (w.heads.length) body.append(el('small', '', 'Osztályvezető'), ...w.heads.map(n => nameLine(n, 'strong')));
+      if (w.spec.length) body.append(el('small', '', 'Szakorvos (heti)'), ...w.spec.map(([week, names]) => {
+        const all = el('span');
+        names.forEach((n, i) => all.append(i ? ' · ' : '', nameLine(n, 'span')));
+        return weekRow(week, all);
+      }));
+      if (w.doctors.length) body.append(el('small', '', 'Osztályos orvosok'), ...w.doctors.map(d => {
+        const line = el('div', 'doc');
+        line.append(nameLine(d.name, 'span'));
+        if (d.notes.length) line.append(el('em', '', d.notes.map(([week, text]) => `${week} ${text}`).join('; ')));
+        return line;
+      }));
+      card.append(el('h2', '', w.ward), body);
+      return card;
+    }));
+    if (!shown.length) box.append(el('p', 'empty', 'Nincs találat.'));
+  };
+  search.oninput = () => { rotaQuery = search.value; draw(); };
+  draw();
+  return [search, box];
+}
+
+let staffRun = 0;
+async function renderStaff() {
+  const run = ++staffRun, duty = view === 'duty';
+  const mode = duty ? dutyMode : 'month';
+  if (mode === 'day') $('range').textContent = fmt(staffDay, { month:'long', day:'numeric', weekday:'long' });
+  else if (mode === 'week') { const m = monday(staffDay); $('range').textContent = `${fmt(m,{month:'short',day:'numeric'})} – ${fmt(addDays(m,6),{month:'short',day:'numeric'})}`; }
+  else $('range').textContent = fmt(staffDay, { year:'numeric', month:'long' });
+  let parts;
+  try {
+    const data = await loadStaff(duty ? 'ugyelet.enc' : 'beosztas.enc');
+    parts = data ? (duty ? dutyView(data) : rotaView(data))
+      : [el('p', 'empty', duty ? 'Az ügyeleti lista még nincs feltöltve.' : 'A beosztás még nincs feltöltve.')];
+  } catch (err) { parts = [el('p', 'err', err.message)]; }
+  if (run === staffRun && view === (duty ? 'duty' : 'rota')) $('list').replaceChildren(...parts);
 }
 
 // Egy óra: kompakt sor a napi nézetben, cella a heti és havi rácsban
@@ -343,9 +477,11 @@ function item(e, cls) {
   const b = el('div', `${cls} ${typeClass(e)}${e.title === 'Ebédszünet' ? ' break' : ''}`);
   const body = el('span', 'body');
   body.append(el('strong', '', e.title), el('small', '', [e.place, e.teachers.join(', ')].filter(Boolean).join(' · ')));
+  if (teacher) body.append(el('small', '', `Nyelv: ${langOf(e)} · Csoport: ${groupText(e)}`));
   b.append(el('span', 'time', cls === 'row' ? `${e.start}\n${e.end}` : `${e.start}–${e.end}`), body);
   if (locate(e.place)) body.append(mapButton(e.place));
   if (materialsFor(e.title).length) body.append(materialButton(e.title));
+  if (teacher) body.append(qrButton(e));
   b.onclick = () => showDetail(e);
   return b;
 }
@@ -371,12 +507,20 @@ function render() {
   const locked = !$('lock').hidden, picking = locked || !$('picker').hidden;
   $('tabs').hidden = $('groupsBtn').hidden = $('pager').hidden = picking;
   if (locked) { $('list').replaceChildren(); return; }
+  if (!data) return;   // még töltődik
   $('list').replaceChildren();
   if (picking) return;
+  document.querySelector('[data-view=messages]').hidden = !!teacher;
+  for (const v of ['duty','rota']) document.querySelector(`[data-view=${v}]`).hidden = !teacher;
+  if (teacher ? view === 'messages' : view === 'duty' || view === 'rota') view = 'day';
+  document.body.classList.toggle('teacher', !!teacher);
+  $('groupsBtn').textContent = teacher ? 'Váltás' : 'Csoportom';
+  showBadge();
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.view === view));
   const n = unread().length;
   document.querySelector('[data-view=messages]').dataset.count = n || '';
   const events = myEvents(), today = iso(new Date());
+  if (view === 'duty' || view === 'rota') return renderStaff();
   if (view === 'messages') { $('pager').hidden = true; return renderMessages(); }
   if (view === 'materials') { $('pager').hidden = true; return renderMaterials(); }
   if (view === 'topics') { $('pager').hidden = true; return renderTopics(); }
@@ -416,6 +560,12 @@ function render() {
 }
 
 function step(n) {
+  if (view === 'duty' || view === 'rota') {
+    const mode = view === 'rota' ? 'month' : dutyMode;
+    if (mode === 'month') { const d = parse(staffDay); d.setDate(1); d.setMonth(d.getMonth() + n); staffDay = iso(d); }
+    else staffDay = addDays(staffDay, mode === 'week' ? 7*n : n);
+    return render();
+  }
   if (view === 'month') { const d = parse(cursor); d.setDate(1); d.setMonth(d.getMonth() + n); cursor = iso(d); }
   else cursor = addDays(cursor, view === 'week' ? 7*n : n);
   render();
@@ -430,6 +580,7 @@ function openPicker() {
   $('picker').querySelector('h2').textContent = data.single ? 'Melyik alcsoportba tartozol?' : 'Melyik csoportokba tartozol?';
   $('picker').querySelector('p').textContent = data.single ? 'Válaszd ki a betűjeledet és a feledet (pl. E/1).' : 'Jelöld be mindet.';
   $('groupList').className = data.single ? 'grid' : '';
+  $('teacherBtn').hidden = false; $('teacherLogin').hidden = $('teacherSet').hidden = true;
   $('picker').hidden = false; render(); scrollTo(0,0);
 }
 
@@ -437,16 +588,138 @@ $('save').onclick = () => {
   const sel = [...$('groupList').querySelectorAll('input:checked')].map(i => i.value);
   if (!sel.length) return alert('Válaszd ki a csoportodat!');
   mine = sel; store.set(KEY, JSON.stringify(mine));
+  teacher = null; store.set(TEACHER, '');
   $('picker').hidden = true; render(); showPopup();
 };
 $('groupsBtn').onclick = openPicker;
+
+function showBadge() {
+  const block = [data.block, teacher && `${tcfg.lang} nyelvű`, teacher && `${tcfg.year}. évfolyam`].filter(Boolean).join(' · ');
+  $('block').textContent = teacher ? `${teacher.name} · ${block}` : block;
+  $('block').hidden = !block;
+}
+
+// ---------- Oktatói belépés ----------
+async function loadTeacherConfig(pw) {
+  const res = await fetch('oktato.enc', { cache: 'no-cache' });
+  if (res.status === 404) throw new Error('Az oktatói belépés még nincs beállítva (admin oldal).');
+  if (!res.ok) throw new Error('Az oktatói beállítások nem tölthetők be.');
+  const buf = await res.arrayBuffer();
+  try { return JSON.parse(await (await decryptFile(buf, pw)).text()); }
+  catch { throw new Error('Hibás oktatói jelszó.'); }
+}
+function showTeacherSet() {
+  const names = teacherNames(data.events.flatMap(e => e.teachers)).sort((a,b) => a.localeCompare(b, 'hu'));
+  let saved = {}; try { saved = JSON.parse(store.get(TEACHER)) || {}; } catch {}
+  $('teacherName').replaceChildren(new Option('Válassz…', ''), ...names.map(n => new Option(n, n)));
+  $('teacherName').value = names.includes(saved.name) ? saved.name : '';
+  $('teacherMail').value = saved.email || '';
+  $('teacherBtn').hidden = $('teacherLogin').hidden = true; $('teacherSet').hidden = false;
+}
+$('teacherBtn').onclick = async () => {
+  if (store.get(TPW)) {
+    try { tcfg = await loadTeacherConfig(store.get(TPW)); return showTeacherSet(); } catch {}
+  }
+  $('teacherBtn').hidden = true; $('teacherLogin').hidden = false; $('teacherPw').focus();
+};
+$('teacherLogin').onsubmit = async ev => {
+  ev.preventDefault();
+  const pw = $('teacherPw').value.trim();
+  $('teacherErr').textContent = 'Ellenőrzés…';
+  try { tcfg = await loadTeacherConfig(pw); }
+  catch (err) { $('teacherErr').textContent = err.message; return; }
+  store.set(TPW, pw); $('teacherPw').value = $('teacherErr').textContent = '';
+  showTeacherSet();
+};
+$('teacherGo').onclick = () => {
+  const name = $('teacherName').value, email = $('teacherMail').value.trim();
+  if (!name) return alert('Válaszd ki a neved!');
+  if (email && !$('teacherMail').checkValidity()) return alert('Az e-mail-cím nem tűnik érvényesnek.');
+  teacher = { name, email }; store.set(TEACHER, JSON.stringify(teacher));
+  const today = iso(new Date()), list = myEvents();
+  cursor = list.some(e => e.date === today) ? today : (list.find(e => e.date > today) || list.at(-1))?.date || cursor;
+  $('picker').hidden = true; render(); scrollTo(0,0);
+};
+
+// ---------- Jelenléti QR-kód ----------
+const b64url = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+async function hmac(text) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(tcfg.secret), { name:'HMAC', hash:'SHA-256' }, false, ['sign']);
+  return b64url(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(text)));
+}
+function qrButton(e) {
+  const b = el('button', 'show', '▦ QR-kód a jelenléthez');
+  b.onclick = ev => { ev.stopPropagation(); showQr(e).catch(err => alert('A QR-kód nem készült el: ' + err.message)); };
+  return b;
+}
+const loadScript = src => new Promise((ok, fail) => { const s = el('script'); s.src = src; s.onload = ok; s.onerror = () => fail(new Error('nincs internet?')); document.head.append(s); });
+
+async function showQr(e) {
+  if (!tcfg.form && !tcfg.script) return alert('A jelenlét rögzítése még nincs beállítva (admin oldal > Oktatók).');
+  const end = new Date(`${e.date}T${e.end}:00`);
+  if (Date.now() < end - 30*60000 && !confirm(`Az óra vége (${fmt(e.date,{month:'long',day:'numeric'})} ${e.end}) még több mint 30 perc múlva lesz. Biztosan le akarod már generálni a QR-kódot?`)) return;
+  if (!window.qrcode) await loadScript('vendor/qrcode.js');
+  let p = '', link;
+  if (tcfg.form) {
+    // Microsoft Forms: az „Óra” mezőt előre kitöltve nyitjuk meg
+    const lesson = `${e.date} ${e.start}–${e.end} | ${e.title.slice(0, 80)} | ${teacher.name}`;
+    link = `${tcfg.form.url}&${tcfg.form.field}=${encodeURIComponent(lesson)}`;
+  } else {
+    p = b64url(new TextEncoder().encode(JSON.stringify({ d:e.date, k:e.start, v:e.end, c:e.title, o:teacher.name })));
+    link = `${tcfg.script}?j=${p}&s=${await hmac(p)}`;
+  }
+  const qr = qrcode(0, 'M'); qr.addData(link); qr.make();
+  const n = qr.getModuleCount(), cell = Math.floor(600 / (n + 8)), size = cell * (n + 8);
+  const canvas = el('canvas', 'qrcode'), g = canvas.getContext('2d');
+  canvas.width = canvas.height = size; g.fillStyle = '#fff'; g.fillRect(0, 0, size, size); g.fillStyle = '#000';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.isDark(y, x)) g.fillRect((x+4)*cell, (y+4)*cell, cell, cell);
+  const png = canvas.toDataURL('image/png'), fileName = `jelenlet-${e.date}-${e.start.replace(':', '')}.png`;
+
+  const d = $('qr'), status = el('p', 'empty'), close = el('button', 'primary', 'Bezárás');
+  close.onclick = () => d.close();
+  const mail = el('button', 'primary', '✉️ Elküldöm magamnak e-mailben');
+  mail.onclick = async () => {
+    if (tcfg.form) {
+      const file = new File([await (await fetch(png)).blob()], fileName, { type:'image/png' });
+      const subject = `Jelenléti QR-kód: ${e.title} (${e.date} ${e.start})`;
+      if (navigator.canShare?.({ files:[file] })) {
+        status.textContent = 'Válaszd a levelezőt (pl. Outlook).';
+        return navigator.share({ files:[file], title: subject, text: subject }).catch(() => {});
+      }
+      const a = el('a'); a.href = png; a.download = fileName; a.click();
+      status.textContent = 'A képet letöltöttem, csatold a megnyíló levélhez.';
+      location.href = `mailto:${teacher.email}?subject=${encodeURIComponent(subject)}`;
+      return;
+    }
+    const to = (teacher.email || prompt('Melyik e-mail-címre küldjem?') || '').trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return to && alert('Az e-mail-cím nem tűnik érvényesnek.');
+    mail.disabled = true; status.textContent = 'Küldés…';
+    try {
+      // szöveges törzs, hogy a Google elfogadja előzetes engedélykérés nélkül
+      const res = await fetch(tcfg.script, { method:'POST', body: JSON.stringify({ to, j:p, ms: await hmac(`mail|${to}|${p}`), link, png: png.split(',')[1] }) });
+      const out = await res.json();
+      status.textContent = out.message;
+      if (out.ok) { teacher.email = to; store.set(TEACHER, JSON.stringify(teacher)); }
+    } catch { status.textContent = 'Nem sikerült elküldeni (nincs internet, vagy a Google-szkript nincs frissítve). A képet lementheted.'; }
+    mail.disabled = false;
+  };
+  const save = el('button', 'primary', 'Kép mentése / megosztása');
+  save.onclick = async () => {
+    const file = new File([await (await fetch(png)).blob()], fileName, { type:'image/png' });
+    if (navigator.canShare?.({ files:[file] })) return navigator.share({ files:[file] }).catch(() => {});
+    const a = el('a'); a.href = png; a.download = fileName; a.click();
+  };
+  d.replaceChildren(el('h3', '', e.title), el('p', '', `${fmt(e.date,{month:'long',day:'numeric',weekday:'long'})}, ${e.start}–${e.end}`), canvas,
+    el('p', 'empty', tcfg.form ? 'A hallgatók az egyetemi fiókjukkal töltik ki az űrlapot. A kitöltés idejét a válaszok táblázata mutatja.' : `A kód ${e.start} és az óra vége utáni 30 perc között fogad jelentkezést.`), mail, save, status, close);
+  d.showModal();
+}
 $('tabs').onclick = e => {
   if (!e.target.dataset.view) return;
   view = e.target.dataset.view; store.set(VIEW, view); render(); scrollTo(0,0);
 };
 $('prev').onclick = () => step(-1);
 $('next').onclick = () => step(1);
-$('range').onclick = () => { cursor = iso(new Date()); render(); };
+$('range').onclick = () => { cursor = staffDay = iso(new Date()); render(); };
 
 // Telepítési útmutató, amíg a böngészőben fut
 function installHint() {
@@ -496,7 +769,7 @@ function load() {
     await loadMaterials();
     await loadMessages();
     $('status').hidden = true;
-    $('block').textContent = data.block || ''; $('block').hidden = !data.block;
+    showBadge();
   })().finally(() => loading = null);
 }
 
@@ -523,7 +796,15 @@ async function mailLink() {
   const today = iso(new Date());
   cursor = (data.events.find(e => e.date >= today) || data.events.at(-1)).date;
   if (today >= data.events[0].date && today <= data.events.at(-1).date) cursor = today;
-  if (mine.length) render(); else openPicker();
+  let saved; try { saved = JSON.parse(store.get(TEACHER)); } catch {}
+  if (saved?.name) {
+    try {
+      tcfg = await loadTeacherConfig(store.get(TPW)); teacher = saved;
+      const list = myEvents();
+      if (!list.some(e => e.date === today)) cursor = (list.find(e => e.date > today) || list.at(-1))?.date || cursor;
+    } catch {}   // megváltozott jelszó: újra be kell lépni
+  }
+  if (teacher || mine.length) render(); else openPicker();
   showPopup();
   mailLink();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) load().then(render).then(showPopup).catch(() => {}); });

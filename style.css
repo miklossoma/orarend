@@ -64,3 +64,24 @@ input[type=checkbox],input[type=radio]{width:20px;height:20px;accent-color:var(-
 .x{width:40px;height:40px;flex:none;border-radius:50%;background:var(--blue);color:var(--gold);font-weight:700;padding:0}
 #popup .msg{box-shadow:none;background:#8881}
 .checks{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}
+#teacherBox{border-bottom:2px solid var(--gold);padding-bottom:12px;margin-bottom:12px}#teacherBtn{margin:0}
+#teacherSet label{display:block;margin-top:8px;font-weight:600}
+#qr canvas{display:block;width:100%;max-width:360px;height:auto;margin:8px auto;background:#fff}
+body.teacher main>a.link{display:none}
+
+.modes{display:flex;gap:6px;margin-bottom:8px}.modes button{flex:1;background:var(--card);color:var(--text);border:1px solid var(--darkgold)}.modes button.on{background:var(--blue);color:var(--gold);font-weight:700}
+.staffhead{font:700 1.05rem NotoSerif,Georgia,serif;margin:8px 0}.staffhead::first-letter{text-transform:uppercase}
+.duty{background:var(--card);border-left:4px solid var(--darkgold);border-radius:8px;padding:10px 14px;margin-bottom:8px;box-shadow:0 1px 2px #0002}
+.duty small{display:block;color:var(--mute)}.duty strong{font-size:1rem}.duty.big{padding:16px}.duty.big strong{font-size:1.2rem}
+.duty.mine,.weekduty.mine{outline:2px solid var(--darkgold)}
+.nextday{border:1px dashed var(--darkgold);border-radius:8px;padding:10px 12px;color:var(--mute);font-size:.85rem}
+.weekduty{display:flex;gap:10px;width:100%;text-align:left;background:var(--card);color:var(--text);border-left:4px solid var(--darkgold);margin-bottom:6px;font-size:.85rem;box-shadow:0 1px 2px #0002}
+.weekduty b{width:58px;flex:none}.weekduty.today{border-left-color:var(--blue);border-left-width:8px}.weekduty.weekend{background:#b3a16e26}
+.me{font-weight:700;text-decoration:underline;text-decoration-color:var(--darkgold);text-underline-offset:3px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;font-size:.8rem}
+.cal button{height:44px;padding:0;background:var(--card);color:var(--text)}.cal button.weekend{background:#b3a16e26}.cal button.mine{box-shadow:inset 0 0 0 2px var(--darkgold)}.cal button.on{background:var(--blue);color:var(--gold);font-weight:700}
+.ward{background:var(--card);border-radius:8px;overflow:hidden;margin-bottom:8px;box-shadow:0 1px 2px #0002}
+.ward h2{margin:0;background:var(--blue);color:var(--gold);font:700 .95rem NotoSerif,Georgia,serif;padding:7px 12px}.ward>div{display:flex;flex-direction:column;padding:6px 12px 10px}
+.ward small{color:var(--mute);text-transform:uppercase;font-size:.68rem;margin-top:6px}
+.wk{display:flex;gap:8px;margin:2px 0}.wk b{width:52px;flex:none;color:var(--mute);font-weight:600;font-size:.8rem}
+.doc{padding:4px 0;border-bottom:1px solid #8883}.doc em{display:block;font-style:normal;font-size:.75rem;color:var(--mute)}

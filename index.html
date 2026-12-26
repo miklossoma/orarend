@@ -16,7 +16,7 @@
   <div class="bar"><div class="titles"><h1>Belgyógyászat 5. év</h1><span id="block" hidden></span></div>
     <button id="groupsBtn" class="ghost">Csoportom</button></div>
   <nav id="tabs">
-    <button data-view="day">Napi</button><button data-view="week">Heti</button><button data-view="month">Havi</button><button data-view="materials">Anyagok</button><button data-view="topics">Tételsor</button><button data-view="messages">Üzenetek</button>
+    <button data-view="day">Napi</button><button data-view="week">Heti</button><button data-view="month">Havi</button><button data-view="materials">Anyagok</button><button data-view="topics">Tételsor</button><button data-view="messages">Üzenetek</button><button data-view="duty" hidden>Ügyelet</button><button data-view="rota" hidden>Beosztás</button>
   </nav>
   <div id="pager"><button id="prev" aria-label="Előző">‹</button><button id="range" title="Ugrás a mai napra"></button><button id="next" aria-label="Következő">›</button></div>
 </header>
@@ -33,6 +33,19 @@
     </form>
   </section>
   <section id="picker" hidden>
+    <div id="teacherBox">
+      <button id="teacherBtn" class="primary">👩‍⚕️ Oktatók</button>
+      <form id="teacherLogin" hidden>
+        <input id="teacherPw" type="password" class="field" required autocapitalize="none" autocorrect="off" placeholder="Oktatói jelszó" aria-label="Oktatói jelszó">
+        <div id="teacherErr" class="err" role="alert"></div>
+        <button class="primary">Belépés</button>
+      </form>
+      <div id="teacherSet" hidden>
+        <label>Neved<select id="teacherName" class="field"></select></label>
+        <label>E-mail-címed (nem kötelező)<input id="teacherMail" type="email" class="field" autocomplete="email"></label>
+        <button id="teacherGo" class="primary">Tovább az óráimhoz</button>
+      </div>
+    </div>
     <h2>Melyik csoportokba tartozol?</h2>
     <p>Jelöld be mindet (évfolyam, szeminárium, gyakorlat).</p>
     <div id="groupList"></div>
@@ -44,6 +57,7 @@
 <dialog id="map"></dialog>
 <dialog id="materials"></dialog>
 <dialog id="popup"></dialog>
+<dialog id="qr"></dialog>
 <script src="vendor/read-excel-file.min.js"></script>
 <script src="common.js"></script>
 <script src="app.js"></script>
