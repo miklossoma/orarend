@@ -175,13 +175,16 @@ async function openRating(key, manual) {
 }
 
 // ---------- oktató: a saját gyűjteménye és a ki-be kapcsoló ----------
-function acceptSwitch(who, key, on) {
+function acceptSwitch(who, on) {
   const box = el('label', 'switch'), input = el('input'), text = el('span');
   input.type = 'checkbox'; input.checked = on;
   const label = () => text.textContent = input.checked ? 'Fogadok achievmentet a hallgatóktól' : 'Nem fogadok achievmentet (a hallgatóknál nem jelenik meg)';
   input.onchange = async () => {
     input.disabled = true; label();
-    try { await apiCall({ a: 'set', teacher: who, key, on: input.checked }); }
+    try {
+      await apiCall({ a: 'set', teacher: who, key: await teacherKey(tcfg.secret), on: input.checked });
+      const all = readJson(CACHE_STORE); if (all[who]) { all[who].on = input.checked; store.set(CACHE_STORE, JSON.stringify(all)); }
+    }
     catch { input.checked = !input.checked; label(); toast('Nem sikerült menteni.'); }
     input.disabled = false;
   };
@@ -189,14 +192,34 @@ function acceptSwitch(who, key, on) {
   return box;
 }
 
+// A legutóbb letöltött állapot azonnal megjelenik (a kapcsoló addig nem kattintható), a friss a háttérben érkezik.
+const CACHE_STORE = 'orarend.tcache';
+let drawSeq = 0;
 async function renderTeacherAchievements() {
-  const who = teacher.name;
-  $('list').replaceChildren(el('p', 'empty', 'Betöltés…'));
-  if (!await ratingApi()) return view === 'ach' && $('list').replaceChildren(el('p', 'empty', 'Az oktatói achievmentek még nincsenek beállítva (admin oldal).'));
-  let mine, key;
-  try { key = await teacherKey(tcfg.secret); mine = await apiCall({ a: 'mine', teacher: who, key }); }
-  catch (err) { return view === 'ach' && $('list').replaceChildren(el('p', 'empty', `Az achievmentek most nem tölthetők be (${err.message}).`)); }
-  if (view !== 'ach' || teacher?.name !== who) return;
+  const who = teacher.name, seq = ++drawSeq, current = () => seq === drawSeq && view === 'ach' && teacher?.name === who;
+  const message = text => $('list').replaceChildren(el('p', 'empty', text));
+  const cached = readJson(CACHE_STORE)[who];
+  const shown = cached && drawTeacher(who, cached);
+  if (!cached) message('Betöltés…');
+  if (!await ratingApi()) return current() && !cached && message('Az oktatói achievmentek még nincsenek beállítva (admin oldal).');
+  let mine;
+  try {
+    const { on, items } = await apiCall({ a: 'mine', teacher: who, key: await teacherKey(tcfg.secret) });
+    mine = { on, items };
+  } catch (err) {
+    if (!current()) return;
+    if (!cached) return message(`Az achievmentek most nem tölthetők be (${err.message}).`);
+    return $('list').prepend(el('p', 'err', 'Nem sikerült frissíteni, a legutóbb letöltött állapotot látod.'));
+  }
+  const all = readJson(CACHE_STORE); all[who] = mine; store.set(CACHE_STORE, JSON.stringify(all));
+  if (!current()) return;
+  // ha nem változott semmi, nem rajzoljuk újra, csak a kapcsolót engedélyezzük
+  const view_ = shown && JSON.stringify(mine) === JSON.stringify(cached) ? shown : drawTeacher(who, mine);
+  view_.toggle.disabled = false;
+  await announce(who, view_);
+}
+
+function drawTeacher(who, mine) {
   const counts = {};
   for (const x of mine.items) counts[x.ach] = (counts[x.ach] || 0) + 1;
   const have = TACH.filter(([, n]) => counts[n]).length;
@@ -230,10 +253,15 @@ async function renderTeacherAchievements() {
     row.append(tIcon(i, 26), el('strong', '', x.ach), el('small', '', `${x.code} · ${x.date.slice(5, 7)}.${x.date.slice(8)}. ${x.start}`));
     log.append(row);
   });
-  $('list').replaceChildren(acceptSwitch(who, key, mine.on), el('h2', 'achcount', `Achievements: ${have} / ${TACH.length}`),
+  const box = acceptSwitch(who, mine.on), toggle = box.querySelector('input');
+  toggle.disabled = true;   // amíg a friss állapot meg nem érkezik
+  $('list').replaceChildren(box, el('h2', 'achcount', `Achievements: ${have} / ${TACH.length}`),
     el('p', 'empty', total ? `Összesen ${total} elismerés a hallgatóktól. Koppints egyre az animációhoz.` : 'Még nem érkezett elismerés.'), miles, grid,
     ...(total ? [el('h2', 'achcount', 'Melyik óráért?'), log] : []));
+  return { toggle, counts, have, total, need, cards };
+}
 
+async function announce(who, { counts, have, total, need, cards }) {
   // ami az utolsó megnyitás óta érkezett: első alkalommal és minden 5. elismerésnél nagy animáció
   const seenAll = readJson(SEEN_STORE), seen = seenAll[who] || { total: 0, types: [] };
   const fresh = TACH.map((a, i) => i).filter(i => counts[TACH[i][1]] && !seen.types.includes(TACH[i][1]));

@@ -655,7 +655,7 @@ $('teacherBtn').onclick = async () => {
 // kijelentkezés: az eszköz elfelejti az oktatói jelszót; az újratöltés a memóriából is törli a visszafejtett adatokat
 $('teacherOut').onclick = () => {
   if (!confirm('Kijelentkezel? Legközelebb újra kérni fogja az oktatói jelszót.')) return;
-  store.set(TPW, ''); store.set(TEACHER, ''); store.set(VIEW, 'day');
+  store.set(TPW, ''); store.set(TEACHER, ''); store.set(VIEW, 'day'); store.set('orarend.tcache', '');
   location.reload();
 };
 $('teacherLogin').onsubmit = async ev => {
