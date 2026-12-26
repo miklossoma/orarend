@@ -9,7 +9,7 @@
 <header><div class="bar"><h1>Szervezői oldal</h1></div>
   <nav id="tabs"><button data-tab="main" class="on">Órarend és anyagok</button><button data-tab="topics">Tételsor</button><button data-tab="messages">Üzenetek</button><button data-tab="teachers">Oktatók</button><button data-tab="duty">Ügyelet</button><button data-tab="rota">Beosztás</button><button data-tab="att">Jelenlét</button></nav></header>
 <main>
-<div id="ghBox" hidden>
+<div id="ghBox">
   <p><input id="tToken" type="password" class="field" autocomplete="off" placeholder="GitHub hozzáférési kulcs (github_pat_…)"></p>
   <p><label><input type="checkbox" id="tKeep"> Jegyezze meg ezen a gépen (csak saját számítógépen)</label></p>
 </div>
@@ -95,7 +95,9 @@
   <div id="report"></div>
   <p><input id="pw" type="text" autocomplete="off" autocapitalize="none" placeholder="Jelszó (legalább 12 karakter)" style="width:100%;padding:10px;font:inherit"></p>
   <button id="enc" class="primary">Titkosított órarend letöltése (orarend.enc)</button>
-  <p class="empty">A letöltött orarend.enc fájlt töltsd fel a tárhelyre. Magát az Excelt soha ne töltsd fel. Ha a jelszót megváltoztatod, a hallgatóknak az újat kell beírniuk.</p>
+  <button id="encSend" class="primary">Titkosítás és feltöltés a GitHubra</button>
+  <p id="encMsg" role="status"></p>
+  <p class="empty">A feltöltéshez kell a fenti GitHub-kulcs. A letöltött orarend.enc fájlt kézzel is feltöltheted. Magát az Excelt soha ne töltsd fel. Ha a jelszót megváltoztatod, a hallgatóknak az újat kell beírniuk.</p>
   <h2>Segédanyagok</h2>
   <p class="empty">Először írd be fent a jelszót (ugyanazt, amivel az órarendet titkosítottad).</p>
   <button id="mLoad" class="primary">Segédanyagok betöltése</button>
@@ -133,8 +135,27 @@ $('enc').onclick = async () => {
   link.href = URL.createObjectURL(await encryptFile(await checked.arrayBuffer(), pw));
   link.download = 'orarend.enc'; link.click();
 };
+$('encSend').onclick = async () => {
+  const pw = $('pw').value.trim(), button = $('encSend'), say = text => $('encMsg').textContent = text;
+  if (!checked) return alert('Előbb válassz ki egy olvasható Excel-fájlt.');
+  if (pw.length < 12) return alert('A jelszó legyen legalább 12 karakter.');
+  if (!val('tToken')) return alert('Írd be fent a GitHub hozzáférési kulcsot.');
+  button.disabled = true; say('Feltöltés…');
+  try {
+    const old = await gh('orarend.enc');
+    if (old?.content) {
+      let same = true;
+      try { await decryptFile(fromB64(old.content).buffer, pw); } catch { same = false; }
+      if (!same && !confirm('Ez nem a jelenlegi órarend jelszava. Ha folytatod, a hallgatóknak az újat kell beírniuk, és a segédanyagokat újra fel kell venni. Feltöltöd?')) return say('Nem töltöttem fel.');
+    }
+    await put('orarend.enc', await encryptFile(await checked.arrayBuffer(), pw), old?.sha);
+    try { $('tKeep').checked ? localStorage.setItem(TOKEN, val('tToken')) : localStorage.removeItem(TOKEN); } catch {}
+    say('Kész. Az appban 1–3 perc múlva jelenik meg.');
+  } catch (err) { say('Nem sikerült: ' + err.message); }
+  finally { button.disabled = false; }
+};
 $('file').onchange = async e => {
-  checked = null;
+  checked = null; $('encMsg').textContent = '';
   const f = e.target.files[0]; if (!f) return;
   const out = $('report'); out.textContent = 'Ellenőrzés…';
   try {
@@ -269,7 +290,6 @@ let topics = [], attached = {};
 $('tabs').onclick = e => {
   const tab = e.target.dataset.tab; if (!tab) return;
   for (const t of ['main', 'topics', 'messages', 'teachers', 'duty', 'rota', 'att']) $('tab-' + t).hidden = t !== tab;
-  $('ghBox').hidden = tab === 'main';
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b === e.target));
 };
 try { $('tToken').value = localStorage.getItem(TOKEN) || ''; $('tKeep').checked = !!$('tToken').value; } catch {}
