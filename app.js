@@ -328,20 +328,21 @@ function renderMessages() {
   $('list').append(...list.map(m => messageCard(m, !seen.includes(m.id))));
 }
 
-const typeClass = e => ({ 'előadás':'lec', 'szeminárium':'sem', 'gyakorlat':'lab' }[e.type.toLocaleLowerCase('hu')] || '');
+const typeClass = e => ({ 'előadás':'lec', 'szeminárium':'sem', 'gyakorlat':'lab', 'külső gyakorlat':'ext' }[e.type.toLocaleLowerCase('hu')] || '');
+const timeText = e => e.allDay ? 'egész nap' : `${e.start}–${e.end}`;
 const groupText = e => e.groupText || e.groups.join(', ');
 
 function showDetail(e) {
   const d = $('detail'), close = el('button', 'primary', 'Bezárás');
   close.onclick = () => d.close();
   d.replaceChildren(el('h3', '', e.title));
-  for (const [label, value] of [['Időpont', `${fmt(e.date,{month:'long',day:'numeric',weekday:'long'})}, ${e.start}–${e.end}`], ['Típus', e.type],
+  for (const [label, value] of [['Időpont', `${fmt(e.date,{month:'long',day:'numeric',weekday:'long'})}, ${timeText(e)}`], ['Típus', e.type],
     ['Helyszín', e.place], ['Oktató', e.teachers.join(', ')], ['Csoport', groupText(e)], ['Nyelv', teacher ? langOf(e) : e.lang]])
     if (value) { const p = el('p'); p.append(el('span','label',label+': '), value); d.append(p); }
   if (e.link) { const l = el('a', 'link', 'Csatlakozás (Zoom)'); l.href = e.link; l.target = '_blank'; l.rel = 'noopener'; d.append(l); }
   if (locate(e.place)) d.append(mapButton(e.place));
   if (materialsFor(e.title).length) { const b = materialButton(e.title); b.addEventListener('click', () => d.close()); d.append(b); }
-  if (teacher) { const b = qrButton(e); b.addEventListener('click', () => d.close()); d.append(b); }
+  if (teacher && !e.allDay) { const b = qrButton(e); b.addEventListener('click', () => d.close()); d.append(b); }
   d.append(close); d.showModal();
 }
 
@@ -478,10 +479,11 @@ function item(e, cls) {
   const body = el('span', 'body');
   body.append(el('strong', '', e.title), el('small', '', [e.place, e.teachers.join(', ')].filter(Boolean).join(' · ')));
   if (teacher) body.append(el('small', '', `Nyelv: ${langOf(e)} · Csoport: ${groupText(e)}`));
-  b.append(el('span', 'time', cls === 'row' ? `${e.start}\n${e.end}` : `${e.start}–${e.end}`), body);
+  b.append(el('span', 'time', cls === 'row' ? (e.allDay ? 'egész\nnap' : `${e.start}\n${e.end}`) : timeText(e)), body);
+  if (e.type === 'Külső gyakorlat') body.prepend(el('small', 'extlabel', 'Külső gyakorlat'));
   if (locate(e.place)) body.append(mapButton(e.place));
   if (materialsFor(e.title).length) body.append(materialButton(e.title));
-  if (teacher) body.append(qrButton(e));
+  if (teacher && !e.allDay) body.append(qrButton(e));
   b.onclick = () => showDetail(e);
   return b;
 }

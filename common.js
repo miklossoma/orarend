@@ -46,6 +46,20 @@ function readBlock(rows, headRow) {
     if (i <= headRow) return;
     const [a, b, c, d, e, f] = [0,1,2,3,4,5].map(k => String(r[k] ?? '').trim());
     if (r[0] instanceof Date) { date = toDate(r[0]); time = null; }
+    // többnapos külső gyakorlat: A oszlopban időszak (2027.01.11-15), B-ben a neve
+    const span = a.match(/^(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})\.?\s*[-–]\s*(?:(\d{1,2})\.\s*)?(\d{1,2})\.?$/);
+    if (span && b) {
+      const [, y, m1, d1, m2, d2] = span.map(Number);
+      const from = Date.UTC(y, m1-1, d1), to = Date.UTC(y, (m2 || m1)-1, d2), who = expandGroup(d);
+      if (!who || !(to >= from && to - from <= 62*864e5)) return errors.push(`${i+1}. sor: hibás időszak vagy csoport`);
+      for (let t = from; t <= to; t += 864e5) {
+        const day = new Date(t);
+        if (day.getUTCDay() % 6 === 0) continue;   // hétvégén nincs
+        events.push({ row: i+1, date: toDate(day), start: '00:00', end: '23:59', allDay: true, type: 'Külső gyakorlat',
+          title: b, link: '', place: e, groups: who, groupText: d, teachers: f ? [f] : [], lang: '' });
+      }
+      return;
+    }
     const lunch = b.toLocaleLowerCase('hu') === 'ebédszünet';
     if (!lunch && b) time = parseRange(b);
     if (!c && !lunch) return;
@@ -58,7 +72,8 @@ function readBlock(rows, headRow) {
     if (bad.length) return errors.push(`${i+1}. sor: ${bad.join(', ')}`);
     const link = /^https?:\/\/\S+$/.test(c) ? c : '';
     const title = lunch ? 'Ebédszünet' : c;
-    const type = /szeminárium/i.test(c) ? 'Szeminárium' : /\bgyak/i.test(c) ? 'Gyakorlat' : '';
+    const type = /szeminárium/i.test(c) ? 'Szeminárium' : /\bgyak/i.test(c) ? 'Gyakorlat'
+      : !lunch && parseInt(t[1]) - parseInt(t[0]) >= 6 ? 'Külső gyakorlat' : '';   // egész napos óra
     events.push({ row: i+1, date, start: t[0], end: t[1], type, title, link, place: e,
       groups, groupText: lunch ? 'mindenki' : d, teachers: f ? [f] : [],
       lang: langCol < 0 ? '' : String(r[langCol] ?? '').trim() });

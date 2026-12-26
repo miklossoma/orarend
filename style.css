@@ -102,3 +102,4 @@ body.teacher main>a.link{display:none}
 @keyframes qrring{from{stroke-dashoffset:0}to{stroke-dashoffset:100}}
 @keyframes qrfade{from{opacity:1}to{opacity:0}}
 @media (prefers-reduced-motion:reduce){.qrstage .ghost.fade{animation:none}.qrstage .badge img{transition:none;transform:none}}
+.row.ext,.cell.ext{border-left-color:#6b3fa0}.extlabel{color:#6b3fa0;font-weight:700}
