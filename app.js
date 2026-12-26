@@ -279,7 +279,20 @@ function renderMaterials() {
 // Üzenetek: uzenetek.enc; az üres csoportlista mindenkinek szól
 const READ = 'orarend.read';
 let messages = [], messagesError = '';
+// oktatóknak szóló üzenetek: oktato-uzenetek.enc, az oktatói jelszóval; az üres névlista minden oktatónak szól
+let tMessages = [], tMessagesError = '';
+async function loadTeacherMessages() {
+  tMessagesError = '';
+  if (!store.get(TPW)) { tMessages = []; return; }
+  try {
+    const res = await fetch('oktato-uzenetek.enc', { cache: 'no-cache' });
+    if (res.status === 404) { tMessages = []; return; }
+    if (!res.ok) throw new Error();
+    tMessages = JSON.parse(await (await decryptFile(await res.arrayBuffer(), store.get(TPW))).text());
+  } catch { tMessagesError = 'Az oktatói üzenetek most nem tölthetők be.'; }
+}
 async function loadMessages() {
+  await loadTeacherMessages();
   messagesError = '';
   let res;
   try { res = await fetch('uzenetek.enc', { cache: 'no-cache' }); }
@@ -289,14 +302,15 @@ async function loadMessages() {
   try { messages = JSON.parse(await (await decryptFile(await res.arrayBuffer(), store.get(PW))).text()); }
   catch { messagesError = 'Az üzenetek más jelszóval készültek, mint az órarend, vagy sérültek.'; }
 }
-const myMessages = () => messages.filter(m => !m.groups.length || m.groups.some(g => mine.includes(g))).sort((a,b) => b.date.localeCompare(a.date));
+const myMessages = () => (teacher ? tMessages.filter(m => !m.to.length || m.to.includes(teacher.name))
+  : messages.filter(m => !m.groups.length || m.groups.some(g => mine.includes(g)))).sort((a,b) => b.date.localeCompare(a.date));
 function readIds() { try { return JSON.parse(store.get(READ)) || []; } catch { return []; } }
 const unread = () => { const seen = readIds(); return myMessages().filter(m => !seen.includes(m.id)); };
 
 function messageCard(m, fresh) {
   const card = el('article', 'msg' + (fresh ? ' fresh' : ''));
   const when = new Date(m.date).toLocaleString('hu-HU', { month:'long', day:'numeric', hour:'2-digit', minute:'2-digit' });
-  card.append(el('small', '', `${when} · ${m.groups.length ? m.groups.join(', ') : 'Mindenkinek'}`));
+  card.append(el('small', '', `${when} · ${m.to ? (m.to.length ? 'Kiválasztott oktatóknak' : 'Minden oktatónak') : m.groups.length ? m.groups.join(', ') : 'Mindenkinek'}`));
   const p = el('p');
   m.text.split(/(https?:\/\/[^\s]+)/).forEach((part, i) => {
     if (!(i % 2)) return p.append(part);
@@ -309,7 +323,7 @@ function messageCard(m, fresh) {
 // Felugró ablak az olvasatlan üzenetekkel; bezáráskor olvasottnak számítanak
 function showPopup() {
   const d = $('popup'), list = unread();
-  if (teacher || d.open || !list.length || !$('picker').hidden || !$('lock').hidden) return;
+  if (document.querySelector('dialog[open]') || !list.length || !$('picker').hidden || !$('lock').hidden) return;   // vetített QR-kódra nem ugrik fel
   const x = el('button', 'x', '✕'), close = el('button', 'primary', 'Bezárás');
   x.setAttribute('aria-label', 'Bezárás');
   x.onclick = close.onclick = () => d.close();
@@ -321,9 +335,10 @@ function showPopup() {
 }
 
 function renderMessages() {
-  if (messagesError) $('list').append(el('p', 'err', messagesError));
+  const error = teacher ? tMessagesError : messagesError;
+  if (error) $('list').append(el('p', 'err', error));
   const list = myMessages();
-  if (!list.length && !messagesError) return $('list').append(el('p', 'empty', 'Még nem kaptál üzenetet.'));
+  if (!list.length && !error) return $('list').append(el('p', 'empty', 'Még nem kaptál üzenetet.'));
   const seen = readIds();
   $('list').append(...list.map(m => messageCard(m, !seen.includes(m.id))));
 }
@@ -517,10 +532,9 @@ function render() {
   if (!data) return;   // még töltődik
   $('list').replaceChildren();
   if (picking) return;
-  document.querySelector('[data-view=messages]').hidden = !!teacher;
   $('tabs').classList.toggle('staff', !!teacher);
   for (const v of ['duty','rota']) document.querySelector(`[data-view=${v}]`).hidden = !teacher;
-  if (teacher ? view === 'messages' : view === 'duty' || view === 'rota') view = 'day';
+  if (!teacher && (view === 'duty' || view === 'rota')) view = 'day';
   document.body.classList.toggle('teacher', !!teacher);
   $('groupsBtn').textContent = teacher ? 'Váltás' : 'Csoportom';
   showBadge();
@@ -661,6 +675,7 @@ $('teacherGo').onclick = () => {
   const today = iso(new Date()), list = myEvents();
   cursor = list.some(e => e.date === today) ? today : (list.find(e => e.date > today) || list.at(-1))?.date || cursor;
   $('picker').hidden = true; render(); scrollTo(0,0);
+  loadMessages().then(() => { render(); showPopup(); });
 };
 
 // ---------- Jelenléti QR-kód ----------

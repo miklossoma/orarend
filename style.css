@@ -134,7 +134,8 @@ button.achline{background:none;border:1px dashed var(--darkgold);border-radius:8
 .achcard.locked .achicon.star{animation:none}
 @media (prefers-reduced-motion:reduce){.achicon.star{animation:none;filter:drop-shadow(0 0 8px #ffd23c)}}
 /* az oktatói menü két sorban, 4 oszlopban; a hallgatói egy sorban marad */
-#tabs.staff{display:grid;grid-template-columns:repeat(4,minmax(max-content,1fr));gap:4px}
+#tabs.staff{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}#tabs.staff button{grid-column:span 2;white-space:nowrap}#tabs.staff [data-view=duty],#tabs.staff [data-view=rota]{grid-column:span 3}
+#tabs [data-view=messages]{order:2}#tabs [data-view=ach]{order:3}#tabs [data-view=duty],#tabs [data-view=rota]{order:1}
 #tabs.staff button{font-size:.74rem;white-space:nowrap;padding-left:2px;padding-right:2px}
 .achcard[role=button]{cursor:pointer}
 
@@ -163,3 +164,4 @@ button.achcard.pick{font:inherit;cursor:pointer;color:#fff;border-width:2px}
 .outbtn{display:block;width:100%;margin-top:10px;padding:12px;border-radius:10px;border:2px solid #b0362c;background:#fff;color:#b0362c;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 3px 0 #b0362c}
 .outbtn:active{transform:translateY(2px);box-shadow:0 1px 0 #b0362c}
 .outbtn[hidden]{display:none}
+.checks.names{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}

@@ -27,6 +27,20 @@
   </div>
   <p id="uMsg" role="status"></p>
   <div id="uList"></div>
+  <h2>Üzenet az oktatóknak</h2>
+  <p class="empty">Két jelszó kell: az órarendé (ebből jön az oktatók névsora) és az oktatói (ezzel titkosul az üzenet). A GitHub-kulcs is kell.</p>
+  <p><input id="vSPw" type="password" class="field" autocomplete="off" placeholder="Órarend jelszava"></p>
+  <p><input id="vPw" type="password" class="field" autocomplete="off" placeholder="Oktatói jelszó"></p>
+  <button id="vLoad" class="primary">Oktatók betöltése</button>
+  <div id="vForm" hidden>
+    <h2>Címzettek</h2>
+    <p><label><input type="checkbox" id="vAll"> <b>Minden oktató</b></label></p>
+    <div id="vNames" class="checks names"></div>
+    <p><textarea id="vText" rows="5" class="field" maxlength="2000" placeholder="Az üzenet szövege"></textarea></p>
+    <button id="vSend" class="primary">Üzenet elküldése az oktatóknak</button>
+  </div>
+  <p id="vMsg" role="status"></p>
+  <div id="vList"></div>
 </div>
 <div id="tab-teachers" hidden>
   <h2>Oktatói belépés és jelenlét</h2>
@@ -482,6 +496,78 @@ $('uSend').onclick = () => {
     await changeMessages(l => [...l, m].slice(-200));
     $('uText').value = '';
     return 'Elküldve. A hallgatóknál 1–3 perc múlva jelenik meg.';
+  });
+};
+</script>
+<script>
+// Üzenetek az oktatóknak: oktato-uzenetek.enc, az oktatói jelszóval titkosítva
+const TMSG = 'oktato-uzenetek.enc';
+let vSent = [], vPass = '', vBusy = false;
+const vSay = text => $('vMsg').textContent = text;
+const vBoxes = () => [...$('vNames').querySelectorAll('input')];
+$('vAll').onchange = () => vBoxes().forEach(i => { i.disabled = $('vAll').checked; if ($('vAll').checked) i.checked = false; });
+async function vRead() {
+  const file = await gh(TMSG);
+  if (!file) return { list: [] };
+  try { return { sha: file.sha, list: JSON.parse(await (await decryptFile(fromB64(file.content), vPass)).text()) }; }
+  catch { throw new Error('Az eddigi oktatói üzenetek más jelszóval készültek. Írd be azt, vagy töröld a GitHubon az oktato-uzenetek.enc fájlt.'); }
+}
+async function vChange(edit) {
+  const { sha, list } = await vRead();
+  const next = edit(list);
+  await put(TMSG, await encryptFile(new TextEncoder().encode(JSON.stringify(next)), vPass), sha);
+  vSent = next;
+}
+function vListSent() {
+  const make = (tag, props) => Object.assign(document.createElement(tag), props);
+  $('vList').replaceChildren(make('h2', { textContent: 'Oktatóknak elküldött üzenetek' }), ...[...vSent].reverse().map(m => {
+    const box = make('article', { className: 'msg' }), b = make('button', { textContent: 'Törlés' });
+    b.onclick = () => confirm('Törlöd ezt az üzenetet? Az oktatóknál is eltűnik.') && vRun(async () => {
+      await vChange(l => l.filter(x => x.id !== m.id));
+      return 'Törölve.';
+    });
+    box.append(make('small', { textContent: `${new Date(m.date).toLocaleString('hu-HU')} · ${m.to.join(', ') || 'Minden oktató'}` }), make('p', { textContent: m.text }), b);
+    return box;
+  }));
+}
+async function vRun(job) {
+  if (vBusy) return;
+  vBusy = true; vSay('Dolgozom…'); $('vLoad').disabled = $('vSend').disabled = true;
+  try { vSay(await job()); vListSent(); }
+  catch (err) { vSay('Nem sikerült: ' + err.message); }
+  vBusy = false; $('vLoad').disabled = $('vSend').disabled = false;
+}
+$('vLoad').onclick = () => {
+  if (!val('tToken') || !val('vSPw') || !val('vPw')) return alert('Írd be a GitHub-kulcsot és mindkét jelszót.');
+  vRun(async () => {
+    vPass = val('vPw'); $('vForm').hidden = true;
+    const timetable = await fetch('orarend.enc', { cache: 'no-cache' });
+    if (!timetable.ok) throw new Error('Az orarend.enc nem tölthető be.');
+    let plain;
+    try { plain = await decryptFile(await timetable.arrayBuffer(), val('vSPw')); } catch { throw new Error('Hibás órarend-jelszó.'); }
+    const config = await gh('oktato.enc');
+    if (!config) throw new Error('Előbb állítsd be az oktatói belépést (Oktatók fül).');
+    try { await decryptFile(fromB64(config.content), vPass); } catch { throw new Error('Hibás oktatói jelszó.'); }
+    const names = teacherNames((await readTimetable(plain)).events.flatMap(e => e.teachers)).sort((a, b) => a.localeCompare(b, 'hu'));
+    $('vNames').replaceChildren(...names.map(n => {
+      const l = document.createElement('label'), i = document.createElement('input');
+      i.type = 'checkbox'; i.value = n; i.disabled = $('vAll').checked; l.append(i, ' ' + n); return l;
+    }));
+    vSent = (await vRead()).list;
+    $('vForm').hidden = false;
+    return `Oktatók: ${names.length}. Eddigi üzenetek: ${vSent.length}.`;
+  });
+};
+$('vSend').onclick = () => {
+  const text = val('vText'), all = $('vAll').checked, to = vBoxes().filter(i => i.checked).map(i => i.value);
+  if (!text) return alert('Írd be az üzenetet.');
+  if (!all && !to.length) return alert('Jelölj be legalább egy oktatót, vagy a „Minden oktató” lehetőséget.');
+  if (!confirm(`Elküldöd ${all ? 'MINDEN OKTATÓNAK' : 'ezeknek: ' + to.join(', ')}?`)) return;
+  vRun(async () => {
+    const m = { id: crypto.randomUUID(), date: new Date().toISOString(), to: all ? [] : to, text };
+    await vChange(l => [...l, m].slice(-200));
+    $('vText').value = '';
+    return 'Elküldve. Az oktatóknál 1–3 perc múlva jelenik meg.';
   });
 };
 </script>
