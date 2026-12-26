@@ -524,6 +524,11 @@ function render() {
   if (view === 'messages') { $('pager').hidden = true; return renderMessages(); }
   if (view === 'materials') { $('pager').hidden = true; return renderMaterials(); }
   if (view === 'topics') { $('pager').hidden = true; return renderTopics(); }
+  if (teacher && ['day','week','month'].includes(view)) {
+    const demo = item(demoLesson(), 'row');
+    demo.classList.add('demo'); demo.onclick = null;
+    $('list').append(demo);
+  }
   if (view === 'day') {
     $('range').textContent = fmt(cursor, { month:'long', day:'numeric', weekday:'long' });
     const list = events.filter(e => e.date === cursor);
@@ -642,11 +647,7 @@ $('teacherGo').onclick = () => {
 };
 
 // ---------- Jelenléti QR-kód ----------
-const b64url = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-async function hmac(text) {
-  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(tcfg.secret), { name:'HMAC', hash:'SHA-256' }, false, ['sign']);
-  return b64url(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(text)));
-}
+const hmac = text => hmacSign(tcfg.secret, text);
 function qrButton(e) {
   const b = el('button', 'show', '▦ QR-kód a jelenléthez');
   b.onclick = ev => { ev.stopPropagation(); showQr(e).catch(err => alert('A QR-kód nem készült el: ' + err.message)); };
@@ -657,17 +658,11 @@ const loadScript = src => new Promise((ok, fail) => { const s = el('script'); s.
 async function showQr(e) {
   if (!tcfg.form && !tcfg.script) return alert('A jelenlét rögzítése még nincs beállítva (admin oldal > Oktatók).');
   const end = new Date(`${e.date}T${e.end}:00`);
-  if (Date.now() < end - 30*60000 && !confirm(`Az óra vége (${fmt(e.date,{month:'long',day:'numeric'})} ${e.end}) még több mint 30 perc múlva lesz. Biztosan le akarod már generálni a QR-kódot?`)) return;
+  if (!e.demo && Date.now() < end - 30*60000 && !confirm(`Az óra vége (${fmt(e.date,{month:'long',day:'numeric'})} ${e.end}) még több mint 30 perc múlva lesz. Biztosan le akarod már generálni a QR-kódot?`)) return;
   if (!window.qrcode) await loadScript('vendor/qrcode.js');
-  let p = '', link;
-  if (tcfg.form) {
-    // Microsoft Forms: az „Óra” mezőt előre kitöltve nyitjuk meg
-    const lesson = `${e.date} ${e.start}–${e.end} | ${e.title.slice(0, 80)} | ${teacher.name}`;
-    link = `${tcfg.form.url}&${tcfg.form.field}=${encodeURIComponent(lesson)}`;
-  } else {
-    p = b64url(new TextEncoder().encode(JSON.stringify({ d:e.date, k:e.start, v:e.end, c:e.title, o:teacher.name })));
-    link = `${tcfg.script}?j=${p}&s=${await hmac(p)}`;
-  }
+  if (tcfg.form) return showLiveQr(e);
+  const p = b64url(new TextEncoder().encode(JSON.stringify({ d:e.date, k:e.start, v:e.end, c:e.title, o:teacher.name })));
+  const link = `${tcfg.script}?j=${p}&s=${await hmac(p)}`;
   const qr = qrcode(0, 'M'); qr.addData(link); qr.make();
   const n = qr.getModuleCount(), cell = Math.floor(600 / (n + 8)), size = cell * (n + 8);
   const canvas = el('canvas', 'qrcode'), g = canvas.getContext('2d');
@@ -679,18 +674,6 @@ async function showQr(e) {
   close.onclick = () => d.close();
   const mail = el('button', 'primary', '✉️ Elküldöm magamnak e-mailben');
   mail.onclick = async () => {
-    if (tcfg.form) {
-      const file = new File([await (await fetch(png)).blob()], fileName, { type:'image/png' });
-      const subject = `Jelenléti QR-kód: ${e.title} (${e.date} ${e.start})`;
-      if (navigator.canShare?.({ files:[file] })) {
-        status.textContent = 'Válaszd a levelezőt (pl. Outlook).';
-        return navigator.share({ files:[file], title: subject, text: subject }).catch(() => {});
-      }
-      const a = el('a'); a.href = png; a.download = fileName; a.click();
-      status.textContent = 'A képet letöltöttem, csatold a megnyíló levélhez.';
-      location.href = `mailto:${teacher.email}?subject=${encodeURIComponent(subject)}`;
-      return;
-    }
     const to = (teacher.email || prompt('Melyik e-mail-címre küldjem?') || '').trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return to && alert('Az e-mail-cím nem tűnik érvényesnek.');
     mail.disabled = true; status.textContent = 'Küldés…';
@@ -710,9 +693,108 @@ async function showQr(e) {
     const a = el('a'); a.href = png; a.download = fileName; a.click();
   };
   d.replaceChildren(el('h3', '', e.title), el('p', '', `${fmt(e.date,{month:'long',day:'numeric',weekday:'long'})}, ${e.start}–${e.end}`), canvas,
-    el('p', 'empty', tcfg.form ? 'A hallgatók az egyetemi fiókjukkal töltik ki az űrlapot. A kitöltés idejét a válaszok táblázata mutatja.' : `A kód ${e.start} és az óra vége utáni 30 perc között fogad jelentkezést.`), mail, save, status, close);
+    el('p', 'empty', `A kód ${e.start} és az óra vége utáni 30 perc között fogad jelentkezést.`), mail, save, status, close);
   d.showModal();
 }
+// Forms: 20 másodpercenként változó QR-kód, az „Óra” mezőben időhöz kötött jellel
+function drawQr(canvas, text) {
+  const qr = qrcode(0, 'Q'); qr.addData(text); qr.make();   // 'Q': a középső portré takarása mellett is olvasható
+  const n = qr.getModuleCount(), cell = Math.floor(900 / (n + 8)), g = canvas.getContext('2d');
+  canvas.width = canvas.height = cell * (n + 8);
+  g.fillStyle = '#fff'; g.fillRect(0, 0, canvas.width, canvas.height); g.fillStyle = '#000';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.isDark(y, x)) g.fillRect((x+4)*cell, (y+4)*cell, cell, cell);
+}
+const lessonLink = e => location.origin + location.pathname + '#vetites=' +
+  b64url(new TextEncoder().encode(JSON.stringify({ d:e.date, k:e.start, v:e.end, c:e.title, o:teacher.name, x:e.demo ? 1 : 0 })));
+// változó kód: középen portré, körülötte a hátralévő időt mutató gyűrű
+const PORTRAITS = ['semmelweis-1.jpg', 'semmelweis-2.jpg', 'semmelweis-3.jpg'];
+function qrStage(canvas) {
+  const box = el('div', 'qrstage'), ghost = el('canvas', 'ghost'), badge = el('div', 'badge');
+  ghost.setAttribute('aria-hidden', 'true');
+  const imgs = PORTRAITS.map(src => { const i = el('img'); i.src = src; i.alt = ''; i.onerror = () => i.remove(); return i; });
+  badge.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="track" cx="50" cy="50" r="46"/><circle class="ring" cx="50" cy="50" r="46" pathLength="100"/></svg>';
+  badge.prepend(...imgs);
+  box.append(canvas, ghost, badge);
+  let step = 0;
+  const change = draw => {
+    if (canvas.width && step) {   // a régi kód ráhalványul az újra
+      ghost.width = canvas.width; ghost.height = canvas.height;
+      ghost.getContext('2d').drawImage(canvas, 0, 0);
+      ghost.classList.remove('fade'); void ghost.offsetWidth; ghost.classList.add('fade');
+    }
+    draw();
+    const shown = imgs.filter(i => i.parentNode);
+    shown.forEach((i, n) => i.classList.toggle('on', n === step % shown.length));
+    const ring = badge.querySelector('.ring');
+    ring.style.animation = 'none'; void ring.getBoundingClientRect(); ring.style.animation = `qrring ${ROTATE}s linear forwards`;
+    step++;
+  };
+  return { box, change };
+}
+async function showLiveQr(e) {
+  const lesson = `${e.date} ${e.start}–${e.end} | ${e.title.replace(/\|/g, '/').slice(0, 50)} | ${teacher.name}`;
+  const d = $('qr'), canvas = el('canvas', 'qrcode'), left = el('p', 'empty'), close = el('button', 'primary', 'Bezárás');
+  canvas.setAttribute('aria-label', 'Jelenléti QR-kód');
+  const stage = qrStage(canvas);
+  const next = async () => {
+    const value = await lessonValue(tcfg.secret, lesson);
+    stage.change(() => drawQr(canvas, `${tcfg.form.url}&${tcfg.form.field}=${encodeURIComponent(value)}`));
+  };
+  await next();
+  let sec = ROTATE, lock = null;
+  const tick = () => { left.textContent = `Új kód ${sec} másodperc múlva`; };
+  tick();
+  const timer = setInterval(() => {
+    if (--sec <= 0) { sec = ROTATE; next(); }
+    tick();
+  }, 1000);
+  // vetítés közben ne aludjon el a kijelző
+  navigator.wakeLock?.request('screen').then(l => { lock = l; if (!d.open) l.release(); }).catch(() => {});
+  d.onclose = () => { clearInterval(timer); lock?.release(); d.onclose = null; };
+  close.onclick = () => d.close();
+  const mail = el('button', 'primary', '✉️ Vetítési link e-mailben magamnak');
+  mail.onclick = () => {
+    const subject = `Jelenléti QR-kód: ${e.title}` + (e.demo ? '' : ` (${e.date} ${e.start})`);
+    const body = `Ezen a linken a változó QR-kód vetíthető (oktatói jelszó kell hozzá):\n\n${lessonLink(e)}`;
+    location.href = `mailto:${encodeURIComponent(teacher.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  };
+  const copy = el('button', 'primary', 'Vetítési link másolása');
+  copy.onclick = () => navigator.clipboard.writeText(lessonLink(e)).then(() => { copy.textContent = 'A link a vágólapon'; }, () => prompt('Másold ki a linket:', lessonLink(e)));
+  d.replaceChildren(el('h3', '', e.title), el('p', '', e.demo ? 'Próba – bármikor kipróbálható' : `${fmt(e.date,{month:'long',day:'numeric',weekday:'long'})}, ${e.start}–${e.end}`),
+    stage.box, left, mail, copy, close);
+  d.showModal();
+}
+
+// próbaóra: minden oktató látja, a többi óra fölött
+const demoLesson = () => ({ demo:true, date:iso(new Date()), start:'00:00', end:'23:59', type:'', title:'Próba óra', place:'Kipróbáláshoz', groups:[], groupText:'próba', teachers:[teacher.name], lang:'' });
+
+// e-mailben küldött vetítési link: csak az oktatói jelszó kell hozzá
+async function projection() {
+  let l;
+  try { l = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(location.hash.slice(9).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)))); }
+  catch { $('status').textContent = 'Hibás vetítési link.'; return; }
+  $('status').hidden = true;
+  for (const id of ['tabs', 'pager', 'groupsBtn']) $(id).hidden = true;
+  $('lock').querySelector('h2').textContent = 'Oktatói jelszó';
+  $('lock').querySelector('p').textContent = 'A jelenléti QR-kód vetítéséhez.';
+  let pw = store.get(TPW);
+  for (;;) {
+    if (pw) {
+      try { tcfg = await loadTeacherConfig(pw); break; }
+      catch (err) { $('lockError').textContent = err.message; }
+    }
+    $('lock').hidden = false;
+    pw = await new Promise(ok => { $('lockForm').onsubmit = ev => { ev.preventDefault(); $('lockError').textContent = 'Ellenőrzés…'; ok($('password').value.trim()); }; });
+  }
+  store.set(TPW, pw); $('lock').hidden = true; $('password').value = '';
+  teacher = { name: l.o, email: (() => { try { return JSON.parse(store.get(TEACHER)).email || ''; } catch { return ''; } })() };
+  const e = { date: l.x ? iso(new Date()) : l.d, start: l.k, end: l.v, title: l.c, demo: !!l.x };
+  const again = el('button', 'primary', 'QR-kód megjelenítése');
+  again.onclick = () => showQr(e).catch(err => alert('A QR-kód nem készült el: ' + err.message));
+  $('list').replaceChildren(el('p', '', `${e.title} – ${l.o}`), again);
+  again.onclick();
+}
+
 $('tabs').onclick = e => {
   if (!e.target.dataset.view) return;
   view = e.target.dataset.view; store.set(VIEW, view); render(); scrollTo(0,0);
@@ -790,6 +872,7 @@ async function mailLink() {
 (async () => {
   installHint();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+  if (location.hash.startsWith('#vetites=')) return projection();
   try { await load(); } catch (e) { $('status').textContent = 'Nem sikerült betölteni az órarendet. ' + e.message; return; }
   try { mine = JSON.parse(store.get(KEY)) || []; } catch { mine = []; }
   mine = mine.filter(g => data.groups.includes(g));

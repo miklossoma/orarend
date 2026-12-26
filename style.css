@@ -85,3 +85,20 @@ body.teacher main>a.link{display:none}
 .ward small{color:var(--mute);text-transform:uppercase;font-size:.68rem;margin-top:6px}
 .wk{display:flex;gap:8px;margin:2px 0}.wk b{width:52px;flex:none;color:var(--mute);font-weight:600;font-size:.8rem}
 .doc{padding:4px 0;border-bottom:1px solid #8883}.doc em{display:block;font-style:normal;font-size:.75rem;color:var(--mute)}
+.row.demo{border-left-color:#c0392b;outline:2px dashed var(--darkgold);cursor:default;margin-bottom:10px}
+#qr{width:min(96vw,620px)}#qr canvas{max-width:min(100%,52vh)}#qr button.primary{margin-right:6px}
+
+.qrstage{position:relative;width:min(100%,52vh);margin:8px auto}
+#qr .qrstage canvas{max-width:100%;width:100%;margin:0}
+#qr .qrstage canvas.ghost{position:absolute;inset:0;opacity:0;pointer-events:none;background:none}
+.qrstage .ghost.fade{animation:qrfade .5s ease-out}
+.qrstage .badge{position:absolute;left:39%;top:39%;width:22%;height:22%;border-radius:50%;background:#fff}
+.qrstage .badge img{position:absolute;left:8%;top:8%;width:84%;height:84%;border-radius:50%;object-fit:cover;opacity:0;transform:scale(.92);transition:opacity .8s,transform .8s}
+.qrstage .badge img.on{opacity:1;transform:none}
+.qrstage .badge svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.qrstage .badge circle{fill:none;stroke-width:6}
+.qrstage .badge .track{stroke:var(--gold);opacity:.45}
+.qrstage .badge .ring{stroke:var(--darkgold);stroke-dasharray:100;stroke-linecap:round}
+@keyframes qrring{from{stroke-dashoffset:0}to{stroke-dashoffset:100}}
+@keyframes qrfade{from{opacity:1}to{opacity:0}}
+@media (prefers-reduced-motion:reduce){.qrstage .ghost.fade{animation:none}.qrstage .badge img{transition:none;transform:none}}

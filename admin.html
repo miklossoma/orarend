@@ -7,7 +7,7 @@
 </head>
 <body>
 <header><div class="bar"><h1>Szervezői oldal</h1></div>
-  <nav id="tabs"><button data-tab="main" class="on">Órarend és anyagok</button><button data-tab="topics">Tételsor</button><button data-tab="messages">Üzenetek</button><button data-tab="teachers">Oktatók</button><button data-tab="duty">Ügyelet</button><button data-tab="rota">Beosztás</button></nav></header>
+  <nav id="tabs"><button data-tab="main" class="on">Órarend és anyagok</button><button data-tab="topics">Tételsor</button><button data-tab="messages">Üzenetek</button><button data-tab="teachers">Oktatók</button><button data-tab="duty">Ügyelet</button><button data-tab="rota">Beosztás</button><button data-tab="att">Jelenlét</button></nav></header>
 <main>
 <div id="ghBox" hidden>
   <p><input id="tToken" type="password" class="field" autocomplete="off" placeholder="GitHub hozzáférési kulcs (github_pat_…)"></p>
@@ -59,6 +59,15 @@
   <div id="rReport"></div>
   <button id="rSend" class="primary" hidden>Közzététel az oktatóknak</button>
   <p id="rMsg" role="status"></p>
+</div>
+<div id="tab-att" hidden>
+  <h2>Jelenlét ellenőrzése</h2>
+  <p class="empty">Töltsd le a Forms válaszait Excelbe, és válaszd ki itt. A fájl nem kerül fel sehová, csak a böngésződben dolgozzuk fel.</p>
+  <p><input id="jPw" type="password" class="field" autocomplete="off" placeholder="Oktatói jelszó" aria-label="Oktatói jelszó"></p>
+  <p><input id="jFile" type="file" accept=".xlsx" aria-label="Forms válaszok (Excel)"></p>
+  <button id="jRun" class="primary">Ellenőrzés</button>
+  <button id="jCsv" class="primary" hidden>Eredmény letöltése (CSV)</button>
+  <div id="jReport" role="status"></div>
 </div>
 <div id="tab-topics" hidden>
   <h2>Tételsor segédanyagai</h2>
@@ -259,7 +268,7 @@ const TOKEN = 'orarend.ghtoken', DATA = 'tetelek-anyagok.json';
 let topics = [], attached = {};
 $('tabs').onclick = e => {
   const tab = e.target.dataset.tab; if (!tab) return;
-  for (const t of ['main', 'topics', 'messages', 'teachers', 'duty', 'rota']) $('tab-' + t).hidden = t !== tab;
+  for (const t of ['main', 'topics', 'messages', 'teachers', 'duty', 'rota', 'att']) $('tab-' + t).hidden = t !== tab;
   $('ghBox').hidden = tab === 'main';
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b === e.target));
 };
@@ -577,6 +586,58 @@ staffTab('d', 'ugyelet.enc', async f => parseDuty(await readSheets(f)), checkDut
 }, d => Object.keys(d.days).length);
 staffTab('r', 'beosztas.enc', async f => parseRota(await readSheets(f), await hiddenRows(f)), checkRota,
   (prev, next) => ({ months: { ...prev?.months, ...next.months } }), r => Object.keys(r.months).length);
+</script>
+<script>
+// Jelenlét: a Forms válaszaiban a kód aláírását és időpontját ellenőrzi
+let checkedRows = [];
+const LATE = 3 * 60000, EARLY = 60000;   // a kód megjelenése és az űrlap megnyitása között megengedett eltérés
+const wall = d => d instanceof Date ? new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds()).getTime() : NaN;
+async function checkAttendance(rows, secret) {
+  const head = (rows[0] || []).map(h => String(h ?? '').trim().toLocaleLowerCase('hu'));
+  const col = re => head.findIndex(h => re.test(h));
+  const iValue = col(/^óra/), iStart = col(/kezd|start/), iName = col(/^(név|name)$/), iMail = col(/mail/), iNeptun = col(/neptun/);
+  if (iValue < 0 || iStart < 0) throw new Error('Nem találom az „Óra” vagy a kezdés időpontja oszlopot.');
+  const seen = new Set(), out = [];
+  for (const r of rows.slice(1)) {
+    if (r.every(c => c === null || String(c).trim() === '')) continue;
+    const cell = i => i < 0 ? '' : String(r[i] ?? '').trim();
+    const code = await readCode(secret, r[iValue]);
+    const problems = code.error ? [code.error] : [];
+    if (code.time) {
+      const diff = wall(r[iStart]) - code.time;
+      if (Number.isNaN(diff)) problems.push('nincs kezdési időpont');
+      else if (diff > LATE) problems.push(`régi kód (${Math.round(diff / 60000)} perccel később nyitotta meg)`);
+      else if (diff < -EARLY) problems.push('az űrlapot a kód előtt nyitotta meg');
+    }
+    const who = cell(iNeptun).toUpperCase() || cell(iMail).toLowerCase(), key = who + '|' + (code.lesson || cell(iValue));
+    if (who && seen.has(key)) problems.push('ismételt beküldés');
+    seen.add(key);
+    out.push({ lesson: code.lesson || cell(iValue), name: cell(iName), mail: cell(iMail), neptun: cell(iNeptun).toUpperCase(), status: problems.join(', ') || 'rendben' });
+  }
+  return out;
+}
+$('jRun').onclick = async () => {
+  const pw = val('jPw'), file = $('jFile').files[0];
+  if (!pw || !file) return alert('Írd be az oktatói jelszót, és válaszd ki a válaszok Excel-fájlját.');
+  $('jCsv').hidden = true; lines('jReport', ['Ellenőrzés…']);
+  try {
+    const res = await fetch('oktato.enc', { cache: 'no-cache' });
+    if (!res.ok) throw new Error('Az oktatói beállítás nem tölthető be.');
+    let cfg;
+    try { cfg = JSON.parse(await (await decryptFile(await res.arrayBuffer(), pw)).text()); } catch { throw new Error('Hibás oktatói jelszó.'); }
+    checkedRows = await checkAttendance((await readSheets(file))[0].rows, cfg.secret);
+    const bad = checkedRows.filter(x => x.status !== 'rendben');
+    lines('jReport', [`${checkedRows.length} válasz, ebből rendben: ${checkedRows.length - bad.length}, ellenőrizendő: ${bad.length}`,
+      ...bad.map(x => `${x.name || x.mail || x.neptun || '?'} – ${x.lesson} – ${x.status}`)]);
+    $('jCsv').hidden = !checkedRows.length;
+  } catch (err) { lines('jReport', ['Nem sikerült: ' + err.message]); }
+};
+$('jCsv').onclick = () => {
+  // a képletnek látszó tartalmat szövegként mentjük
+  const cell = v => '"' + String(v || '').replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"';
+  const rows = [['Óra', 'Név', 'E-mail', 'Neptun', 'Eredmény'], ...checkedRows.map(x => [x.lesson, x.name, x.mail, x.neptun, x.status])];
+  save(new Blob(['\ufeff' + rows.map(r => r.map(cell).join(';')).join('\r\n')], { type: 'text/csv' }), 'jelenlet-ellenorzes.csv');
+};
 </script>
 </body>
 </html>

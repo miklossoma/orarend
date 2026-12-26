@@ -292,3 +292,22 @@ function samePerson(full, short) {
   if (a.join(' ') === b.join(' ')) return true;
   return b.length === 2 && b[0].length <= 2 && a.length >= 2 && a[0].startsWith(b[0]) && a.slice(1).includes(b[1]);
 }
+
+// Változó jelenléti kód: "K:<időpont>.<aláírás>". Az aláírás az óra adatait és az időpontot együtt védi.
+const b64url = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+async function hmacSign(secret, text) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name:'HMAC', hash:'SHA-256' }, false, ['sign']);
+  return b64url(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(text)));
+}
+const ROTATE = 20;   // ennyi másodpercenként új kód
+async function lessonValue(secret, lesson, ms = Date.now()) {
+  const t = Math.floor(ms / 1000).toString(36);
+  return `${lesson} | K:${t}.${(await hmacSign(secret, `${lesson}|${t}`)).slice(0, 10)}`;
+}
+async function readCode(secret, value) {
+  const m = String(value ?? '').trim().match(/^(.*) \| K:([0-9a-z]+)\.([\w-]{10})$/);
+  if (!m) return { error: 'hiányzik a kód' };
+  const [, lesson, t, sig] = m;
+  if ((await hmacSign(secret, `${lesson}|${t}`)).slice(0, 10) !== sig) return { lesson, error: 'átírt vagy hamis kód' };
+  return { lesson, time: parseInt(t, 36) * 1000 };
+}
