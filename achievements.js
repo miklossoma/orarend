@@ -86,7 +86,7 @@ const MILES = [
   { id:'all', part:1, name:'Szupernóva', label:'Minden óra megvan' },
 ].map((m, k) => ({ ...m, icon: ACH.length + k }));
 const achKey = t => String(t).toLocaleLowerCase('hu').replace(/[^\p{L}\p{N}]/gu, '');
-const achIndex = title => ACH.findIndex(a => achKey(a[0]) === achKey(title));
+const achIndex = title => ACH.findIndex(a => achKey(a[0]) === achKey(title.replace(/^Teszt – /, '')));   // a tesztóra is ad achievmentet
 const lessonKey = e => `${e.date}|${e.start}|${e.title}`;
 function achDone() { try { return JSON.parse(store.get(ACH_STORE)) || {}; } catch { return {}; } }
 

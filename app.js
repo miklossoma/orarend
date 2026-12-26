@@ -14,7 +14,7 @@ const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls)
 const TEACHER = 'orarend.teacher', TPW = 'orarend.teacherpw';
 let teacher = null, tcfg = null;
 const myEvents = () => teacher
-  ? data.events.filter(e => e.title !== 'Ebédszünet' && teacherNames(e.teachers).includes(teacher.name))
+  ? data.events.filter(e => e.title !== 'Ebédszünet' && (e.allTeachers || teacherNames(e.teachers).includes(teacher.name)))
   : data.events.filter(e => e.groups.some(g => isAll(g) || mine.includes(g)));
 const langOf = e => e.lang || tcfg?.lang || 'magyar';
 
@@ -624,7 +624,7 @@ async function loadTeacherConfig(pw) {
   catch { throw new Error('Hibás oktatói jelszó.'); }
 }
 function showTeacherSet() {
-  const names = teacherNames(data.events.flatMap(e => e.teachers)).sort((a,b) => a.localeCompare(b, 'hu'));
+  const names = teacherNames(data.events.filter(e => !e.allTeachers).flatMap(e => e.teachers)).sort((a,b) => a.localeCompare(b, 'hu'));
   let saved = {}; try { saved = JSON.parse(store.get(TEACHER)) || {}; } catch {}
   $('teacherName').replaceChildren(new Option('Válassz…', ''), ...names.map(n => new Option(n, n)));
   $('teacherName').value = names.includes(saved.name) ? saved.name : '';
@@ -865,11 +865,33 @@ function load() {
     if (!res.ok) throw new Error('Az órarend fájl nem található.');
     data = await readTimetable(await unlock(await res.arrayBuffer()));
     if (!data.events.length) throw new Error(data.errors[0] || 'Az órarend üres.');
+    data.events = [...testLessons(), ...data.events].sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
     await loadMaterials();
     await loadMessages();
     $('status').hidden = true;
     showBadge();
   })().finally(() => loading = null);
+}
+
+// Tesztórák a blokk kezdete előtt: minden alcsoportnak, minden oktató órarendjében. 2027.01.04-től eltűnnek,
+// és az értük a készüléken gyűjtött achievmentek is törlődnek.
+const TEST_END = '2027-01-04';
+function testLessons() {
+  if (iso(new Date()) >= TEST_END) {
+    for (const key of ['orarend.ach', 'orarend.rate']) {
+      let all; try { all = JSON.parse(store.get(key)) || {}; } catch { continue; }
+      const real = Object.entries(all).filter(([k]) => !k.startsWith('2026-12-'));
+      if (real.length === Object.keys(all).length) continue;
+      store.set(key, JSON.stringify(Object.fromEntries(real)));
+      if (key === 'orarend.ach') store.set('orarend.achMile', '{}');
+    }
+    return [];
+  }
+  const times = [['08:00', '09:00'], ['12:00', '13:00'], ['18:00', '19:00']];
+  return ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31'].flatMap((date, d) => times.map(([start, end], n) => ({
+    date, start, end, type: '', title: `Teszt – ${ACH[d * 3 + n][0]}`, link: '', place: 'Tesztóra',
+    groups: SUBGROUPS, groupText: 'A-H', teachers: ['Minden oktató'], allTeachers: true, lang: ''
+  })));
 }
 
 // Reggeli e-mail: a gomb csak akkor látszik, ha az email.txt fent van a tárhelyen

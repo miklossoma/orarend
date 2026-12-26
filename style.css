@@ -160,3 +160,6 @@ button.achcard.pick{font:inherit;cursor:pointer;color:#fff;border-width:2px}
 @keyframes frames{to{background-position-x:103.2258%}}
 .achcard.locked .achicon.anim{animation:none}
 @media (prefers-reduced-motion:reduce){.achicon.tach.anim{animation:none}}
+.outbtn{display:block;width:100%;margin-top:10px;padding:12px;border-radius:10px;border:2px solid #b0362c;background:#fff;color:#b0362c;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 3px 0 #b0362c}
+.outbtn:active{transform:translateY(2px);box-shadow:0 1px 0 #b0362c}
+.outbtn[hidden]{display:none}
