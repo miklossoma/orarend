@@ -103,3 +103,33 @@ body.teacher main>a.link{display:none}
 @keyframes qrfade{from{opacity:1}to{opacity:0}}
 @media (prefers-reduced-motion:reduce){.qrstage .ghost.fade{animation:none}.qrstage .badge img{transition:none;transform:none}}
 .row.ext,.cell.ext{border-left-color:#6b3fa0}.extlabel{color:#6b3fa0;font-weight:700}
+
+/* achievmentek */
+.achicon{display:inline-block;flex:none;background:url(ach.png) no-repeat;image-rendering:pixelated}
+.achline{display:flex;align-items:center;gap:5px;margin-top:3px}.achline small{color:var(--text);font-weight:600}
+.scan{margin:0 0 8px}
+.achcount{font:700 1.1rem NotoSerif,Georgia,serif;margin:14px 0 2px;text-align:center}.achcount+.empty{text-align:center}
+.achgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px}
+.achcard{background:#1b2244;color:#fff;border-radius:10px;border:1px solid var(--darkgold);padding:8px 5px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px;overflow-wrap:anywhere}
+.achcard strong{font-size:.74rem;color:var(--gold)}.achcard small{font-size:.62rem;color:#c6cbe0}
+.achcard.locked{opacity:.55}.achcard.locked .achicon{filter:brightness(0) invert(.35)}
+#tabs button.pop{animation:achpop .9s ease-out}
+@keyframes achpop{30%{transform:scale(1.5);background:var(--gold)}}
+#scanner video{width:100%;aspect-ratio:1;object-fit:cover;background:#000;border-radius:10px}
+.formlink{display:block;box-sizing:border-box;text-align:center;text-decoration:none;padding:10px;border-radius:8px}
+#scanner .primary:disabled{opacity:.45}.ghostbtn{width:100%;margin-top:8px;background:none;border:0;color:var(--mute);font:inherit}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:8px;width:max-content;max-width:90vw;background:#1b2244;color:#fff;border:1px solid var(--gold);border-radius:12px;padding:8px 14px}
+#celebrate{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:#0b0f22e8;color:#fff;overflow:hidden}
+#celebrate[open]{display:flex;align-items:center;justify-content:center}
+#celebrate .fireworks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.celebox{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;width:min(90vw,360px)}
+.celebox .achicon{position:relative;z-index:1}.celehead{color:var(--gold);font-weight:700}.celebox h3{margin:6px 0 0;color:var(--gold);font-size:1.4rem}
+#celebrate.leaving{background:transparent;transition:background .6s}#celebrate.leaving .celebox>:not(.achicon){visibility:hidden}
+button.achline{background:none;border:1px dashed var(--darkgold);border-radius:8px;padding:2px 8px 2px 4px;align-self:flex-start;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.camicon{flex:none;margin-left:auto;align-self:center;width:40px;height:40px;border-radius:50%;border:2px solid var(--gold);background:var(--blue);font-size:1.1rem;padding:0;cursor:pointer}
+.cell .camicon{align-self:flex-end;margin:2px 0 0;width:34px;height:34px}.camicon.off{opacity:.35}
+.achgrid.miles{grid-template-columns:repeat(3,1fr);margin-bottom:12px}.achcard.mile{border:2px solid var(--gold)}
+.achicon.star{animation:starglow 1.6s ease-in-out infinite alternate}
+@keyframes starglow{from{filter:drop-shadow(0 0 3px #ffd23c) brightness(1)}to{filter:drop-shadow(0 0 9px #fff08a) drop-shadow(0 0 22px #ffb627) brightness(1.2)}}
+.achcard.locked .achicon.star{animation:none}
+@media (prefers-reduced-motion:reduce){.achicon.star{animation:none;filter:drop-shadow(0 0 8px #ffd23c)}}

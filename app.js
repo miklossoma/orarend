@@ -1,7 +1,7 @@
 const $ = id => document.getElementById(id);
 const KEY = 'orarend.groups', VIEW = 'orarend.view';
 const store = { get(k){ try { return localStorage.getItem(k) } catch { return null } }, set(k,v){ try { localStorage.setItem(k,v) } catch {} } };
-let data, mine = [], view = ['day','week','month','materials','topics','messages','duty','rota'].includes(store.get(VIEW)) ? store.get(VIEW) : 'day', cursor;
+let data, mine = [], view = ['day','week','month','materials','topics','messages','ach','duty','rota'].includes(store.get(VIEW)) ? store.get(VIEW) : 'day', cursor;
 
 const parse = s => new Date(s + 'T12:00:00');
 const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -339,6 +339,8 @@ function showDetail(e) {
   for (const [label, value] of [['Időpont', `${fmt(e.date,{month:'long',day:'numeric',weekday:'long'})}, ${timeText(e)}`], ['Típus', e.type],
     ['Helyszín', e.place], ['Oktató', e.teachers.join(', ')], ['Csoport', groupText(e)], ['Nyelv', teacher ? langOf(e) : e.lang]])
     if (value) { const p = el('p'); p.append(el('span','label',label+': '), value); d.append(p); }
+  const won = achLine(e); if (won) d.append(won);
+  if (!teacher && achIndex(e.title) >= 0 && e.date === iso(new Date())) { const b = scanButton(); b.addEventListener('click', () => d.close()); d.append(b); }
   if (e.link) { const l = el('a', 'link', 'Csatlakozás (Zoom)'); l.href = e.link; l.target = '_blank'; l.rel = 'noopener'; d.append(l); }
   if (locate(e.place)) d.append(mapButton(e.place));
   if (materialsFor(e.title).length) { const b = materialButton(e.title); b.addEventListener('click', () => d.close()); d.append(b); }
@@ -481,9 +483,11 @@ function item(e, cls) {
   if (teacher) body.append(el('small', '', `Nyelv: ${langOf(e)} · Csoport: ${groupText(e)}`));
   b.append(el('span', 'time', cls === 'row' ? (e.allDay ? 'egész\nnap' : `${e.start}\n${e.end}`) : timeText(e)), body);
   if (e.type === 'Külső gyakorlat') body.prepend(el('small', 'extlabel', 'Külső gyakorlat'));
+  const won = achLine(e); if (won) body.append(won);
   if (locate(e.place)) body.append(mapButton(e.place));
   if (materialsFor(e.title).length) body.append(materialButton(e.title));
   if (teacher && !e.allDay) body.append(qrButton(e));
+  const cam = cameraIcon(e); if (cam) b.append(cam);
   b.onclick = () => showDetail(e);
   return b;
 }
@@ -512,9 +516,9 @@ function render() {
   if (!data) return;   // még töltődik
   $('list').replaceChildren();
   if (picking) return;
-  document.querySelector('[data-view=messages]').hidden = !!teacher;
+  for (const v of ['messages','ach']) document.querySelector(`[data-view=${v}]`).hidden = !!teacher;
   for (const v of ['duty','rota']) document.querySelector(`[data-view=${v}]`).hidden = !teacher;
-  if (teacher ? view === 'messages' : view === 'duty' || view === 'rota') view = 'day';
+  if (teacher ? view === 'messages' || view === 'ach' : view === 'duty' || view === 'rota') view = 'day';
   document.body.classList.toggle('teacher', !!teacher);
   $('groupsBtn').textContent = teacher ? 'Váltás' : 'Csoportom';
   showBadge();
@@ -524,6 +528,7 @@ function render() {
   const events = myEvents(), today = iso(new Date());
   if (view === 'duty' || view === 'rota') return renderStaff();
   if (view === 'messages') { $('pager').hidden = true; return renderMessages(); }
+  if (view === 'ach') { $('pager').hidden = true; return renderAchievements(); }
   if (view === 'materials') { $('pager').hidden = true; return renderMaterials(); }
   if (view === 'topics') { $('pager').hidden = true; return renderTopics(); }
   if (teacher && ['day','week','month'].includes(view)) {
@@ -891,6 +896,7 @@ async function mailLink() {
   }
   if (teacher || mine.length) render(); else openPicker();
   showPopup();
+  resumeScan();
   mailLink();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) load().then(render).then(showPopup).catch(() => {}); });
   // nyitva hagyott appban 3 percenként megnézi, jött-e új üzenet
