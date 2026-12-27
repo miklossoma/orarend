@@ -591,7 +591,9 @@ function drawTeacher(who, mine, empty) {
     const i = TACH.findIndex(a => a[1] === x.ach);
     if (i < 0) return;
     const row = el('div', 'logrow');
-    row.append(tIcon(i, 26), el('strong', '', x.ach), el('small', '', `${x.code} · ${x.date.slice(5, 7)}.${x.date.slice(8)}. ${x.start}`));
+    const what = el('span', 'logwhat');
+    what.append(el('strong', '', x.ach), el('em', '', TACH[i]?.[0] || ''));
+    row.append(tIcon(i, 26), what, el('small', '', `${x.code} · ${x.date.slice(5, 7)}.${x.date.slice(8)}. ${x.start}`));
     log.append(row);
   });
   const box = acceptSwitch(who, mine.on), toggle = box.querySelector('input');
