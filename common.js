@@ -222,6 +222,25 @@ function parseDuty(sheets) {
   }
   return { days, roles };
 }
+// E-mailben érkezett lista (ugyelet-szolgaltatas.gs): a hónapot a levél tárgya adja
+function mailDuty(list) {
+  const days = {}, empty = [];
+  let roles = [];
+  for (const { year, month, sheets } of list) {
+    const d = parseDuty(sheets.map(s => ({ rows: [[`${year}. ${MONTHS[month - 1]}`], ...s.rows] })));
+    const own = Object.entries(d.days).filter(([day]) => day.startsWith(`${year}-${pad(month)}-`));
+    if (!own.length) { empty.push(`${year}. ${MONTHS[month - 1]}`); continue; }
+    Object.assign(days, Object.fromEntries(own));
+    if (d.roles.length) roles = d.roles;
+  }
+  return { days, roles, empty };
+}
+// a későbbi adat hónapjai lecserélik a korábbit, a többi hónap megmarad
+function mergeDuty(prev, next) {
+  const months = new Set(Object.keys(next.days).map(d => d.slice(0, 7)));
+  const kept = Object.fromEntries(Object.entries(prev?.days || {}).filter(([d]) => !months.has(d.slice(0, 7))));
+  return { roles: next.roles.length ? next.roles : prev?.roles || [], days: { ...kept, ...next.days } };
+}
 // Osztályos beosztás: a 2. sorban a hetek ("6-10."), az A oszlopban osztályfejléc (NAGYBETŰS szóval),
 // alatta soronként egy orvos (a cellákban heti megjegyzés), vagy SZAKORVOS sor (heti nevek),
 // esetleg OSZTÁLYVEZETŐ sor.

@@ -64,6 +64,15 @@
   <div id="dReport"></div>
   <button id="dSend" class="primary" hidden>Közzététel az oktatóknak</button>
   <p id="dMsg" role="status"></p>
+
+  <h2>Automatikus frissítés e-mailből</h2>
+  <p class="empty">A „BHK 2027. január orvosi ügyelet” mintájú tárgyú levél Excel-mellékletét (.xlsx) olvassa ki. Előbb a kód, utána a Google-szkript címe.</p>
+  <p><label>Honnan küldöd a levelet? (e-mail-cím; ha ugyanarról a Gmail-fiókról, maradjon üres)<input id="mFrom" type="text" class="field" autocomplete="off" inputmode="email"></label></p>
+  <button id="mCode" class="primary">Kód készítése</button>
+  <p><textarea id="mText" class="field" rows="8" readonly hidden aria-label="A Google-szkript kódja"></textarea></p>
+  <p><label>A közzétett Google-szkript címe<input id="mUrl" type="url" class="field" placeholder="https://script.google.com/macros/s/…/exec"></label></p>
+  <button id="mSave" class="primary">Ellenőrzés és mentés</button>
+  <div id="mReport"></div>
 </div>
 <div id="tab-rota" hidden>
   <h2>Osztályos beosztás feltöltése</h2>
@@ -730,11 +739,49 @@ $('kSave').onclick = async () => {
     lines('kReport', ['Működik, elmentve. Az appban 1–3 perc múlva él.']);
   } catch (err) { lines('kReport', ['Nem sikerült: ' + err.message]); }
 };
-staffTab('d', 'ugyelet.enc', async f => parseDuty(await readSheets(f)), checkDuty, (prev, next) => {
-  const months = new Set(Object.keys(next.days).map(d => d.slice(0, 7)));
-  const kept = Object.fromEntries(Object.entries(prev?.days || {}).filter(([d]) => !months.has(d.slice(0, 7))));
-  return { roles: next.roles, days: { ...kept, ...next.days } };
-}, d => Object.keys(d.days).length);
+staffTab('d', 'ugyelet.enc', async f => parseDuty(await readSheets(f)), checkDuty, mergeDuty, d => Object.keys(d.days).length);
+// ügyelet e-mailből: Google Apps Script
+async function mailKey() {
+  const pw = val('dPw');
+  if (!pw) throw new Error('Írd be fent az oktatói jelszót.');
+  const res = await fetch('oktato.enc', { cache: 'no-cache' });
+  if (!res.ok) throw new Error('Előbb állítsd be az oktatói belépést (Oktatók fül).');
+  let cfg;
+  try { cfg = JSON.parse(await (await decryptFile(await res.arrayBuffer(), pw)).text()); } catch { throw new Error('Hibás oktatói jelszó.'); }
+  return teacherKey(cfg.secret);
+}
+$('mCode').onclick = async () => {
+  lines('mReport', ['Készítem…']);
+  try {
+    const from = val('mFrom').split(/[\s,;]+/).filter(Boolean);
+    if (from.some(a => !/^[^@'"<>]+@[^@'"<>]+\.\w+$/.test(a))) throw new Error('Az e-mail-cím hibásnak tűnik.');
+    const key = await mailKey();
+    const source = await (await fetch('ugyelet-szolgaltatas.gs', { cache: 'no-cache' })).text();
+    if (!source.includes('__KULCS__')) throw new Error('Az ugyelet-szolgaltatas.gs fájl hiányzik a tárhelyről.');
+    const code = source.replace("'__KULCS__'", JSON.stringify(key)).replace("['__FELADOK__']", JSON.stringify(from));
+    $('mText').value = code; $('mText').hidden = false;
+    try { await navigator.clipboard.writeText(code); lines('mReport', ['A kód a vágólapon van. Illeszd be az Apps Script szerkesztőbe.']); }
+    catch { $('mText').select(); lines('mReport', ['Jelöld ki és másold ki a fenti mező teljes tartalmát.']); }
+  } catch (err) { lines('mReport', ['Nem sikerült: ' + err.message]); }
+};
+$('mSave').onclick = async () => {
+  const api = val('mUrl');
+  if (!val('tToken')) return alert('Írd be fent a GitHub hozzáférési kulcsot.');
+  if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(api)) return alert('A cím https://script.google.com/… kezdetű és /exec végű legyen.');
+  lines('mReport', ['Ellenőrzés… (ez fél percig is eltarthat)']);
+  try {
+    const key = await mailKey();
+    let out;
+    try { out = await (await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ a: 'duty', key }) })).json(); } catch {}
+    if (!out) throw new Error('A szolgáltatás nem válaszol. A közzétételnél a „Hozzáférés” legyen „Bárki”.');
+    if (!out.ok) throw new Error(out.error === 'nincs jogosultság' ? 'A szkript más kóddal készült. Készíts új kódot, és tedd közzé újra.' : 'A szkript hibát jelzett. Futtasd le a szerkesztőben a „proba” függvényt.');
+    const old = await gh('ugyeletmail.json');
+    await put('ugyeletmail.json', new Blob([JSON.stringify({ api })]), old?.sha);
+    const d = mailDuty(out.months);
+    lines('mReport', ['Működik, elmentve. Az appban 1–3 perc múlva él.', ...(out.months.length ? checkDuty(d) : ['Még nem találtam ügyeleti levelet.']),
+      ...d.empty.map(m => `Nem olvasható: ${m} (a levél tárgya és a táblázat címsorának hónapja egyezzen)`)]);
+  } catch (err) { lines('mReport', ['Nem sikerült: ' + err.message]); }
+};
 staffTab('r', 'beosztas.enc', async f => parseRota(await readSheets(f), await hiddenRows(f)), checkRota,
   (prev, next) => ({ months: { ...prev?.months, ...next.months } }), r => Object.keys(r.months).length);
 </script>

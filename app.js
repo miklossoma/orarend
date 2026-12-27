@@ -393,6 +393,119 @@ function dutyCards(duty, day, big) {
   });
 }
 
+// Napi ügyelet ábrán: felül az ügyeletvezető, alatta a többiek, azonos méretben
+const DOC = [
+  '.....hhhhhh.....',
+  '....hhhhhhhh....',
+  '...hhhhhhhhhh...',
+  '...hhsssssshh...',
+  '...hsessssesh...',
+  '....ssssssss....',
+  '....sssmmsss....',
+  '.....ssssss.....',
+  '...wwwbssbwww...',
+  '..wwkwwbbwwkww..',
+  '.wwwkwwbbwwkwww.',
+  '.wwwkwwbbwwkwww.',
+  '.wwwwkwbbwwkwww.',
+  '.wwwwwkbbwkkkww.',
+  '.wwwwwwbbwkgkww.',
+  '.wwwwwwbbwkkkww.',
+];
+function docIcon(i, size) {
+  const color = { h: ['#4a3426','#1f1f2b','#b0602c'][i % 3], s:'#f2c29b', e:'#22264a', m:'#c06a5a', w:'#f4f6ff', b:'#5fb8a8', k:'#39406b', g:'#c9d2e8' };
+  const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', `0 0 16 ${DOC.length}`); svg.setAttribute('width', size); svg.setAttribute('height', size * DOC.length / 16);
+  svg.setAttribute('shape-rendering', 'crispEdges'); svg.setAttribute('aria-hidden', 'true');
+  DOC.forEach((row, y) => [...row].forEach((ch, x) => {
+    if (ch === '.') return;
+    const r = document.createElementNS(ns, 'rect');
+    r.setAttribute('x', x); r.setAttribute('y', y); r.setAttribute('width', 1); r.setAttribute('height', 1); r.setAttribute('fill', color[ch]);
+    svg.append(r);
+  }));
+  return svg;
+}
+// Koppintásra: pörgés, és két trombitából konfetti az adott kártyára
+const TRUMPET = [
+  '................yy..',
+  '...............yyy..',
+  '......w.w.w...yyyo..',
+  '......y.y.y..yyyyo..',
+  'oyyyyyyyyyyyyyyyyo..',
+  'oyoooooooooyyyyyyo..',
+  'o....y......yyyyyo..',
+  '.....yyyyyyyo.yyyo..',
+  '...............yyo..',
+  '................yo..',
+];
+function pixelArt(rows, color, width) {
+  const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), cols = rows[0].length;
+  svg.setAttribute('viewBox', `0 0 ${cols} ${rows.length}`); svg.setAttribute('width', width); svg.setAttribute('height', width * rows.length / cols);
+  svg.setAttribute('shape-rendering', 'crispEdges'); svg.setAttribute('aria-hidden', 'true');
+  rows.forEach((row, y) => [...row].forEach((ch, x) => {
+    if (ch === '.') return;
+    const r = document.createElementNS(ns, 'rect');
+    r.setAttribute('x', x); r.setAttribute('y', y); r.setAttribute('width', 1); r.setAttribute('height', 1); r.setAttribute('fill', color[ch]);
+    svg.append(r);
+  }));
+  return svg;
+}
+// side: -1 = bal oldali trombita, 1 = jobb oldali; mindkettő a név magasságából, kifelé fúj
+function trumpet(box, card, side) {
+  const name = card.querySelector('strong');
+  const W = 56, x = card.offsetLeft + (side > 0 ? card.offsetWidth - 8 : 8), y = name.offsetTop + name.offsetHeight / 2;
+  const t = el('span', 'trumpet');
+  t.append(pixelArt(TRUMPET, { y:'#ffd766', o:'#c8942c', w:'#fff3c4' }, W));
+  t.style.cssText = `left:${x}px;top:${y}px`;
+  box.append(t);
+  const pose = s => `translate(-50%,-50%) scaleX(${side}) rotate(-60deg) scale(${s})`;
+  // beugrik, háromszor megfújja, eltűnik
+  t.animate([[0, .2, 0], [.08, 1, 1], [.12, 1.25, 1], [.18, 1, 1], [.34, 1, 1], [.38, 1.25, 1], [.44, 1, 1], [.6, 1, 1], [.64, 1.25, 1], [.7, 1, 1], [.9, 1, 1], [1, .6, 0]]
+    .map(([offset, s, opacity]) => ({ offset, opacity, transform: pose(s) })), { duration: 2600, fill: 'both' }).onfinish = () => t.remove();
+  return { x: x + side * 14, y: y - 24 };   // a tölcsér szája
+}
+function confetti(box, from, side, delay) {
+  const colors = ['#ffd766','#ff6b6b','#5fd0b8','#7aa5ff','#f49ad5','#fff'];
+  for (let i = 0; i < 18; i++) {
+    const bit = el('i', 'confetti'), a = -(38 + Math.random() * 44) * Math.PI / 180, r = 40 + Math.random() * 85;
+    // a képernyő szélén túl ne szálljon
+    const dx = Math.max(-from.x, Math.min(box.clientWidth - from.x, side * Math.cos(a) * r)), dy = Math.sin(a) * r, turn = Math.random() * 900 - 450;
+    bit.style.cssText = `left:${from.x}px;top:${from.y}px;background:${colors[i % colors.length]}`;
+    box.append(bit);
+    bit.animate([
+      { transform: 'translate(-50%,-50%) scale(.3)', opacity: 1 },
+      { transform: `translate(${dx}px,${dy}px) rotate(${turn / 2}deg)`, opacity: 1, offset: .4 },
+      { transform: `translate(${dx * 1.08}px,${dy + 85}px) rotate(${turn}deg) rotateX(${turn}deg)`, opacity: 0 }
+    ], { duration: 1100 + Math.random() * 700, delay: delay + Math.random() * 160, easing: 'cubic-bezier(.2,.6,.45,1)', fill: 'both' }).onfinish = () => bit.remove();
+  }
+}
+function cheer(box, card) {
+  if (card.classList.contains('spin')) return;
+  card.classList.add('spin');
+  for (const side of [-1, 1]) {
+    const mouth = trumpet(box, card, side);
+    for (const delay of [300, 980, 1660]) confetti(box, mouth, side, delay);
+  }
+  card.animate([{ transform: 'perspective(600px) rotateY(0)' }, { transform: 'perspective(600px) rotateY(2160deg)' }],
+    { duration: 1500, easing: 'cubic-bezier(.15,.55,.3,1)' });
+  setTimeout(() => card.classList.remove('spin'), 2600);
+}
+function dutyChart(duty, day) {
+  const people = (duty.days[day] || []).map((name, i) => ({ name, i, role: duty.roles[i] || `${i + 1}. ügyeletes` })).filter(p => p.name);
+  if (!people.length) return el('p', 'empty', 'Erre a napra nincs feltöltött ügyelet.');
+  // az ügyeletvezető kerül felülre
+  people.sort((a, b) => /^ügyeletvezető/i.test(b.role) - /^ügyeletvezető/i.test(a.role));
+  const chart = el('div', 'dchart');
+  for (const p of people) {
+    const lead = /^ügyeletvezető/i.test(p.role);
+    const n = el('button', 'dnode' + (lead ? ' lead' : '') + (isMe(p.name) ? ' mine' : ''));
+    n.append(docIcon(p.i, 60), el('small', '', p.role), el('strong', '', p.name));
+    n.onclick = () => cheer(chart, n);
+    chart.append(n);
+  }
+  return chart;
+}
+
 function dutyView(duty) {
   const out = [], today = iso(new Date());
   const modes = el('div', 'modes');
@@ -403,7 +516,7 @@ function dutyView(duty) {
   }
   out.push(modes);
   if (dutyMode === 'day') {
-    out.push(el('h2', 'staffhead', staffDay === today ? 'Mai ügyeletesek' : 'Ügyeletesek'), ...dutyCards(duty, staffDay, true));
+    out.push(el('h2', 'staffhead', staffDay === today ? 'Mai ügyeletesek' : 'Ügyeletesek'), dutyChart(duty, staffDay));
     const next = addDays(staffDay, 1);
     if (duty.days[next]) out.push(el('p', 'nextday', `${staffDay === today ? 'Holnap' : 'Másnap'}: ${duty.days[next].filter(Boolean).join(', ')}`));
   } else if (dutyMode === 'week') {
@@ -474,6 +587,39 @@ function rotaView(rota) {
   return [search, box];
 }
 
+// Ügyelet e-mailből: az ugyeletmail.json a Google-szkript címe; a neveket csak a bejelentkezett oktató kapja meg
+let mail = { at: 0, busy: false, data: null, sent: '', state: '' };
+async function refreshMail() {
+  if (mail.busy || Date.now() - mail.at < 5 * 60000) return;
+  mail.busy = true;
+  try {
+    const conf = await fetch('ugyeletmail.json', { cache: 'no-cache' });
+    const url = conf.ok ? (await conf.json()).api : '';
+    if (!/^https:\/\/script\.google\.com\//.test(url)) return;   // nincs beállítva
+    mail.state ||= 'load';
+    if (view === 'duty') renderStaff();
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ a: 'duty', key: await teacherKey(tcfg.secret) }) });
+    const out = await res.json();
+    if (!out.ok) throw new Error(out.error);
+    mail.data = mailDuty(out.months);
+    mail.sent = out.months.map(m => m.sent).sort().at(-1) || '';
+    mail.state = mail.data.empty.length ? 'bad' : 'ok';
+  } catch { mail.state = 'error'; }
+  finally {
+    mail.busy = false; mail.at = Date.now();
+    if (view === 'duty' && mail.state) renderStaff();
+  }
+}
+function mailNote() {
+  const text = {
+    load: '✉️ Levelek ellenőrzése…',
+    ok: mail.sent ? `✉️ E-mailből frissítve · utolsó levél: ${new Date(mail.sent).toLocaleDateString('hu-HU', { month:'short', day:'numeric' })}` : '✉️ Még nincs ügyeleti levél.',
+    bad: `✉️ Ez a levélben küldött lista nem olvasható: ${mail.data?.empty.join(', ')}`,
+    error: '✉️ A levelek most nem olvashatók.',
+  }[mail.state];
+  return text ? el('p', 'mailnote', text) : '';
+}
+
 let staffRun = 0;
 async function renderStaff() {
   const run = ++staffRun, duty = view === 'duty';
@@ -483,9 +629,14 @@ async function renderStaff() {
   else $('range').textContent = fmt(staffDay, { year:'numeric', month:'long' });
   let parts;
   try {
-    const data = await loadStaff(duty ? 'ugyelet.enc' : 'beosztas.enc');
+    let data = await loadStaff(duty ? 'ugyelet.enc' : 'beosztas.enc');
+    if (duty) {
+      refreshMail();
+      if (mail.data && Object.keys(mail.data.days).length) data = mergeDuty(data, mail.data);
+    }
     parts = data ? (duty ? dutyView(data) : rotaView(data))
       : [el('p', 'empty', duty ? 'Az ügyeleti lista még nincs feltöltve.' : 'A beosztás még nincs feltöltve.')];
+    if (duty) parts.push(mailNote());
   } catch (err) { parts = [el('p', 'err', err.message)]; }
   if (run === staffRun && view === (duty ? 'duty' : 'rota')) $('list').replaceChildren(...parts);
 }
