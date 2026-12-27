@@ -365,7 +365,19 @@ function showDetail(e) {
 }
 
 // ---------- Ügyelet és osztályos beosztás (oktatói jelszóval titkosítva) ----------
-let dutyMode = 'day', staffDay = iso(new Date()), rotaQuery = '';
+// az ügyelet minden nap reggel 8-kor vált (budapesti idő): 8 előtt még az előző napi csapat van szolgálatban
+const DUTY_HOUR = 8;
+const dutyToday = () => { const b = budapest(new Date()); return b.h < DUTY_HOUR ? addDays(b.date, -1) : b.date; };
+let shownDuty = dutyToday();
+let dutyMode = 'day', staffDay = shownDuty, rotaQuery = '';
+// nyitva hagyott appban is váltson: ha a mai ügyelet volt kiválasztva, átlép az újra
+function tickDuty() {
+  const now = dutyToday();
+  if (now === shownDuty) return;
+  if (staffDay === shownDuty) staffDay = now;
+  shownDuty = now;
+  if (view === 'duty' && data && $('lock').hidden && $('picker').hidden) render();
+}
 const staffCache = {};
 async function loadStaff(file) {
   const res = await fetch(file, { cache: 'no-cache' }).catch(() => null);
@@ -508,7 +520,7 @@ function dutyChart(duty, day) {
 }
 
 function dutyView(duty) {
-  const out = [], today = iso(new Date());
+  const out = [], today = dutyToday(), early = today !== budapest(new Date()).date;
   const modes = el('div', 'modes');
   for (const [mode, label] of [['day','Nap'], ['week','Hét'], ['month','Hónap']]) {
     const b = el('button', mode === dutyMode ? 'on' : '', label);
@@ -517,9 +529,9 @@ function dutyView(duty) {
   }
   out.push(modes);
   if (dutyMode === 'day') {
-    out.push(el('h2', 'staffhead', staffDay === today ? 'Mai ügyeletesek' : 'Ügyeletesek'), dutyChart(duty, staffDay));
+    out.push(el('h2', 'staffhead', staffDay !== today ? 'Ügyeletesek' : early ? 'Most ügyeletben (reggel 8-ig)' : 'Mai ügyeletesek'), dutyChart(duty, staffDay));
     const next = addDays(staffDay, 1);
-    if (duty.days[next]) out.push(el('p', 'nextday', `${staffDay === today ? 'Holnap' : 'Másnap'}: ${duty.days[next].filter(Boolean).join(', ')}`));
+    if (duty.days[next]) out.push(el('p', 'nextday', `${staffDay !== today ? 'Másnap' : early ? 'Reggel 8-tól' : 'Holnap'}: ${duty.days[next].filter(Boolean).join(', ')}`));
   } else if (dutyMode === 'week') {
     const m = monday(staffDay);
     for (let i = 0; i < 7; i++) {
@@ -1013,7 +1025,7 @@ $('tabs').onclick = e => {
 };
 $('prev').onclick = () => step(-1);
 $('next').onclick = () => step(1);
-$('range').onclick = () => { cursor = staffDay = iso(new Date()); render(); };
+$('range').onclick = () => { cursor = iso(new Date()); staffDay = view === 'duty' ? dutyToday() : cursor; render(); };
 
 // Telepítési útmutató, amíg a böngészőben fut
 function installHint() {
@@ -1128,7 +1140,8 @@ async function mailLink() {
   resumeScan();
   if (!teacher) refreshAccept().then(list => { if (list) render(); });
   mailLink();
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) load().then(render).then(showPopup).catch(() => {}); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) return; tickDuty(); load().then(render).then(showPopup).catch(() => {}); });
+  setInterval(tickDuty, 30000);
   // nyitva hagyott appban 3 percenként megnézi, jött-e új üzenet
   setInterval(() => { if (!document.hidden && $('lock').hidden) loadMessages().then(() => { if (unread().length) { render(); showPopup(); } }); }, 180000);
 })();
