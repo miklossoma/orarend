@@ -309,7 +309,7 @@ function openBattle(who, kind) {
   function fight() {
     const m = chosen, { total, hero } = heroStats(who);
     const f = { hp: total.hp, maxHp: total.hp, mana: total.mana, maxMana: total.mana, str: total.str, int: total.int, armor: total.armor, weapon: ITEMS[hero.gear.fegyver], boost: {} };
-    let foe = m.hp, carried = [...belt], over = false, paused = false;
+    let foe = m.hp, carried = [...belt], over = false, paused = false, started = false;
     const field = Object.values(FIELDS)[Math.floor(Math.random() * 4)];
     // teljes képernyős, fektetett nézet: álló telefonon a kép elfordul, hogy a készüléket oldalra lehessen dönteni
     const stage = el('div', 'stage'), canvas = el('canvas', 'arena'), hud = el('div', 'hud');
@@ -329,7 +329,7 @@ function openBattle(who, kind) {
     const drawTray = () => {
       tray.replaceChildren(...carried.map((id, i) => {
         const b = button('slot full', '', () => {
-          if (over) return;
+          if (over || !started) return;
           carried.splice(i, 1); drink(f, id); record(who, `ital|${id}|${uid()}`, 1);
           log.textContent = `${POTIONS[id].name}: ${POTION_KINDS[POTIONS[id].kind].text(POTIONS[id].value)}.`;
           aura = { at: clock, color: POTION_KINDS[POTIONS[id].kind].color }; update(); drawTray();
@@ -342,7 +342,8 @@ function openBattle(who, kind) {
     top.append(pause, button('primary', 'Megfutamodás', () => d.close()));
     const head = el('div', 'bars'), foot = el('div', 'foot');
     head.append(mine, top, theirs); foot.append(log, tray, after); hud.append(head, foot);
-    stage.append(canvas, hud);
+    const begin = button('pix startfight', 'HARC', () => { started = true; next = clock + .5; begin.remove(); });
+    stage.append(canvas, hud, begin);
     d.classList.add('arenaview'); d.style.borderImageSource = 'none';
     body.replaceChildren(stage);
     d.scrollTop = 0;
@@ -431,7 +432,7 @@ function openBattle(who, kind) {
       const dt = last === null ? 0 : Math.min(.1, (ms - last) / 1000); last = ms;
       if (!paused) {
         clock += dt;
-        if (!over && clock >= next) { next = clock + TURN; start(); }
+        if (started && !over && clock >= next) { next = clock + TURN; start(); }
         if (!over && act && !act.hit && clock - act.at >= (act.magic ? HIT : .72)) land();
       }
       g.imageSmoothingEnabled = false;
@@ -464,12 +465,70 @@ function openBattle(who, kind) {
   d.showModal(); d.scrollTop = 0;
 }
 
-// ---------- a bolt pultja: bájitalok és felszerelés ----------
-function paintWares(g) {   // áruk a polcokon (dísz)
-  const put = (id, x, y) => { g.save(); g.translate(x, y - 17); paintPotion(g, id); g.restore(); };
-  const ids = Object.keys(POTIONS);
-  [[10, 66], [28, 66], [46, 66], [119, 73], [134, 73], [149, 73], [120, 104], [138, 104], [152, 104], [94, 147], [112, 147], [14, 167], [32, 167], [50, 167], [140, 167]].forEach(([x, y], i) => put(ids[i], x, y));
+// ---------- a bolt: rákérdezés, árucikk-lap, polcok ----------
+const pixelButton = (cls, text, on) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = on; return b; };
+// középkori pixeles rákérdezés; Oké → true, Vissza (vagy Esc, mellékoppintás) → false
+function pixelAsk(title, lines, ok = 'Oké', icon = null) {
+  return new Promise(done => {
+    const d = el('dialog', 'herosheet ask'), row = el('div', 'askrow');
+    d.style.borderImageSource = `url(${walletFrame()})`;
+    let answer = false;
+    row.append(pixelButton('pix back', 'Vissza', () => d.close()), pixelButton('pix ok', ok, () => { answer = true; d.close(); }));
+    d.append(el('h2', '', title), ...(icon ? [icon] : []), ...lines.map(t => el('p', 'heroname', t)), row);
+    d.onclose = () => { d.remove(); done(answer); };
+    d.onclick = ev => { if (ev.target === d) d.close(); };
+    document.body.append(d);
+    d.showModal();
+  });
 }
+// minden árucikk egy helyen: tárgy vagy bájital
+function wareInfo(who, id) {
+  const p = POTIONS[id];
+  if (p) return { name: p.name, icon: size => potionIcon(id, size), lines: [POTION_KINDS[p.kind].text(p.value)], price: p.price, sold: false, have: potionCount(who, id) };
+  const it = ITEMS[id], sold = heroOf(who).owned.includes(id), slot = Object.entries(SLOTS).find(([s]) => slotKind(s) === it.slot)[1];
+  return { name: it.name, icon: size => itemIcon(id, size), price: Math.round(it.price * 10), sold, have: 0,
+    lines: [`${slot}${it.type === 'kard' ? ' · kard' : it.type === 'bot' ? ' · varázsbot' : ''}${it.two ? ' · kétkezes' : ''}`, ...itemText(it).split(', ')] };
+}
+// megvétel rákérdezéssel; igaz, ha megtörtént
+async function purchase(who, id) {
+  const w = wareInfo(who, id);
+  if (w.sold || balance(who) < w.price) return false;
+  if (!await pixelAsk('Megveszed?', [w.name, `${thaler(w.price)} arany tallér`], 'Oké', w.icon(72))) return false;
+  return buy(who, id, w.price);
+}
+// a polcról levett árucikk tulajdonságai
+function openWare(who, id, onBuy) {
+  const w = wareInfo(who, id), d = el('dialog', 'herosheet ask'), row = el('div', 'askrow'), poor = balance(who) < w.price;
+  d.style.borderImageSource = `url(${walletFrame()})`;
+  const stats = el('ul', 'props'); stats.append(...w.lines.map(t => el('li', '', t)));
+  const take = pixelButton('pix ok', w.sold ? 'Megvan' : 'Megveszem', async () => { d.close(); if (await purchase(who, id)) onBuy(); });
+  take.disabled = w.sold || poor;
+  row.append(pixelButton('pix back', 'Vissza', () => d.close()), take);
+  d.append(el('h2', '', w.name), w.icon(96), stats, el('p', 'price', `${thaler(w.price)} arany tallér`),
+    el('p', 'heroname', `Pénztárcád: ${thaler(balance(who))}${w.have ? ` · nálad: ${w.have}` : ''}${poor && !w.sold ? ' · nincs rá elég' : ''}`), row);
+  d.onclose = () => d.remove();
+  d.onclick = ev => { if (ev.target === d) d.close(); };
+  document.body.append(d);
+  d.showModal();
+}
+// a polcok: [bal szél, jobb szél, a deszka teteje] a 180×580-as bolt rajzán
+const SHELF_SPOTS = [[9, 62, 66], [119, 169, 73], [116, 172, 104], [10, 82, 109], [138, 174, 129], [92, 136, 147], [8, 172, 167],
+  [14, 32, 227], [39, 57, 227], [64, 82, 227], [14, 32, 264], [39, 57, 264], [64, 82, 264], [100, 170, 224], [100, 170, 260],
+  [8, 172, 320], [14, 70, 362], [10, 74, 394], [8, 76, 428], [94, 146, 366], [118, 170, 408], [8, 172, 462]];
+// az összes árut véletlen sorrendben, egyenletesen szétosztva rakjuk fel
+function stockShelves(ids) {
+  const goods = [...ids];
+  for (let i = goods.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [goods[i], goods[j]] = [goods[j], goods[i]]; }
+  const room = SHELF_SPOTS.map(([x0, x1]) => Math.floor((x1 - x0) / 15.5)), count = room.map(() => 0);
+  for (let left = Math.min(goods.length, room.reduce((a, b) => a + b, 0)), i = 0; left; i = (i + 1) % room.length) if (count[i] < room[i]) { count[i]++; left--; }
+  const placed = [];
+  SHELF_SPOTS.forEach(([x0, x1, y], i) => {
+    const gap = (x1 - x0) / (count[i] || 1);
+    for (let k = 0; k < count[i]; k++) placed.push({ id: goods[placed.length], x: Math.round(x0 + gap * (k + .5) - 8), y: y - 17 });
+  });
+  return placed;
+}
+
 function openShop(who, tab, onBuy) {
   const d = el('dialog', 'herosheet'), body = el('div');
   d.style.borderImageSource = `url(${walletFrame()})`;
@@ -479,10 +538,7 @@ function openShop(who, tab, onBuy) {
   d.onclick = ev => { if (ev.target === d) d.close(); };
   const ware = (icon, name, text, price, owned, onDone) => {
     const poor = balance(who) < price;
-    const b = button('loot-item', '', () => {
-      if (!confirm(`${name} – ${thaler(price)} arany tallér. Megveszed?`)) return;
-      if (buy(who, onDone, price)) { draw(); onBuy(); }
-    });
+    const b = button('loot-item', '', async () => { if (await purchase(who, onDone)) { draw(); onBuy(); } });
     b.append(icon, el('strong', '', name), el('small', '', text), el('b', 'price' + (poor && !owned ? ' poor' : ''), owned === true ? 'Megvan' : `${thaler(price)} tallér`));
     if (typeof owned === 'number' && owned) b.append(el('small', 'why', `nálad: ${owned}`));
     b.disabled = owned === true || poor;
@@ -512,8 +568,29 @@ function openShop(who, tab, onBuy) {
 }
 function shopPage(who) {
   const scene = shopScene(), counter = el('div', 'shopbar'), purse = purseButton(who);
-  const open = (tab, label) => { const b = el('button', 'sign', label); b.type = 'button'; b.onclick = () => openShop(who, tab, purse.update); return b; };
+  const canvas = scene.querySelector('canvas'), frame = el('div', 'frame'), wares = el('canvas', 'wares');
+  wares.width = TW; wares.height = SHOP_H;
+  canvas.replaceWith(frame); frame.append(canvas, wares);
+  const placed = stockShelves([...Object.keys(ITEMS), ...Object.keys(POTIONS)]), g = wares.getContext('2d');
+  // a már megvett tárgy halványabb, zöld pipával
+  const restock = () => {
+    purse.update(); g.clearRect(0, 0, TW, SHOP_H);
+    const owned = new Set(heroOf(who).owned);
+    for (const { id, x, y } of placed) {
+      const icon = POTIONS[id] ? potionIcon(id) : itemIcon(id);
+      g.globalAlpha = owned.has(id) ? .5 : 1; g.drawImage(icon, x, y); g.globalAlpha = 1;
+      if (owned.has(id)) { line(g, x + 11, y + 13, x + 13, y + 15, '#7aff6a'); line(g, x + 13, y + 15, x + 17, y + 11, '#7aff6a'); }
+    }
+  };
+  for (const { id, x, y } of placed) {
+    const b = pixelButton('warehit', '', () => openWare(who, id, restock));
+    b.setAttribute('aria-label', (POTIONS[id] || ITEMS[id]).name);
+    Object.assign(b.style, { left: `${x / TW * 100}%`, top: `${y / SHOP_H * 100}%`, width: `${16 / TW * 100}%`, height: `${18 / SHOP_H * 100}%` });
+    frame.append(b);
+  }
+  const open = (tab, label) => pixelButton('sign', label, () => openShop(who, tab, restock));
   counter.append(purse, open('potions', 'Bájitalok'), open('items', 'Felszerelés'));
   scene.prepend(counter);
+  restock();
   return scene;
 }

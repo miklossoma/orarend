@@ -565,7 +565,7 @@ function shopScene() {
   canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', 'Középkori bolt fapolcokkal');
   const base = document.createElement('canvas'); base.width = TW; base.height = SHOP_H;
   const b = base.getContext('2d'), rnd = towerRandom(811), g = canvas.getContext('2d');
-  paintShopRoom(b, rnd); paintShopShelves(b, rnd); paintWares(b);
+  paintShopRoom(b, rnd); paintShopShelves(b, rnd);
   b.save(); b.translate(0, SHOP_DROP); paintShopProps(b, rnd); b.restore();
   paintWeb(b, 180, 11, -1, 1, 24);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, start = performance.now();
@@ -1112,7 +1112,7 @@ function openHero(who, kind, painting, redraw) {
       spend.append(el('p', '', `Elosztható pont: ${free}`));
       for (const [code, label] of [[1, '+1 erő'], [2, '+1 intelligencia']]) {
         const b = el('button', 'primary', label); b.type = 'button';
-        b.onclick = () => { if (!confirm(`${label}? Később nem módosítható.`)) return; const p = heroPoints(who); record(who, `pont|${p.str + p.int + 1}`, code); sheet.draw(); redraw(); };
+        b.onclick = async () => { if (!await pixelAsk(`${label}?`, ['Később nem módosítható.'])) return; const p = heroPoints(who); record(who, `pont|${p.str + p.int + 1}`, code); sheet.draw(); redraw(); };
         spend.append(b);
       }
     }
