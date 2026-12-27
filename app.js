@@ -980,7 +980,7 @@ async function projection() {
 
 $('tabs').onclick = e => {
   if (!e.target.dataset.view) return;
-  view = e.target.dataset.view; store.set(VIEW, view); render(); scrollTo(0,0);
+  view = e.target.dataset.view; achPage = ''; store.set(VIEW, view); render(); scrollTo(0,0);
 };
 $('prev').onclick = () => step(-1);
 $('next').onclick = () => step(1);

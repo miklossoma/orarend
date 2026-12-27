@@ -195,9 +195,34 @@ function acceptSwitch(who, on) {
 // A legutóbb letöltött állapot azonnal megjelenik (a kapcsoló addig nem kattintható), a friss a háttérben érkezik.
 const CACHE_STORE = 'orarend.tcache';
 let drawSeq = 0;
+// Avatár és Shop: az achievment oldalról nyíló aloldalak (a tartalmuk még készül)
+let achPage = '';
+const PAGES = {
+  avatar: { label: 'Avatár', icon: ['...hhhh...', '..hhhhhh..', '..hsssshh.', '..sesses..', '..ssssss..', '...smms...', '....ss....', '..wwbbww..', '.wwwbbwww.', '.wwwbbwww.'] },
+  shop: { label: 'Shop', icon: ['...kkkk...', '..k....k..', '..k....k..', 'yyyyyyyyyy', 'yyyyyyyyyy', 'yykyyyykyy', 'yyyyyyyyyy', 'yyyyyyyyyy', 'yyyyyyyyyy', '.oooooooo.'] },
+};
+const PAGE_COLORS = { h:'#8a5a3a', s:'#f2c29b', e:'#22264a', m:'#c06a5a', w:'#f4f6ff', b:'#5fb8a8', k:'#f4f6ff', y:'#ffd766', o:'#c8942c' };
+function openAchPage(page) { achPage = page; render(); window.scrollTo(0, 0); }
+function pageButtons() {
+  const row = el('div', 'achnav');
+  for (const [id, { label, icon }] of Object.entries(PAGES)) {
+    const b = el('button');
+    b.append(pixelArt(icon, PAGE_COLORS, 30), el('span', '', label));
+    b.onclick = () => openAchPage(id);
+    row.append(b);
+  }
+  return row;
+}
+function drawAchPage() {
+  const back = el('button', 'achback', '‹ Vissza');
+  back.onclick = () => openAchPage('');
+  $('list').replaceChildren(back, el('h2', 'achcount', PAGES[achPage].label), el('p', 'empty', 'Ez az oldal még készül.'));
+}
+
 async function renderTeacherAchievements() {
   const who = teacher.name, seq = ++drawSeq, current = () => seq === drawSeq && view === 'ach' && teacher?.name === who;
   const message = text => $('list').replaceChildren(el('p', 'empty', text));
+  if (achPage) return drawAchPage();
   const cached = readJson(CACHE_STORE)[who];
   // amíg nincs letöltött állapot, ugyanez az oldal látszik üres (halvány) gyűjteménnyel
   const shown = drawTeacher(who, cached || { on: false, items: [] }, !cached);
@@ -208,7 +233,7 @@ async function renderTeacherAchievements() {
   $('list').prepend(loader);
   shown.head.append(dots);
   const done = () => { loader.remove(); dots.remove(); };
-  if (!await ratingApi()) return current() && !cached && message('Az oktatói achievmentek még nincsenek beállítva (admin oldal).');
+  if (!await ratingApi()) return current() && !cached && $('list').replaceChildren(pageButtons(), el('p', 'empty', 'Az oktatói achievmentek még nincsenek beállítva (admin oldal).'));
   let mine;
   try {
     const { on, items } = await apiCall({ a: 'mine', teacher: who, key: await teacherKey(tcfg.secret) });
@@ -266,7 +291,7 @@ function drawTeacher(who, mine, empty) {
   if (empty) box.querySelector('span').textContent = 'Beállítás betöltése…';
   const head = el('h2', 'achcount', `Achievements: ${empty ? '–' : have} / ${TACH.length}`);
   $('list').replaceChildren(box, head,
-    el('p', 'empty', empty ? 'Az elismerések letöltése folyamatban.' : total ? `Összesen ${total} elismerés a hallgatóktól. Koppints egyre az animációhoz.` : 'Még nem érkezett elismerés.'), miles, grid,
+    el('p', 'empty', empty ? 'Az elismerések letöltése folyamatban.' : total ? `Összesen ${total} elismerés a hallgatóktól. Koppints egyre az animációhoz.` : 'Még nem érkezett elismerés.'), pageButtons(), miles, grid,
     ...(total ? [el('h2', 'achcount', 'Melyik óráért?'), log] : []));
   return { head, toggle, counts, have, total, need, cards };
 }

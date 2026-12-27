@@ -137,6 +137,10 @@ body.teacher main>a.link{display:none}
 button.achline{background:none;border:1px dashed var(--darkgold);border-radius:8px;padding:2px 8px 2px 4px;align-self:flex-start;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .camicon{flex:none;margin-left:auto;align-self:center;width:40px;height:40px;border-radius:50%;border:2px solid var(--gold);background:var(--blue);font-size:1.1rem;padding:0;cursor:pointer}
 .cell .camicon{align-self:flex-end;margin:2px 0 0;width:34px;height:34px}.camicon.off{opacity:.35}
+.achnav{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 12px}
+.achnav button{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px 8px;border-radius:12px;border:2px solid var(--darkgold);background:#232a55;color:#fff;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 3px 0 var(--darkgold)}
+.achnav button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--darkgold)}
+.achback{font:inherit;font-weight:700;padding:8px 14px;border-radius:10px;border:1px solid var(--darkgold);background:var(--card);color:var(--text);cursor:pointer}
 .achgrid.miles{grid-template-columns:repeat(3,1fr);margin-bottom:12px}.achcard.mile{border:2px solid var(--gold)}
 .achicon.star{animation:starglow 1.6s ease-in-out infinite alternate}
 @keyframes starglow{from{filter:drop-shadow(0 0 3px #ffd23c) brightness(1)}to{filter:drop-shadow(0 0 9px #fff08a) drop-shadow(0 0 22px #ffb627) brightness(1.2)}}
