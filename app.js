@@ -1,7 +1,7 @@
 const $ = id => document.getElementById(id);
 const KEY = 'orarend.groups', VIEW = 'orarend.view';
 const store = { get(k){ try { return localStorage.getItem(k) } catch { return null } }, set(k,v){ try { localStorage.setItem(k,v) } catch {} } };
-let data, mine = [], view = ['day','week','month','materials','topics','messages','ach','duty','rota'].includes(store.get(VIEW)) ? store.get(VIEW) : 'day', cursor;
+let data, mine = [], view = ['day','week','month','materials','topics','messages','ach','duty','rota','exams'].includes(store.get(VIEW)) ? store.get(VIEW) : 'day', cursor;
 
 const parse = s => new Date(s + 'T12:00:00');
 const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -707,15 +707,19 @@ function render() {
   $('list').replaceChildren();
   if (picking) return;
   $('tabs').classList.toggle('staff', !!teacher);
-  for (const v of ['duty','rota']) document.querySelector(`[data-view=${v}]`).hidden = !teacher;
-  if (!teacher && (view === 'duty' || view === 'rota')) view = 'day';
+  for (const v of ['duty','rota','exams']) document.querySelector(`[data-view=${v}]`).hidden = !teacher;
+  if (!teacher && ['duty','rota','exams'].includes(view)) view = 'day';
   document.body.classList.toggle('teacher', !!teacher);
   $('groupsBtn').textContent = teacher ? 'Váltás' : 'Csoportom';
   showBadge();
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.view === view));
   const n = unread().length;
   document.querySelector('[data-view=messages]').dataset.count = n || '';
+  // a kiválasztott fül legyen látható az oldalra görgethető menüben
+  const nav = $('tabs'), on = nav.querySelector('.on');
+  if (on) { const a = on.getBoundingClientRect(), b = nav.getBoundingClientRect(); if (a.left < b.left) nav.scrollLeft -= b.left - a.left + 8; else if (a.right > b.right) nav.scrollLeft += a.right - b.right + 8; }
   const events = myEvents(), today = iso(new Date());
+  if (view === 'exams') { $('pager').hidden = true; return renderExams(); }
   if (view === 'duty' || view === 'rota') return renderStaff();
   if (view === 'messages') { $('pager').hidden = true; return renderMessages(); }
   if (view === 'ach') { $('pager').hidden = true; return renderAchievements(); }
@@ -830,7 +834,7 @@ $('teacherBtn').onclick = async () => {
 // kijelentkezés: az eszköz elfelejti az oktatói jelszót; az újratöltés a memóriából is törli a visszafejtett adatokat
 $('teacherOut').onclick = () => {
   if (!confirm('Kijelentkezel? Legközelebb újra kérni fogja az oktatói jelszót.')) return;
-  store.set(TPW, ''); store.set(TEACHER, ''); store.set(VIEW, 'day'); store.set('orarend.tcache', ''); store.set(DUTY_FILE, ''); store.set(DUTY_MAIL, '');
+  store.set(TPW, ''); store.set(TEACHER, ''); store.set(VIEW, 'day'); store.set('orarend.tcache', ''); store.set(DUTY_FILE, ''); store.set(DUTY_MAIL, ''); store.set(EXAMS, ''); exams = { at: 0, busy: false, state: '' };
   location.reload();
 };
 $('teacherLogin').onsubmit = async ev => {

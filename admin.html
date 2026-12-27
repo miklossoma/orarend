@@ -7,7 +7,7 @@
 </head>
 <body>
 <header><div class="bar"><h1>Szervezői oldal</h1></div>
-  <nav id="tabs"><button data-tab="main" class="on">Órarend és anyagok</button><button data-tab="topics">Tételsor</button><button data-tab="messages">Üzenetek</button><button data-tab="teachers">Oktatók</button><button data-tab="duty">Ügyelet</button><button data-tab="rota">Beosztás</button><button data-tab="att">Jelenlét</button><button data-tab="rate">Tanári díjak</button></nav></header>
+  <nav id="tabs" class="staff"><button data-tab="main" class="on">Órarend és anyagok</button><button data-tab="topics">Tételsor</button><button data-tab="messages">Üzenetek</button><button data-tab="teachers">Oktatók</button><button data-tab="duty">Ügyelet</button><button data-tab="rota">Beosztás</button><button data-tab="exams">Vizsgák</button><button data-tab="att">Jelenlét</button><button data-tab="rate">Tanári díjak</button></nav></header>
 <main>
 <div id="ghBox">
   <p><input id="tToken" type="password" class="field" autocomplete="off" placeholder="GitHub hozzáférési kulcs (github_pat_…)"></p>
@@ -102,6 +102,25 @@
   <p><input id="kUrl" type="url" class="field" placeholder="https://script.google.com/macros/s/…/exec"></p>
   <button id="kSave" class="primary">Ellenőrzés és mentés</button>
   <div id="kReport" role="status"></div>
+</div>
+<div id="tab-exams" hidden>
+  <h2>Vizsgák Google Táblázatból</h2>
+  <p class="empty">Egyszer kell beállítani. Utána elég a táblázatot szerkeszteni, az app magától átveszi. A vizsgákat csak a bejelentkezett oktatók látják.</p>
+  <h2>1. A kód elkészítése</h2>
+  <p><input id="xPw" type="password" class="field" placeholder="Oktatói jelszó" autocapitalize="none"></p>
+  <button id="xCode" class="primary">Kód elkészítése és másolása</button>
+  <p><textarea id="xText" class="field" rows="6" readonly hidden></textarea></p>
+  <h2>2. Telepítés a táblázatban</h2>
+  <ol>
+    <li>Nyisd meg a vizsgák Google Táblázatát, majd: Bővítmények → Apps Script.</li>
+    <li>Töröld a szerkesztő tartalmát, illeszd be a kódot, és mentsd el.</li>
+    <li>Válaszd a „proba” függvényt, futtasd le, és add meg az engedélyt.</li>
+    <li>Telepítés → Új telepítés → Webalkalmazás. „Végrehajtás”: saját magam, „Hozzáférés”: Bárki.</li>
+  </ol>
+  <h2>3. A webalkalmazás címe</h2>
+  <p><input id="xUrl" type="url" class="field" placeholder="https://script.google.com/macros/s/…/exec"></p>
+  <button id="xSave" class="primary">Ellenőrzés és mentés</button>
+  <div id="xReport" role="status"></div>
 </div>
 <div id="tab-topics" hidden>
   <h2>Tételsor segédanyagai</h2>
@@ -324,7 +343,7 @@ const TOKEN = 'orarend.ghtoken', DATA = 'tetelek-anyagok.json';
 let topics = [], attached = {};
 $('tabs').onclick = e => {
   const tab = e.target.dataset.tab; if (!tab) return;
-  for (const t of ['main', 'topics', 'messages', 'teachers', 'duty', 'rota', 'att', 'rate']) $('tab-' + t).hidden = t !== tab;
+  for (const t of ['main', 'topics', 'messages', 'teachers', 'duty', 'rota', 'exams', 'att', 'rate']) $('tab-' + t).hidden = t !== tab;
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b === e.target));
 };
 try { $('tToken').value = localStorage.getItem(TOKEN) || ''; $('tKeep').checked = !!$('tToken').value; } catch {}
@@ -781,6 +800,44 @@ $('mSave').onclick = async () => {
     lines('mReport', ['Működik, elmentve. Az appban 1–3 perc múlva él.', ...(out.months.length ? checkDuty(d) : ['Még nem találtam ügyeleti levelet.']),
       ...d.empty.map(m => `Nem olvasható: ${m} (a levél tárgya és a táblázat címsorának hónapja egyezzen)`)]);
   } catch (err) { lines('mReport', ['Nem sikerült: ' + err.message]); }
+};
+// vizsgák: Google Táblázat + Apps Script
+async function examsKey() {
+  const pw = val('xPw');
+  if (!pw) throw new Error('Írd be az oktatói jelszót.');
+  const res = await fetch('oktato.enc', { cache: 'no-cache' });
+  if (!res.ok) throw new Error('Előbb állítsd be az oktatói belépést (Oktatók fül).');
+  let cfg;
+  try { cfg = JSON.parse(await (await decryptFile(await res.arrayBuffer(), pw)).text()); } catch { throw new Error('Hibás oktatói jelszó.'); }
+  return hmacSign(cfg.secret, 'vizsgak');
+}
+$('xCode').onclick = async () => {
+  lines('xReport', ['Készítem…']);
+  try {
+    const key = await examsKey();
+    const source = await (await fetch('vizsgak-szolgaltatas.gs', { cache: 'no-cache' })).text();
+    if (!source.includes('__KULCS__')) throw new Error('A vizsgak-szolgaltatas.gs fájl hiányzik a tárhelyről.');
+    const code = source.replace("'__KULCS__'", JSON.stringify(key));
+    $('xText').value = code; $('xText').hidden = false;
+    try { await navigator.clipboard.writeText(code); lines('xReport', ['A kód a vágólapon van. Illeszd be az Apps Script szerkesztőbe.']); }
+    catch { $('xText').select(); lines('xReport', ['Jelöld ki és másold ki a fenti mező teljes tartalmát.']); }
+  } catch (err) { lines('xReport', ['Nem sikerült: ' + err.message]); }
+};
+$('xSave').onclick = async () => {
+  const api = val('xUrl');
+  if (!val('tToken')) return alert('Írd be fent a GitHub hozzáférési kulcsot.');
+  if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(api)) return alert('A cím https://script.google.com/… kezdetű és /exec végű legyen.');
+  lines('xReport', ['Ellenőrzés…']);
+  try {
+    const key = await examsKey();
+    let out;
+    try { out = await (await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ a: 'exams', key }) })).json(); } catch {}
+    if (!out) throw new Error('A szolgáltatás nem válaszol. A közzétételnél a „Hozzáférés” legyen „Bárki”.');
+    if (!out.ok) throw new Error(out.error === 'nincs jogosultság' ? 'A szkript más kóddal készült. Készíts új kódot, és tedd közzé újra.' : 'A szkript hibát jelzett. Futtasd le a szerkesztőben a „proba” függvényt.');
+    const old = await gh('vizsgak.json');
+    await put('vizsgak.json', new Blob([JSON.stringify({ api })]), old?.sha);
+    lines('xReport', ['Működik, elmentve. Az appban 1–3 perc múlva él.', ...out.sheets.map(s => `${s.name}: ${s.rows.length} sor`)]);
+  } catch (err) { lines('xReport', ['Nem sikerült: ' + err.message]); }
 };
 staffTab('r', 'beosztas.enc', async f => parseRota(await readSheets(f), await hiddenRows(f)), checkRota,
   (prev, next) => ({ months: { ...prev?.months, ...next.months } }), r => Object.keys(r.months).length);

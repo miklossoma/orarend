@@ -226,8 +226,12 @@ dialog.wallet::backdrop{background:#080403d9}
 .achcard.locked .achicon.star{animation:none}
 @media (prefers-reduced-motion:reduce){.achicon.star{animation:none;filter:drop-shadow(0 0 8px #ffd23c)}}
 /* az oktatói menü két sorban, 4 oszlopban; a hallgatói egy sorban marad */
-#tabs.staff{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}#tabs.staff button{grid-column:span 2;white-space:nowrap}#tabs.staff [data-view=duty],#tabs.staff [data-view=rota]{grid-column:span 3}
-#tabs [data-view=messages]{order:2}#tabs [data-view=ach]{order:3}#tabs [data-view=duty],#tabs [data-view=rota]{order:1}
+/* a felső menü oldalra görgethető, ha nem fér el */
+#tabs{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;padding:7px 3px 0 0;margin-top:-7px}
+#tabs button{flex:1 0 auto;white-space:nowrap}
+#tabs.staff button{padding-left:10px;padding-right:10px;font-size:.78rem}
+@media (pointer:fine){#tabs{scrollbar-width:thin;scrollbar-color:#ffffff55 transparent}}
+#tabs [data-view=messages]{order:2}#tabs [data-view=ach]{order:3}#tabs [data-view=duty],#tabs [data-view=rota],#tabs [data-view=exams]{order:1}
 #tabs.staff button{font-size:.74rem;white-space:nowrap;padding-left:2px;padding-right:2px}
 .achcard[role=button]{cursor:pointer}
 
@@ -314,3 +318,7 @@ dialog.herosheet.ask{width:min(320px,88vw);text-align:center}
 .wares{position:absolute;left:2px;top:2px;width:calc(100% - 4px);aspect-ratio:180/580;image-rendering:pixelated;pointer-events:none}
 .shopbar~.frame{margin-top:10px}.shopbar~.frame canvas.tower{margin:0}
 .warehit{position:absolute;padding:0;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:#ffd76640}
+
+.examwrap{overflow-x:auto;margin-bottom:14px;background:var(--card);border-radius:10px}
+table.exams{border-collapse:collapse;min-width:100%;font-size:.85rem}
+table.exams td{border:1px solid #8884;padding:6px 8px;vertical-align:top;white-space:pre-wrap}
