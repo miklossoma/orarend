@@ -164,9 +164,11 @@ dialog.wallet::backdrop{background:#080403d9}
 .achcard{position:relative}
 .achcard.spent{filter:grayscale(1);opacity:.55}
 .achcard .pay{position:absolute;top:-6px;right:-1px;min-width:14px;padding:4px 6px;border-radius:999px;background:#232a55;border:1px solid var(--gold);color:var(--gold);font:700 .72rem/1 Montserrat,sans-serif;text-align:center;z-index:1}
-.coinpop{position:absolute;left:50%;top:30%;display:flex;align-items:center;gap:3px;pointer-events:none;z-index:2;line-height:1;animation:coinpop 1s ease-out forwards}
-.coinpop b{font-size:1rem;color:#ffd766;text-shadow:0 1px 2px #000,0 0 3px #000}
-@keyframes coinpop{0%{transform:translate(-50%,0) scale(.6);opacity:0}20%{opacity:1;transform:translate(-50%,-12px) scale(1.15)}100%{transform:translate(-50%,-52px);opacity:0}}
+.coinfly,.coinpop{position:fixed;pointer-events:none;z-index:50;line-height:1}
+.coinfly{width:32px;height:32px;filter:drop-shadow(0 0 6px #ffd766)}
+.coinpop{font-size:1.15rem;font-weight:700;color:#ffd766;text-shadow:0 1px 2px #000,0 0 3px #000;animation:coinpop 1s ease-out forwards}
+@keyframes coinpop{0%{transform:translate(-50%,0) scale(.6);opacity:0}20%{opacity:1;transform:translate(-50%,-14px) scale(1.15)}100%{transform:translate(-50%,-50px);opacity:0}}
+.purse.float{position:fixed;top:calc(16px + env(safe-area-inset-top));right:14px;transform:none;z-index:40}
 .wallet h2{margin:0;text-align:center;font:700 2rem/1.1 GrenzeGotisch,Georgia,serif;color:#ffd766;text-shadow:0 3px 0 #000}
 .wallet h3{margin:14px 0 6px;font:700 1.35rem GrenzeGotisch,Georgia,serif;color:#ffd766;border-bottom:2px solid #6e4526;padding-bottom:3px}
 .wallet p.empty{color:#c4a97a;font-size:1.05rem;text-align:center;margin:6px 0 0}

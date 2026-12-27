@@ -180,6 +180,7 @@ function acceptSwitch(who, on) {
   input.type = 'checkbox'; input.checked = on;
   const label = () => text.textContent = input.checked ? 'Fogadok achievmentet a hallgatóktól' : 'Nem fogadok achievmentet (a hallgatóknál nem jelenik meg)';
   input.onchange = async () => {
+    if (isTest(who)) return label();
     input.disabled = true; label();
     try {
       await apiCall({ a: 'set', teacher: who, key: await teacherKey(tcfg.secret), on: input.checked });
@@ -220,6 +221,36 @@ function drawAchPage() {
   $('list').replaceChildren(back, achPage === 'avatar' ? avatarPage(teacher.name) : shopScene());
 }
 
+// ---------- próbaoktató: kitalált adatokkal, csak ezen az eszközön; TEST_UNTIL után magától eltűnik ----------
+const TEST_TEACHER = 'T. Teszt', TEST_UNTIL = '2027-01-03';
+const isTest = who => who === TEST_TEACHER;
+const testAlive = () => iso(new Date()) <= TEST_UNTIL;
+// 15 féle elismerés (két mérföldkő is jár érte), 1–4 darabbal
+function testAchievements() {
+  const items = [];
+  [[0,3],[1,2],[2,4],[3,1],[4,2],[5,3],[9,1],[11,2],[12,4],[13,2],[14,1],[16,3],[17,2],[19,1],[20,2]].forEach(([i, n], k) => {
+    for (let j = 0; j < n; j++) items.push({ code:['HEMA','INF','KARD'][(k + j) % 3], date:`2026-12-${14 + (k + j) % 9}`, start:['08:00','10:30','13:00'][j % 3], ach:TACH[i][1] });
+  });
+  return { on: true, items };
+}
+// friss kezdőállapot: pár megtartott óra, és egy már beváltott elismerés (szürke kártya)
+function resetTest() {
+  const held = {};
+  for (const [date, start, title] of [['2026-12-21','08:00','Közös bevezető'], ['2026-12-22','08:45','Propedeutika ismétlés'], ['2026-12-23','09:40','Infekt gyak szituációs'], ['2026-12-23','10:30','Ágyrajáró 1.']])
+    held[`${date}|${start}|${title}`] = LESSON_PAY[achKey(title)];
+  saveWallet(TEST_TEACHER, { claimed: { [TACH[3][1]]: { n: 1, at: '2026-12-22 12:00' } }, held });
+  const seen = readJson(SEEN_STORE); delete seen[TEST_TEACHER]; store.set(SEEN_STORE, JSON.stringify(seen));
+}
+// lejárat után minden helyi adata törlődik
+function purgeTest() {
+  if (testAlive()) return;
+  for (const key of [WALLET_STORE, SEEN_STORE]) {
+    const all = readJson(key);
+    if (TEST_TEACHER in all) { delete all[TEST_TEACHER]; store.set(key, JSON.stringify(all)); }
+  }
+  if (readJson(TEACHER).name === TEST_TEACHER) store.set(TEACHER, '');
+}
+
 // Pénztárca: a megtartott órák automatikusan, a hallgatói elismerések koppintásra (beváltva) kerülnek bele.
 // Az összegek tizedtallérban (egész számként) tárolódnak, hogy ne legyen kerekítési hiba.
 const LESSON_PAY = {"közösbevezető":10,"hemaszemináriumavérképelemzésrutinja":20,"infektológiabevezetőszeminárium":20,"hemaszemináriumsejtesterápiák":20,"propedeutikaismétlés":30,"hemagyaksct":20,"hemagyakacutleukaemia":20,"hemagyakanaemia":20,"ágyrajáró1":20,"lázasbetegoscegyakorló":30,"hemagyakkúra":20,"hemagyakneutropenia":20,"infektgyakhúgyúti":20,"infektgyakbőrlágyrész":20,"infektgyaklégúti":20,"infektszemináriumfuo":20,"hemagyaklymphoma":20,"hemaszemináriumvérképelemzés":20,"hemaszemináriummyeloma":20,"hemaszemináriumbtüneteklymphadenomegalia":20,"hemaszemináriumfrissvte":20,"infektgyakszituációs":30,"immunológiareumatológiahét":20,"hemaszemináriumaihaitp":20,"ágyrajáró2":20,"felvételiosztály1":20,"szórakoztatóinfektológia":20,"hemaszemináriumtrombózisosbetegkivizsgálása":20,"felvételiosztály2":20,"hemaszemináriumhodgkin":20,"infektszemináriumszepszis":20,"ágyrajáró3":20,"hemaszemináriumfehérvérsejtrendellenességek":20,"hemaszemináriumcmlmpn":20,"infektológiaieszeminárium":20,"hemaszemináriumcsontvelőmintavétel":20,"hemaszemináriumágyrajárómegbeszélés":20,"hemaszemináriumcoagulopathiák":20,"infektológiaszemináriumnosocomiálismultirezisztens":20,"blokklezárómegbeszélés":20};
@@ -238,7 +269,8 @@ function recordHeld() {
   const state = walletState(teacher.name), now = Date.now();
   let changed = false;
   for (const e of myEvents()) {
-    const pay = LESSON_PAY[achKey(e.title)], key = `${e.date}|${e.start}|${e.title}`;
+    const title = isTest(teacher.name) ? e.title.replace(/^Teszt – /, '') : e.title;
+    const pay = LESSON_PAY[achKey(title)], key = `${e.date}|${e.start}|${e.title}`;
     if (!pay || key in state.held || !(new Date(`${e.date}T${e.end}:00`).getTime() <= now)) continue;
     state.held[key] = pay; changed = true;
   }
@@ -246,6 +278,7 @@ function recordHeld() {
 }
 // eszközök közötti összevezetés a Google-táblázaton keresztül (a régi szkript ezt még nem ismeri, akkor csak helyben marad)
 async function syncWallet(who) {
+  if (isTest(who)) return false;
   const before = JSON.stringify(walletState(who));
   try {
     const out = await apiCall({ a: 'wallet', teacher: who, key: await teacherKey(tcfg.secret), ...walletState(who) });
@@ -466,6 +499,11 @@ async function renderTeacherAchievements() {
   const who = teacher.name, seq = ++drawSeq, current = () => seq === drawSeq && view === 'ach' && teacher?.name === who;
   const message = text => $('list').replaceChildren(el('p', 'empty', text));
   if (achPage) return drawAchPage();
+  if (isTest(who)) {
+    const mine = testAchievements(), view_ = drawTeacher(who, mine);
+    view_.toggle.disabled = false;
+    return announce(who, view_);
+  }
   const cached = readJson(CACHE_STORE)[who];
   // amíg nincs letöltött állapot, ugyanez az oldal látszik üres (halvány) gyűjteménnyel
   const shown = drawTeacher(who, cached || { on: false, items: [] }, !cached);

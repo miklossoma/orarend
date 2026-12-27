@@ -812,6 +812,7 @@ async function loadTeacherConfig(pw) {
 function showTeacherSet() {
   const names = teacherNames(data.events.filter(e => !e.allTeachers).flatMap(e => e.teachers)).sort((a,b) => a.localeCompare(b, 'hu'));
   let saved = {}; try { saved = JSON.parse(store.get(TEACHER)) || {}; } catch {}
+  if (testAlive()) names.push(TEST_TEACHER);
   $('teacherName').replaceChildren(new Option('Válassz…', ''), ...names.map(n => new Option(n, n)));
   $('teacherName').value = names.includes(saved.name) ? saved.name : '';
   $('teacherMail').value = saved.email || '';
@@ -844,6 +845,7 @@ $('teacherGo').onclick = () => {
   if (!name) return alert('Válaszd ki a neved!');
   if (email && !$('teacherMail').checkValidity()) return alert('Az e-mail-cím nem tűnik érvényesnek.');
   teacher = { name, email }; store.set(TEACHER, JSON.stringify(teacher));
+  if (isTest(name)) { resetTest(); recordHeld(); }
   const today = iso(new Date()), list = myEvents();
   cursor = list.some(e => e.date === today) ? today : (list.find(e => e.date > today) || list.at(-1))?.date || cursor;
   $('picker').hidden = true; render(); scrollTo(0,0);
@@ -1105,6 +1107,7 @@ async function mailLink() {
   const today = iso(new Date());
   cursor = (data.events.find(e => e.date >= today) || data.events.at(-1)).date;
   if (today >= data.events[0].date && today <= data.events.at(-1).date) cursor = today;
+  purgeTest();
   let saved; try { saved = JSON.parse(store.get(TEACHER)); } catch {}
   if (saved?.name) {
     try {
