@@ -139,7 +139,8 @@ button.achline{background:none;border:1px dashed var(--darkgold);border-radius:8
 .cell .camicon{align-self:flex-end;margin:2px 0 0;width:34px;height:34px}.camicon.off{opacity:.35}
 canvas.tower{display:block;width:100%;max-width:440px;margin:10px auto 0;aspect-ratio:180/270;image-rendering:pixelated;border-radius:12px;border:2px solid var(--darkgold);background:#1c1826}
 canvas.tower.shop{aspect-ratio:180/580}
-.towerbox{position:relative;max-width:440px;margin:0 auto}
+.wizpick{margin-top:10px}.frame{position:relative}
+.towerbox{max-width:440px;margin:0 auto}
 .meteo{position:absolute;right:8px;bottom:8px;width:18px;height:18px;border-radius:50%;background:#0008;color:#fff;opacity:.6;font:italic 700 12px/18px Georgia,serif;text-align:center;text-decoration:none}
 .achnav{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 12px}
 .achnav button{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px 8px;border-radius:12px;border:2px solid var(--darkgold);background:#232a55;color:#fff;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 3px 0 var(--darkgold)}

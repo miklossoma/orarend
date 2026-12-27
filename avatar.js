@@ -363,7 +363,7 @@ function paintGhost(g, t) {
   g.globalAlpha = a * 2.4; box(g, x - 1, y - 2, 2, 3, '#141230'); box(g, x + 4, y - 2, 2, 3, '#141230'); box(g, x + 1, y + 4, 3, 3, '#141230');
   g.restore();
 }
-function paintTower(g, base, t, now, stars) {
+function paintTower(g, base, t, now, stars, hero) {
   g.clearRect(0, 0, TW, TH);
   const sky = skyState(now);
   paintSky(g, sky, t, now, stars);
@@ -380,20 +380,22 @@ function paintTower(g, base, t, now, stars) {
   CANDLES.forEach(([x, y], i) => { glow(g, x, y - 3, 15 + Math.sin(t * 8 + i * 2), '#ffb23c', .36); flame(g, x, y, t, i * .37); });
   paintBubbles(g, t);
   paintSpiders(g, t);
+  hero?.(g, t);   // az avatár
   // szempár a gerendák sötétjében
   if (t % 7 < 5 && (t % 2.3) > .15) { for (const x of [118, 122]) dot(g, x, 16, '#c8ff5a'); }
   paintGhost(g, t);
   if (weather?.storm && lightning(t)) box(g, 0, 0, TW, TH, `rgba(200,215,255,${lightning(t) * .16})`);   // a villám a szobát is bevilágítja
 }
 // a jelenet beillesztése: addig mozog, amíg az oldalon van
-function towerScene() {
+function towerScene(chosen = () => '') {
   const canvas = document.createElement('canvas');
   canvas.width = TW; canvas.height = TH; canvas.className = 'tower';
   canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', 'Középkori mágustorony szobája');
   const g = canvas.getContext('2d'), base = towerStatic(), rnd = towerRandom(99);
   const stars = Array.from({ length: 34 }, () => [WIN.x + Math.floor(rnd() * WIN.w), WIN.y + Math.floor(rnd() * 58), rnd() * 6]);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, start = performance.now();
-  let last = -1e9, shown = false;
+  let last = -1e9, shown = false, at = 0;
+  const wizard = avatarPainter(), hero = (c, t) => chosen() && wizard(c, chosen(), t);
   // a licenc megköveteli a forrás linkjét: egy apró jel a kép sarkában
   const source = document.createElement('a');
   source.className = 'meteo'; source.href = 'https://open-meteo.com/'; source.target = '_blank'; source.rel = 'noopener'; source.textContent = 'i';
@@ -402,14 +404,18 @@ function towerScene() {
   const tick = ms => {
     if (canvas.isConnected) shown = true; else if (shown) return;
     loadWeather();
-    if (ms - last >= (calm ? 60000 : 83)) { last = ms; paintTower(g, base, (ms - start) / 1000, new Date(), stars); }
+    if (ms - last >= (calm ? 60000 : 83)) { last = ms; at = (ms - start) / 1000; paintTower(g, base, at, new Date(), stars, hero); }
     requestAnimationFrame(tick);
   };
-  paintTower(g, base, 0, new Date(), stars);
+  paintTower(g, base, 0, new Date(), stars, hero);
   requestAnimationFrame(tick);
   const scene = document.createElement('div');
   scene.className = 'towerbox';
-  scene.append(canvas, source);
+  const frame = document.createElement('div');
+  frame.className = 'frame';
+  frame.append(canvas, source);
+  scene.append(frame);
+  scene.redraw = () => paintTower(g, base, at, new Date(), stars, hero);
   return scene;
 }
 
@@ -573,5 +579,101 @@ function shopScene() {
   const scene = document.createElement('div');
   scene.className = 'towerbox';
   scene.append(canvas);
+  return scene;
+}
+
+// ---------- az avatár: varázsló vagy varázslónő, egyelőre alapruhában ----------
+// Rétegekből épül (csizma, köpeny, öv, fej, haj, kalap), hogy a darabok később cserélhetők legyenek.
+const AVATAR_STORE = 'orarend.avatar';
+const WIZARDS = {
+  m: { label: 'Varázsló', robe: '#55617e', fold: '#3f4860', light: '#6d7b9c', hat: '#4a5575', band: '#8a7a52', hair: '#6b4428', boot: '#4a2e1c' },
+  f: { label: 'Varázslónő', robe: '#6a4a6e', fold: '#4e3452', light: '#86628a', hat: '#5a3e60', band: '#8a7a52', hair: '#8a4a26', boot: '#4a2e1c' },
+};
+const avatarKinds = () => { try { return JSON.parse(store.get(AVATAR_STORE)) || {}; } catch { return {}; } };
+// a figura a saját kis vásznán: a láb alja (24, 70)
+function drawWizard(g, kind, t) {
+  const c = WIZARDS[kind], she = kind === 'f', cx = 24, fy = 70, breath = Math.sin(t * 2.2) > .2 ? 1 : 0;
+  const up = y => y - breath, skin = '#f2c29b', shade = '#d9a177';
+  // csizma
+  box(g, cx - 8, fy - 3, 7, 3, c.boot); box(g, cx + 2, fy - 3, 7, 3, c.boot); dot(g, cx - 9, fy - 1, c.boot); dot(g, cx + 9, fy - 1, c.boot);
+  // hosszú haj a köpeny mögött
+  if (she) { box(g, cx - 9, up(fy - 43), 19, 16, c.hair); box(g, cx - 8, up(fy - 27), 4, 3, c.hair); box(g, cx + 5, up(fy - 27), 4, 3, c.hair); }
+  // köpeny
+  const top = fy - 34, hem = fy - 3;
+  for (let y = top; y < hem; y++) {
+    const k = (y - top) / (hem - top);
+    const half = Math.round(she ? (k < .42 ? 7 - k * 5 : 5 + (k - .42) * 15) : 7 + k * 5);
+    const yy = y < fy - 6 ? up(y) : y;
+    box(g, cx - half, yy, half * 2 + 1, 1 + breath, c.robe);
+    dot(g, cx - half, yy, c.fold); dot(g, cx + half, yy, c.fold);
+    if (k > .45) { dot(g, cx - Math.round(half * .45), yy, c.fold); dot(g, cx + Math.round(half * .55), yy, c.fold); dot(g, cx - Math.round(half * .45) + 1, yy, c.light); }
+  }
+  box(g, cx - (she ? 10 : 11), hem - 1, she ? 21 : 23, 1, c.fold);
+  // nyakkivágás és kötélöv
+  for (let i = 0; i < 4; i++) box(g, cx - 3 + i, up(top + i), 7 - i * 2, 1, '#d9d2bd');
+  const belt = up(fy - 21);
+  box(g, cx - (she ? 5 : 9), belt, she ? 11 : 19, 2, '#b8975a'); box(g, cx - 3, belt + 2, 1, 7, '#b8975a'); box(g, cx - 2, belt + 2, 1, 5, '#9a7c46'); dot(g, cx - 3, belt, '#e0c384');
+  // ujjak és kezek
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 16; i++) {
+      const x = cx + s * (6 + Math.round(i * (she ? .2 : .32))), w = i < 9 ? 4 : 5;
+      box(g, s < 0 ? x - w + 1 : x, up(fy - 33 + i), w, 1, c.robe);
+      dot(g, s < 0 ? x - w + 1 : x + w - 1, up(fy - 33 + i), c.fold);
+    }
+    const hx = cx + s * (she ? 11 : 13) - 1;
+    box(g, hx - 1, up(fy - 18), 5, 1, c.light); box(g, hx, up(fy - 17), 3, 3, skin); dot(g, hx + 1, up(fy - 15), shade);
+  }
+  // fej
+  box(g, cx - 2, up(fy - 36), 5, 3, shade);
+  disc(g, cx, up(fy - 42), 7, skin);
+  const blink = t % 4.3 < .14;
+  for (const x of [cx - 3, cx + 2]) { if (blink) box(g, x, up(fy - 41), 2, 1, shade); else { box(g, x, up(fy - 42), 2, 2, '#22264a'); dot(g, x, up(fy - 42), '#8fa0d0'); } }
+  box(g, cx - 1, up(fy - 37), 3, 1, she ? '#c0564e' : '#a8604a'); dot(g, cx, up(fy - 39), shade);
+  if (she) { dot(g, cx - 5, up(fy - 39), '#f0a090'); dot(g, cx + 5, up(fy - 39), '#f0a090'); }
+  // haj elöl
+  box(g, cx - 7, up(fy - 49), 15, 3, c.hair);
+  if (she) { box(g, cx - 8, up(fy - 47), 3, 17, c.hair); box(g, cx + 6, up(fy - 47), 3, 17, c.hair); box(g, cx - 5, up(fy - 46), 4, 2, c.hair); }
+  else { box(g, cx - 8, up(fy - 47), 2, 7, c.hair); box(g, cx + 7, up(fy - 47), 2, 7, c.hair); box(g, cx - 5, up(fy - 46), 5, 1, c.hair); }
+  // hegyes kalap: a varázslóé magasabb és megtörik, a varázslónőé szélesebb karimájú
+  const brim = up(fy - 48), wide = she ? 15 : 12, tall = 17;
+  for (let i = 0; i < tall; i++) {
+    const half = Math.max(0, Math.round(8 * (1 - i / tall))), bend = i > 10 ? Math.round((i - 10) * (she ? .5 : 1.1)) : 0;
+    box(g, cx - half + bend, brim - 1 - i, half * 2 + 1, 1, c.hat);
+    dot(g, cx - half + bend + 1, brim - 1 - i, c.light);
+  }
+  box(g, cx - 8, brim - 3, 17, 2, c.band);
+  box(g, cx - wide, brim, wide * 2 + 1, 2, c.hat); box(g, cx - wide + 2, brim - 1, wide * 2 - 3, 1, c.hat); box(g, cx - wide, brim + 1, wide * 2 + 1, 1, c.fold);
+}
+// árnyék, sötét körvonal, majd a figura a szoba közepén, a szőnyegen
+function avatarPainter() {
+  const make = () => { const c = document.createElement('canvas'); c.width = 48; c.height = 72; return c; };
+  const sprite = make(), edge = make(), s = sprite.getContext('2d'), e = edge.getContext('2d');
+  return (g, kind, t) => {
+    s.clearRect(0, 0, 48, 72); drawWizard(s, kind, t);
+    e.clearRect(0, 0, 48, 72); e.globalCompositeOperation = 'source-over'; e.drawImage(sprite, 0, 0);
+    e.globalCompositeOperation = 'source-in'; box(e, 0, 0, 48, 72, '#120a14');
+    for (let y = -3; y <= 3; y++) { const w = Math.sqrt(1 - (y / 4) ** 2) * 16; box(g, 87 - w, 240 + y, w * 2, 1, 'rgba(0,0,0,.32)'); }
+    const x = 87 - 24, y = 240 - 70;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) g.drawImage(edge, x + dx, y + dy);
+    g.drawImage(sprite, x, y);
+  };
+}
+// az Avatár oldal: a szoba a figurával, alatta a választó
+function avatarPage(who) {
+  let kind = avatarKinds()[who] || '';
+  const scene = towerScene(() => kind), pick = document.createElement('div'), ask = document.createElement('p');
+  pick.className = 'modes wizpick'; ask.className = 'empty';
+  const draw = () => {
+    ask.textContent = kind ? '' : 'Válaszd ki az avatárodat!';
+    ask.hidden = !!kind;
+    pick.replaceChildren(...Object.entries(WIZARDS).map(([id, w]) => {
+      const b = document.createElement('button');
+      b.textContent = w.label; b.className = id === kind ? 'on' : ''; b.setAttribute('aria-pressed', id === kind);
+      b.onclick = () => { kind = id; const all = avatarKinds(); all[who] = id; store.set(AVATAR_STORE, JSON.stringify(all)); draw(); scene.redraw(); };
+      return b;
+    }));
+  };
+  draw();
+  scene.append(ask, pick);
   return scene;
 }

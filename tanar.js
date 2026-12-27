@@ -217,7 +217,7 @@ function drawAchPage() {
   if ($('list').querySelector('canvas.tower')) return;
   const back = el('button', 'achback', '‹ Vissza');
   back.onclick = () => openAchPage('');
-  $('list').replaceChildren(back, achPage === 'avatar' ? towerScene() : shopScene());
+  $('list').replaceChildren(back, achPage === 'avatar' ? avatarPage(teacher.name) : shopScene());
 }
 
 async function renderTeacherAchievements() {
