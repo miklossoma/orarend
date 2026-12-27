@@ -1,5 +1,5 @@
 // Avatár oldal háttere: a mágustorony szobája (pixel art, vásznon rajzolva).
-// Az ablakban a készülék órája szerint jár a nap és a hold. Az avatár a szoba közepére, a szőnyegre kerül majd.
+// Az ablakban Budapest órája és időjárása szerint változik az ég, a hold a valódi fázisában látszik. Az avatár a szoba közepére, a szőnyegre kerül majd.
 const TW = 180, TH = 270, FLOOR = 196;
 const WIN = { x: 57, y: 30, w: 66, h: 92 };
 
@@ -152,6 +152,33 @@ function towerStatic() {
   return c;
 }
 
+// ---------- a valódi budapesti időjárás (Open-Meteo, kulcs és személyes adat nélkül) ----------
+const METEO = 'https://api.open-meteo.com/v1/forecast?latitude=47.4979&longitude=19.0402&current=weather_code,cloud_cover,wind_speed_10m&daily=sunrise,sunset&forecast_days=1&timezone=Europe%2FBudapest';
+let weather = null, weatherAt = 0;
+function weatherFrom(j) {
+  const c = j.current, code = c.weather_code, hours = v => { const m = String(v).match(/^(\S+)T(\d\d):(\d\d)/); return m && { date: m[1], h: +m[2] + m[3] / 60 }; };
+  const level = (light, heavy) => heavy.includes(code) ? 3 : light.includes(code) ? 1 : 2;
+  const rain = (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95 ? level([51, 53, 56, 61, 66, 80], [65, 67, 82, 96, 99]) : 0;
+  const snow = (code >= 71 && code <= 77) || code === 85 || code === 86 ? level([71, 77, 85], [75, 86]) : 0;
+  const fog = code === 45 || code === 48, storm = code >= 95;
+  const cloud = Math.max(c.cloud_cover / 100, rain || snow ? .85 : 0);
+  return { rain, snow, fog, storm, cloud, wind: c.wind_speed_10m, rise: hours(j.daily?.sunrise?.[0]), set: hours(j.daily?.sunset?.[0]) };
+}
+async function loadWeather() {
+  if (Date.now() - weatherAt < 15 * 60000) return;
+  weatherAt = Date.now();
+  try {
+    const res = await fetch(METEO, { cache: 'no-store' });
+    weather = weatherFrom(await res.json());
+  } catch { weather = null; weatherAt = Date.now() - 14 * 60000; }   // egy perc múlva újra próbálja
+}
+// a budapesti falióra (akkor is, ha a készülék más időzónában van)
+function budapest(now) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Budapest', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .formatToParts(now).map(x => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, h: +p.hour + p.minute / 60 };
+}
+
 // ---------- az ég: a nap és a hold a napszak szerint ----------
 function sunTimes(now) {
   const doy = (now - new Date(now.getFullYear(), 0, 1)) / 864e5, c = Math.cos(2 * Math.PI * (doy + 10) / 365);
@@ -160,22 +187,27 @@ function sunTimes(now) {
 }
 const mix = (a, b, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.substr(i, 2), 16) * (1 - k) + parseInt(b.substr(i, 2), 16) * k).toString(16).padStart(2, '0')).join('');
 function skyState(now) {
-  const h = now.getHours() + now.getMinutes() / 60, { rise, set } = sunTimes(now);
+  const { date, h } = budapest(now), approx = sunTimes(now);
+  const rise = weather?.rise?.date === date ? weather.rise.h : approx.rise, set = weather?.set?.date === date ? weather.set.h : approx.set;
   const day = h >= rise && h < set;
   const way = day ? (h - rise) / (set - rise) : ((h - set + 24) % 24) / (24 - set + rise);   // 0 → 1: keltétől nyugtáig
   const near = Math.min(Math.abs(h - rise), Math.abs(h - set));   // pirkadat és alkony
   const dusk = Math.max(0, 1 - near / 1.2);
   let top = day ? '#4d8fe0' : '#0a0c24', low = day ? '#bfe3ff' : '#26285a';
   top = mix(top, '#3b2a66', dusk); low = mix(low, '#ff8a4c', dusk);
+  const gray = Math.max(0, ((weather?.cloud || 0) - .45) / .55) * (weather?.rain || weather?.storm ? 1 : .8);   // borús ég
+  top = mix(top, day ? '#6d7686' : '#15161f', gray); low = mix(low, day ? '#aab2bd' : '#2b2c3a', gray);
   return { day, way, dusk, top, low };
 }
 function paintSky(g, sky, t, now, stars) {
   g.save(); windowPath(g); g.clip();
   const bottom = WIN.y + WIN.h;
   for (let y = WIN.y; y < bottom; y += 4) box(g, WIN.x, y, WIN.w, 4, mix(sky.top, sky.low, (y - WIN.y) / WIN.h));
-  if (!sky.day) for (const [x, y, p] of stars) if ((t * .7 + p) % 3 > .5) dot(g, x, y, (t + p) % 5 < 2 ? '#fff' : '#9aa4d8');
+  const w = weather || { rain: 0, snow: 0, fog: false, storm: false, cloud: .15, wind: 8 };
+  if (!sky.day && w.cloud < .6 && !w.fog) for (const [x, y, p] of stars) if ((t * .7 + p) % 3 > .5) dot(g, x, y, (t + p) % 5 < 2 ? '#fff' : '#9aa4d8');
   // égitest: balról jobbra, ívben
   const x = WIN.x + 6 + sky.way * (WIN.w - 12), y = bottom - 30 - Math.sin(sky.way * Math.PI) * 46;
+  g.save(); g.globalAlpha = w.fog ? .35 : 1 - .9 * Math.max(0, (w.cloud - .5) * 2);   // felhő mögött halvány
   if (sky.day) {
     disc(g, x, y, 10, mix(sky.top, '#ffe27a', .3)); disc(g, x, y, 7, sky.dusk > .4 ? '#ff9a3c' : '#ffd84a'); disc(g, x - 1, y - 1, 4, sky.dusk > .4 ? '#ffc56a' : '#fff3b0');
     for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + t * .4; dot(g, x + Math.cos(a) * 12, y + Math.sin(a) * 12, '#ffe27a'); }
@@ -192,20 +224,55 @@ function paintSky(g, sky, t, now, stars) {
     }
     dot(g, x + 3, y - 2, '#b9bfe0'); dot(g, x + 4, y + 3, '#b9bfe0'); dot(g, x + 1, y + 1, '#b9bfe0');
   }
-  // felhők
-  for (const [speed, cy, o] of [[2.2, 52, 0], [1.3, 76, 60]]) {
-    const cx = WIN.x - 20 + ((t * speed + o) % (WIN.w + 40)), c = sky.day ? mix(sky.low, '#ffffff', .75) : '#3a3f72';
+  g.restore();
+  // felhők: annyi, amennyire borult; a széllel gyorsulnak
+  const drift = 1 + w.wind / 12;
+  const CLOUDS = [[2.2, 52, 0], [1.3, 76, 60], [1.7, 40, 30], [1.1, 63, 95], [2, 88, 15], [1.5, 48, 75], [1.2, 70, 45], [1.9, 34, 5]];
+  CLOUDS.slice(0, Math.round(w.cloud * 8)).forEach(([speed, cy, o]) => {
+    const cx = WIN.x - 20 + ((t * speed * drift + o) % (WIN.w + 40));
+    const dull = w.rain || w.snow || w.storm || w.fog || w.cloud > .85;
+    const c = sky.day ? (dull ? '#7d8696' : mix(sky.low, '#ffffff', .75)) : (dull ? '#242636' : '#3a3f72');
     box(g, cx - 9, cy, 18, 3, c); box(g, cx - 5, cy - 2, 9, 2, c); box(g, cx - 12, cy + 2, 14, 2, c);
-  }
+  });
   // távoli dombok és kastély
-  const hill = sky.day ? '#46704f' : '#111433', far = sky.day ? '#6f8fa8' : '#1a1d45';
+  let hill = sky.day ? '#46704f' : '#111433', far = sky.day ? '#6f8fa8' : '#1a1d45';
+  if (w.snow) { hill = sky.day ? '#dfe6f2' : '#59618c'; far = sky.day ? '#9aabc4' : '#282d58'; }
   for (let i = 0; i < WIN.w; i++) box(g, WIN.x + i, 100 + Math.sin(i / 11) * 6, 1, 30, far);
   box(g, 96, 86, 16, 18, far); box(g, 94, 78, 5, 26, far); box(g, 110, 82, 5, 22, far); line(g, 94, 77, 96, 72, far); line(g, 96, 72, 98, 77, far);
   for (let i = 0; i < 5; i++) box(g, 96 + i * 4, 84, 2, 2, far);
   if (!sky.day) { dot(g, 101, 91, '#ffcf5a'); dot(g, 96, 84, '#ffcf5a'); dot(g, 107, 95, '#ffcf5a'); }
   for (let i = 0; i < WIN.w; i++) box(g, WIN.x + i, 110 + Math.sin(i / 8 + 2) * 4, 1, 20, hill);
+  if (w.fog) for (let y = 70; y < bottom; y += 6) box(g, WIN.x, y, WIN.w, 6, `rgba(${sky.day ? '214,219,228' : '110,116,150'},${.25 + .5 * (y - 70) / (bottom - 70)})`);
+  if (w.rain) {   // eső a szélnek megfelelő dőléssel, és lecsorgó cseppek az üvegen
+    const slant = Math.min(.6, w.wind / 50), c = sky.day ? '#dbe8ff' : '#8fa4e0';
+    for (let i = 0; i < 18 * w.rain; i++) {
+      const p = (t * (1.3 + (i % 5) * .12) + i * .618) % 1;
+      const rx = WIN.x + ((i * 37) % (WIN.w + 30)) - 20 + p * WIN.h * slant, ry = WIN.y + p * WIN.h;
+      line(g, rx, ry, rx + 5 * slant, ry + 5, c);
+    }
+    for (let i = 0; i < 3 + 2 * w.rain; i++) {
+      const p = (t * (.09 + (i % 3) * .03) + i * .41) % 1, dx = WIN.x + 4 + ((i * 23) % (WIN.w - 8)), dy = WIN.y + 12 + p * (WIN.h - 14);
+      box(g, dx, dy, 2, 2, '#eef6ff'); box(g, dx, dy - 4, 1, 4, 'rgba(220,235,255,.45)');
+    }
+  }
+  if (w.snow) {
+    for (let i = 0; i < 26 * w.snow; i++) {
+      const p = (t * (.09 + (i % 4) * .025) + i * .618) % 1, big = i % 5 === 0;
+      const sx = WIN.x + ((i * 29 + t * w.wind * .5 + Math.sin(t * 1.4 + i) * 4) % WIN.w), sy = WIN.y + p * WIN.h;
+      box(g, sx, sy, big ? 2 : 1, big ? 2 : 1, '#ffffff');
+    }
+    for (let i = 0; i < WIN.w; i++) box(g, WIN.x + i, bottom - 3 - Math.round(2 + 2 * Math.sin(i / 7)), 1, 8, '#eef3ff');   // hó a párkányon
+  }
+  if (w.storm) {
+    const f = lightning(t);
+    if (f) {
+      box(g, WIN.x, WIN.y, WIN.w, WIN.h, `rgba(235,240,255,${f * .65})`);
+      let lx = WIN.x + 16 + (Math.floor(t / 6) * 23) % 34, ly = WIN.y;
+      for (let i = 0; i < 6; i++) { const nx = lx + (i % 2 ? 6 : -4), ny = ly + 11; line(g, lx, ly, nx, ny, '#fff'); line(g, lx + 1, ly, nx + 1, ny, '#cfe0ff'); lx = nx; ly = ny; }
+    }
+  }
   // denevérek
-  if (!sky.day || sky.dusk > 0) for (const [o, y0] of [[0, 62], [23, 84]]) {
+  if (!w.rain && !w.snow && (!sky.day || sky.dusk > 0)) for (const [o, y0] of [[0, 62], [23, 84]]) {
     const p = (t * 14 + o * 6) % 260;
     if (p > WIN.w + 20) continue;
     const bx = WIN.x + WIN.w + 10 - p, by = y0 + Math.sin(t * 3 + o) * 4, up = Math.floor(t * 7 + o) % 2;
@@ -220,6 +287,9 @@ function paintLattice(g) {   // ólomkeret az ablakon
   g.restore();
 }
 
+// 6 másodpercenként kettős villanás
+const lightning = t => { const p = t % 6; return p < .12 ? 1 : p > .25 && p < .34 ? .6 : 0; };
+
 // ---------- mozgó részek ----------
 function glow(g, x, y, r, color, alpha) {
   const f = g.createRadialGradient(x, y, 0, x, y, r);
@@ -227,7 +297,8 @@ function glow(g, x, y, r, color, alpha) {
   g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = alpha; g.fillStyle = f; g.fillRect(x - r, y - r, r * 2, r * 2); g.restore();
 }
 function flame(g, x, y, t, seed) {
-  const f = Math.floor(t * 9 + seed * 7) % 4, sway = [0, 1, 0, -1][f], tall = 5 + [0, 1, 2, 1][f];
+  const wild = weather?.wind > 25 ? 2 : 1;   // viharos szélben jobban lobog
+  const f = Math.floor(t * 9 * wild + seed * 7) % 4, sway = [0, 1, 0, -1][f] * wild, tall = 5 + [0, 1, 2, 1][f];
   box(g, x - 1, y - 2, 3, 3, '#ff9a2e'); box(g, x, y - tall + 2, 1, tall - 2, '#ffb23c'); dot(g, x + sway, y - tall + 1, '#ff7a1e'); box(g, x, y - 2, 1, 2, '#fff2a8');
 }
 function paintFire(g, t) {
@@ -312,6 +383,7 @@ function paintTower(g, base, t, now, stars) {
   // szempár a gerendák sötétjében
   if (t % 7 < 5 && (t % 2.3) > .15) { for (const x of [118, 122]) dot(g, x, 16, '#c8ff5a'); }
   paintGhost(g, t);
+  if (weather?.storm && lightning(t)) box(g, 0, 0, TW, TH, `rgba(200,215,255,${lightning(t) * .16})`);   // a villám a szobát is bevilágítja
 }
 // a jelenet beillesztése: addig mozog, amíg az oldalon van
 function towerScene() {
@@ -322,12 +394,21 @@ function towerScene() {
   const stars = Array.from({ length: 34 }, () => [WIN.x + Math.floor(rnd() * WIN.w), WIN.y + Math.floor(rnd() * 58), rnd() * 6]);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, start = performance.now();
   let last = -1e9, shown = false;
+  // a licenc megköveteli a forrás linkjét: egy apró jel a kép sarkában
+  const source = document.createElement('a');
+  source.className = 'meteo'; source.href = 'https://open-meteo.com/'; source.target = '_blank'; source.rel = 'noopener'; source.textContent = 'i';
+  source.title = 'Időjárásadatok: Open-Meteo.com'; source.setAttribute('aria-label', source.title);
+  loadWeather();
   const tick = ms => {
     if (canvas.isConnected) shown = true; else if (shown) return;
+    loadWeather();
     if (ms - last >= (calm ? 60000 : 83)) { last = ms; paintTower(g, base, (ms - start) / 1000, new Date(), stars); }
     requestAnimationFrame(tick);
   };
   paintTower(g, base, 0, new Date(), stars);
   requestAnimationFrame(tick);
-  return canvas;
+  const scene = document.createElement('div');
+  scene.className = 'towerbox';
+  scene.append(canvas, source);
+  return scene;
 }
