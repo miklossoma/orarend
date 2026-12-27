@@ -53,12 +53,12 @@ function potionIcon(id, size = 40) {
 
 // ---------- szörnyek, a legyőzés sorrendjében ----------
 const MONSTERS = [
-  { id: 'mssa', name: 'MSSA', full: 'meticillin-szenzitív Staphylococcus aureus', hp: 6, atk: 4, xp: 10 },
-  { id: 'mrsa', name: 'MRSA', full: 'meticillin-rezisztens Staphylococcus aureus', hp: 14, atk: 6, xp: 20 },
-  { id: 'blast', shot: { color: '#9a5ad0', light: '#e0c0ff', kind: 'blob' }, name: 'Leukaemiás blastok', short: 'Blastok', full: 'éretlen, kóros fehérvérsejtek', hp: 24, atk: 9, xp: 35 },
-  { id: 'covid', shot: { color: '#c8283a', light: '#ffb0b0', kind: 'virion' }, name: 'COVID-19 vírus', short: 'COVID-19', full: 'SARS-CoV-2', hp: 45, atk: 17, xp: 50 },
-  { id: 'pancreas', name: 'Pancreasrák', short: 'Rák', full: 'a hasnyálmirigy daganata', hp: 80, atk: 26, xp: 80 },
-  { id: 'cre', shot: { color: '#8ae84a', light: '#e8ffb0', kind: 'enzyme' }, name: 'CRE', full: 'karbapenem-rezisztens Enterobacterales – a végső ellenség', hp: 150, atk: 40, xp: 150 },
+  { id: 'mssa', wait: .8, name: 'MSSA', full: 'meticillin-szenzitív Staphylococcus aureus', hp: 6, atk: 4, xp: 10 },
+  { id: 'mrsa', wait: .6, name: 'MRSA', full: 'meticillin-rezisztens Staphylococcus aureus', hp: 14, atk: 6, xp: 20 },
+  { id: 'blast', wait: .4, shot: { color: '#9a5ad0', light: '#e0c0ff', kind: 'blob' }, name: 'Leukaemiás blastok', short: 'Blastok', full: 'éretlen, kóros fehérvérsejtek', hp: 24, atk: 9, xp: 35 },
+  { id: 'covid', first: true, shot: { color: '#c8283a', light: '#ffb0b0', kind: 'virion' }, name: 'COVID-19 vírus', short: 'COVID-19', full: 'SARS-CoV-2', hp: 45, atk: 17, xp: 50 },
+  { id: 'pancreas', first: true, name: 'Pancreasrák', short: 'Rák', full: 'a hasnyálmirigy daganata', hp: 80, atk: 26, xp: 80 },
+  { id: 'cre', first: true, shot: { color: '#8ae84a', light: '#e8ffb0', kind: 'enzyme' }, name: 'CRE', full: 'karbapenem-rezisztens Enterobacterales – a végső ellenség', hp: 150, atk: 40, xp: 150 },
 ];
 // egy szőlőfürt-szerű coccus: korong fénnyel, szemmel
 function coccus(g, x, y, r, color, light, dark) { disc(g, x, y, r, dark); disc(g, x, y, r - 1, color); box(g, x - r + 3, y - r + 2, 3, 2, light); }
@@ -251,7 +251,7 @@ const HARC_PATH = 'M39 -1220Q334 -1386 605 -1535Q834 -1432 1042 -1384L764 -1191Q
 function harcWord() {
   const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
   svg.setAttribute('viewBox', '-198 -1760 5595 2357'); svg.setAttribute('aria-hidden', 'true');
-  for (const [fill, stroke, width] of [['#140406', '#140406', 409], ['#ffd766', '#ffd766', 184], ['#a81428', 'none', 0]]) {
+  for (const [fill, stroke, width] of [['#140a04', '#140a04', 409], ['#e2bd7e', '#e2bd7e', 184], ['#6e4220', 'none', 0]]) {
     const p = document.createElementNS(ns, 'path');
     for (const [k, v] of Object.entries({ d: HARC_PATH, fill, stroke, 'stroke-width': width, 'stroke-linejoin': 'round' })) p.setAttribute(k, v);
     svg.append(p);
@@ -355,7 +355,7 @@ function openBattle(who, kind) {
     top.append(pause, button('primary', 'Megfutamodás', () => d.close()));
     const head = el('div', 'bars'), foot = el('div', 'foot');
     head.append(mine, top, theirs); foot.append(log, tray, after); hud.append(head, foot);
-    const begin = button('startfight', '', () => { started = true; next = clock + .5; begin.remove(); });
+    const begin = button('startfight', '', () => { started = true; next = clock + .5 + (turn % 2 ? m.wait || 0 : 0); begin.remove(); });
     begin.setAttribute('aria-label', 'HARC'); begin.append(harcWord());
     stage.append(canvas, hud, begin);
     d.classList.add('arenaview'); d.style.borderImageSource = 'none';
@@ -371,7 +371,7 @@ function openBattle(who, kind) {
     const mySprite = sheet(48, 72), foeSprite = sheet(64, 76);
     // az alakok helye a talajon (talppont); később több is elfér egymás mellett és mögött
     const HOME = { hero: { x: Math.round(W * .22), y: 142 }, foe: { x: Math.round(W * .78), y: 134 } };
-    let clock = 0, last = null, turn = 0, next = 1.2, act = null, fallen = 0, aura = null;
+    let clock = 0, last = null, turn = m.first ? 1 : 0, next = 1.2, act = null, fallen = 0, aura = null;
     const pops = [], sparks = [];
     const TURN = 1.7, HIT = .7;   // egy támadás hossza és a találat pillanata
     const start = () => {
@@ -455,7 +455,7 @@ function openBattle(who, kind) {
       const dt = last === null ? 0 : Math.min(.1, (ms - last) / 1000); last = ms;
       if (!paused) {
         clock += dt;
-        if (started && !over && clock >= next) { next = clock + TURN; start(); }
+        if (started && !over && clock >= next) { next = clock + TURN + (turn % 2 ? m.wait || 0 : 0); start(); }   // az ellenfél köre előtti várakozás
         if (!over && act && !act.hit && clock - act.at >= (act.ranged ? HIT : .72)) land();
       }
       g.imageSmoothingEnabled = false;

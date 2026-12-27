@@ -397,7 +397,7 @@ function towerScene(chosen = () => '', who = '') {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, start = performance.now();
   let last = -1e9, shown = false, at = 0;
   const wizard = avatarPainter(), scene = document.createElement('div');
-  const hero = (c, t) => { paintChest(c, 6, 222, !!scene.querySelector('.painting.open')); if (chosen()) wizard(c, chosen(), t, heroOf(who).gear); };
+  const hero = (c, t) => { paintChest(c, 30, 236, !!scene.querySelector('.painting.open')); if (chosen()) wizard(c, chosen(), t, heroOf(who).gear); };
   // a licenc megköveteli a forrás linkjét: egy apró jel a kép sarkában
   const source = document.createElement('a');
   source.className = 'meteo'; source.href = 'https://open-meteo.com/'; source.target = '_blank'; source.rel = 'noopener'; source.textContent = 'i';

@@ -144,7 +144,7 @@ canvas.tower.shop{aspect-ratio:180/580}
 .painting{position:absolute;left:4%;top:15%;width:18%;padding:0;border:0;background:none;cursor:pointer;transform-origin:50% 0;filter:brightness(.76) saturate(.9) drop-shadow(0 5px 4px #000c);animation:wiggle 10s ease-in-out infinite}
 .painting canvas{display:block;width:100%;image-rendering:pixelated}
 @keyframes wiggle{0%,89%,100%{transform:rotate(0)}90.5%{transform:rotate(-7deg)}92%{transform:rotate(6deg)}93.5%{transform:rotate(-5deg)}95%{transform:rotate(3deg)}96.5%{transform:rotate(-2deg)}98%{transform:rotate(1deg)}}
-.chesthit{position:absolute;left:2%;top:78%;width:22%;height:16%;border:0;background:none;cursor:pointer}
+.chesthit{position:absolute;left:15%;top:83%;width:23%;height:13%;border:0;background:none;cursor:pointer}
 dialog.herosheet{width:min(390px,96vw);max-height:92vh;padding:2px 6px;border:24px solid transparent;border-image:none 8 / 24px round;background:#2e1b10;background-clip:padding-box;color:#ecd9a8;font-family:GrenzeGotisch,Georgia,serif;font-weight:500}
 dialog.herosheet::backdrop{background:#080403c0}
 .herosheet h2{margin:0;text-align:center;font:700 1.9rem GrenzeGotisch,Georgia,serif;color:#ffd766}
@@ -281,7 +281,7 @@ button.achcard.pick{font:inherit;cursor:pointer;color:#fff;border-width:2px}
 dialog.herosheet.arenaview{width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;background:#000}
 .arenaview>div{position:absolute;inset:0}
 .stage{position:absolute;left:0;top:0;width:100vw;height:100vh;height:100dvh;background:#000;user-select:none;-webkit-user-select:none}
-@media (orientation:portrait){.stage{left:50%;top:50%;width:100vh;width:100dvh;height:100vw;transform:translate(-50%,-50%) rotate(90deg);animation:turnfield .8s cubic-bezier(.5,0,.2,1)}}
+@media (orientation:portrait){.stage{left:50%;top:50%;width:100vh;width:100dvh;height:100vw;transform:translate(-50%,-50%) rotate(90deg);animation:turnfield 1.2s cubic-bezier(.5,0,.2,1)}}
 @media (orientation:landscape){.stage{animation:openfield .4s ease-out}}
 @keyframes turnfield{from{transform:translate(-50%,-50%) rotate(0deg) scale(.45);opacity:0}25%{opacity:1}to{transform:translate(-50%,-50%) rotate(90deg) scale(1)}}
 @keyframes openfield{from{transform:scale(.85);opacity:0}}
