@@ -227,13 +227,11 @@ async function renderTeacherAchievements() {
   const cached = readJson(CACHE_STORE)[who];
   // amíg nincs letöltött állapot, ugyanez az oldal látszik üres (halvány) gyűjteménnyel
   const shown = drawTeacher(who, cached || { on: false, items: [] }, !cached);
-  const loader = el('div', 'loader'), art = el('div', 'loadart'), dots = el('span', 'dots');
-  loader.setAttribute('role', 'status'); art.setAttribute('aria-hidden', 'true');
+  const dots = el('span', 'dots');
+  dots.setAttribute('role', 'status'); dots.setAttribute('aria-label', 'Frissítés');
   dots.append(el('i'), el('i'), el('i'));
-  loader.append(art, el('small', '', 'Frissítés…'));
-  $('list').prepend(loader);
   shown.head.append(dots);
-  const done = () => { loader.remove(); dots.remove(); };
+  const done = () => dots.remove();
   if (!await ratingApi()) return current() && !cached && $('list').replaceChildren(pageButtons(), el('p', 'empty', 'Az oktatói achievmentek még nincsenek beállítva (admin oldal).'));
   let mine;
   try {
