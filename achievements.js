@@ -108,12 +108,13 @@ function achProgress() {
 const mileNeed = (m, total) => Math.ceil(total * m.part - 1e-9);
 function mileDone() { try { return JSON.parse(store.get(ACH_MILE)) || {}; } catch { return {}; } }
 
-// az óra mellett a hallgató megszerzett achievmentje
+// az óra mellett: hallgatónál a megszerzett achievment, oktatónál az, amit a hallgatók az óráért kapnak (koppintásra az animáció)
 function achLine(e) {
   const i = achIndex(e.title);
-  if (teacher || i < 0 || !(lessonKey(e) in achDone())) return null;
-  const line = el('span', 'achline');
-  line.append(achIcon(i, 26), el('small', '', `Teljesítve · ${ACH[i][1]}`));
+  if (i < 0 || (!teacher && !(lessonKey(e) in achDone()))) return null;
+  const line = el(teacher ? 'button' : 'span', 'achline');
+  line.append(achIcon(i, 26), el('small', '', `${teacher ? 'A hallgató kapja' : 'Teljesítve'} · ${ACH[i][1]}`));
+  if (teacher) line.onclick = ev => { ev.stopPropagation(); celebrate(i, 'Ezt kapja a hallgató ezért az óráért', ACH[i][1], ACH[i][0], line.firstChild); };
   return line;
 }
 
