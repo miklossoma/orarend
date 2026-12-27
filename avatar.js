@@ -403,9 +403,9 @@ function towerScene(chosen = () => '') {
   loadWeather();
   const tick = ms => {
     if (canvas.isConnected) shown = true; else if (shown) return;
+    requestAnimationFrame(tick);   // előre kérjük a következő képkockát, hogy egy hiba se állíthassa le az animációt
     loadWeather();
-    if (ms - last >= (calm ? 60000 : 83)) { last = ms; at = (ms - start) / 1000; paintTower(g, base, at, new Date(), stars, hero); }
-    requestAnimationFrame(tick);
+    if (ms - last >= (calm ? 60000 : 83)) { last = ms; at = Math.max(0, ms - start) / 1000; paintTower(g, base, at, new Date(), stars, hero); }
   };
   paintTower(g, base, 0, new Date(), stars, hero);
   requestAnimationFrame(tick);
@@ -415,7 +415,6 @@ function towerScene(chosen = () => '') {
   frame.className = 'frame';
   frame.append(canvas, source);
   scene.append(frame);
-  scene.redraw = () => paintTower(g, base, at, new Date(), stars, hero);
   return scene;
 }
 
@@ -571,8 +570,8 @@ function shopScene() {
   let last = -1e9, shown = false;
   const tick = ms => {
     if (canvas.isConnected) shown = true; else if (shown) return;
-    if (ms - last >= (calm ? 60000 : 83)) { last = ms; paintShop(g, base, (ms - start) / 1000); }
     requestAnimationFrame(tick);
+    if (ms - last >= (calm ? 60000 : 83)) { last = ms; paintShop(g, base, Math.max(0, ms - start) / 1000); }
   };
   paintShop(g, base, 0);
   requestAnimationFrame(tick);
@@ -669,7 +668,13 @@ function avatarPage(who) {
     pick.replaceChildren(...Object.entries(WIZARDS).map(([id, w]) => {
       const b = document.createElement('button');
       b.textContent = w.label; b.className = id === kind ? 'on' : ''; b.setAttribute('aria-pressed', id === kind);
-      b.onclick = () => { kind = id; const all = avatarKinds(); all[who] = id; store.set(AVATAR_STORE, JSON.stringify(all)); draw(); scene.redraw(); };
+      b.onclick = () => {
+        const all = avatarKinds(); all[who] = id; store.set(AVATAR_STORE, JSON.stringify(all));
+        // az egész jelenet újraépül, már a figurával (telefonon a régi vászon nem mindig frissült azonnal)
+        const fresh = avatarPage(who);
+        scene.replaceWith(fresh);
+        fresh.scrollIntoView({ block: 'end' });
+      };
       return b;
     }));
   };
