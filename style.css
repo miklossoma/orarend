@@ -304,7 +304,8 @@ button.pix{font:700 1.3rem GrenzeGotisch,Georgia,serif;padding:8px 18px;border:3
 button.pix:active{box-shadow:inset -3px -3px 0 #a06c3e,inset 3px 3px 0 #3a2113,0 0 0 3px #c8942c}
 button.pix.ok{background:#3f6a2a;box-shadow:inset 3px 3px 0 #6a9a44,inset -3px -3px 0 #24401a,0 0 0 3px #c8942c}
 button.pix:disabled{filter:grayscale(.8);opacity:.55;cursor:default}
-.startfight{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;font-size:3.2rem!important;letter-spacing:.12em;padding:6px 40px!important;background:#8a1c28!important;box-shadow:inset 4px 4px 0 #c8404c,inset -4px -4px 0 #4a0c14,0 0 0 4px #ffd766,0 6px 0 4px #0008!important}
+.startfight{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;width:250px;max-width:60%;padding:0;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.startfight svg{display:block;width:100%;height:auto;filter:drop-shadow(0 6px 4px #000a)}
 dialog.herosheet.ask{width:min(320px,88vw);text-align:center}
 .ask .itemicon{display:block;margin:8px auto;image-rendering:pixelated}
 .ask h2{font-size:1.6rem}.askrow{display:flex;justify-content:center;gap:22px;margin:14px 0 8px}

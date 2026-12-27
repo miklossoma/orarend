@@ -55,10 +55,10 @@ function potionIcon(id, size = 40) {
 const MONSTERS = [
   { id: 'mssa', name: 'MSSA', full: 'meticillin-szenzitív Staphylococcus aureus', hp: 6, atk: 4, xp: 10 },
   { id: 'mrsa', name: 'MRSA', full: 'meticillin-rezisztens Staphylococcus aureus', hp: 14, atk: 6, xp: 20 },
-  { id: 'blast', name: 'Leukaemiás blastok', short: 'Blastok', full: 'éretlen, kóros fehérvérsejtek', hp: 24, atk: 9, xp: 35 },
-  { id: 'covid', name: 'COVID-19 vírus', short: 'COVID-19', full: 'SARS-CoV-2', hp: 45, atk: 17, xp: 50 },
+  { id: 'blast', shot: { color: '#9a5ad0', light: '#e0c0ff', kind: 'blob' }, name: 'Leukaemiás blastok', short: 'Blastok', full: 'éretlen, kóros fehérvérsejtek', hp: 24, atk: 9, xp: 35 },
+  { id: 'covid', shot: { color: '#c8283a', light: '#ffb0b0', kind: 'virion' }, name: 'COVID-19 vírus', short: 'COVID-19', full: 'SARS-CoV-2', hp: 45, atk: 17, xp: 50 },
   { id: 'pancreas', name: 'Pancreasrák', short: 'Rák', full: 'a hasnyálmirigy daganata', hp: 80, atk: 26, xp: 80 },
-  { id: 'cre', name: 'CRE', full: 'karbapenem-rezisztens Enterobacterales – a végső ellenség', hp: 150, atk: 40, xp: 150 },
+  { id: 'cre', shot: { color: '#8ae84a', light: '#e8ffb0', kind: 'enzyme' }, name: 'CRE', full: 'karbapenem-rezisztens Enterobacterales – a végső ellenség', hp: 150, atk: 40, xp: 150 },
 ];
 // egy szőlőfürt-szerű coccus: korong fénnyel, szemmel
 function coccus(g, x, y, r, color, light, dark) { disc(g, x, y, r, dark); disc(g, x, y, r - 1, color); box(g, x - r + 3, y - r + 2, 3, 2, light); }
@@ -246,6 +246,19 @@ function paintDoor(g) {
   [...'HARC'].forEach((ch, i) => SIGN[ch].forEach((row, y) => [...row].forEach((bit, dx) => { if (bit === '1') dot(g, x - 10 + i * 5 + dx, top - 10 + y, '#8a1420'); })));
 }
 
+// a nagy HARC felirat: az UnifrakturCook Bold betű (SIL Open Font License) körvonalai, hogy ne kelljen külön betűfájl
+const HARC_PATH = 'M39 -1220Q334 -1386 605 -1535Q834 -1432 1042 -1384L764 -1191Q700 -1205 644 -1234Q589 -1262 548 -1272Q506 -1282 474 -1282Q441 -1282 416 -1250Q390 -1218 390 -1191Q390 -1164 391 -1154L390 -881L755 -1110Q1000 -890 1210 -599Q1126 -355 1015 -128Q904 98 731 289Q655 372 586 372Q545 372 512 346Q479 321 454 298Q429 274 402 251Q681 183 791 -29Q867 -176 867 -322Q867 -387 848 -470Q829 -554 720 -725Q652 -833 560 -833Q505 -833 442 -795Q425 -785 390 -762L389 -461Q387 -421 410 -408Q432 -396 466 -384Q501 -372 558 -354Q616 -335 697 -334L477 -31Q215 -90 27 -186Q97 -456 97 -714Q97 -973 39 -1220ZM1928 -1226Q1826 -1252 1730 -1252Q1494 -1252 1300 -1092Q1301 -1102 1294 -1144Q1286 -1187 1288 -1197Q1551 -1413 1860 -1535Q2264 -1415 2603 -1205Q2581 -1169 2548 -1142Q2515 -1115 2493 -1080Q2486 -1061 2486 -1026V-972L2493 -436Q2496 -371 2517 -355L2618 -272L2442 -31L2213 -225Q2235 -382 2235 -636H1861Q1823 -282 1644 -36Q1466 210 1323 349Q1281 319 1247 299Q1363 178 1420 22Q1478 -134 1519 -308Q1560 -481 1560 -648Q1560 -814 1487 -960Q1730 -1081 1928 -1226ZM2231 -871Q2229 -990 2229 -1018Q2229 -1045 2230 -1080Q2131 -1150 2022 -1195Q1951 -1142 1914 -1074Q1877 -1005 1870 -871ZM2672 -220Q2947 -475 2947 -816Q2947 -1011 2853 -1244Q2792 -1270 2686 -1270Q2682 -1270 2678 -1270L3011 -1535Q3168 -1435 3220 -1277L3408 -1535Q3791 -1336 4025 -1216Q3756 -1074 3660 -1022Q3733 -857 3802 -692Q3872 -526 3955 -367Q3996 -287 4097 -267Q4011 -207 3924 -148Q3838 -90 3752 -31Q3568 -494 3342 -932Q3412 -977 3482 -1024Q3552 -1070 3623 -1116Q3490 -1192 3336 -1285L3241 -1155Q3242 -1139 3242 -1123Q3242 -831 2965 -391L3231 -301Q3254 -293 3292 -293Q3330 -293 3393 -310L3152 -31ZM5084 -1087Q4970 -1184 4852 -1222Q4845 -1128 4845 -985Q4845 -842 4876 -655L4560 -514Q4640 -431 4773 -389Q4846 -366 4930 -366Q5015 -366 5104 -381L4930 -15Q4639 -110 4470 -200Q4301 -289 4218 -410Q4134 -531 4117 -702Q4106 -809 4106 -922Q4106 -1034 4110 -1130L4932 -1535L5172 -1361ZM4572 -1212Q4407 -1133 4407 -922Q4407 -731 4501 -587Q4565 -629 4580 -754Q4586 -803 4586 -906Q4586 -1010 4572 -1212Z';
+function harcWord() {
+  const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '-198 -1760 5595 2357'); svg.setAttribute('aria-hidden', 'true');
+  for (const [fill, stroke, width] of [['#140406', '#140406', 409], ['#ffd766', '#ffd766', 184], ['#a81428', 'none', 0]]) {
+    const p = document.createElementNS(ns, 'path');
+    for (const [k, v] of Object.entries({ d: HARC_PATH, fill, stroke, 'stroke-width': width, 'stroke-linejoin': 'round' })) p.setAttribute(k, v);
+    svg.append(p);
+  }
+  return svg;
+}
+
 // ---------- a harc menete ----------
 // a hős egy ütése: kardnál az erő, varázsbotnál az intelligencia adódik hozzá; botnál egy ütés 1 manna, manna nélkül csak a bot sebez
 function heroBlow(f) {
@@ -277,7 +290,7 @@ function openBattle(who, kind) {
       const open = test || i === 0 || done.has(MONSTERS[i - 1].id);
       const b = button('foe' + (chosen === m ? ' on' : ''), '', () => { chosen = m; choose(); });
       const info = el('span');
-      info.append(el('strong', '', open ? m.name : '???'), el('small', '', open ? `életerő ${m.hp} · támadás ${m.atk} · ${m.xp} XP${done.has(m.id) ? ' · ✓ legyőzve' : ''}` : 'előbb győzd le az előzőt'));
+      info.append(el('strong', '', open ? m.name : '???'), el('small', '', open ? `életerő ${m.hp} · támadás ${m.atk}${m.shot ? ' · távolról lő' : ''} · ${m.xp} XP${done.has(m.id) ? ' · ✓ legyőzve' : ''}` : 'előbb győzd le az előzőt'));
       const pic = monsterSprite(m.id, 1); pic.className = 'foeart' + (open ? '' : ' hidden');
       b.append(pic, info); b.disabled = !open;
       list.append(b);
@@ -342,7 +355,8 @@ function openBattle(who, kind) {
     top.append(pause, button('primary', 'Megfutamodás', () => d.close()));
     const head = el('div', 'bars'), foot = el('div', 'foot');
     head.append(mine, top, theirs); foot.append(log, tray, after); hud.append(head, foot);
-    const begin = button('pix startfight', 'HARC', () => { started = true; next = clock + .5; begin.remove(); });
+    const begin = button('startfight', '', () => { started = true; next = clock + .5; begin.remove(); });
+    begin.setAttribute('aria-label', 'HARC'); begin.append(harcWord());
     stage.append(canvas, hud, begin);
     d.classList.add('arenaview'); d.style.borderImageSource = 'none';
     body.replaceChildren(stage);
@@ -362,7 +376,8 @@ function openBattle(who, kind) {
     const TURN = 1.7, HIT = .7;   // egy támadás hossza és a találat pillanata
     const start = () => {
       const side = turn++ % 2 === 0 ? 'hero' : 'foe', magic = side === 'hero' && f.weapon?.type === 'bot' && f.mana > 0;
-      act = { side, magic, at: clock, hit: false };
+      const ranged = magic || (side === 'foe' && !!m.shot);   // távolról: a helyén marad és lő
+      act = { side, magic, ranged, at: clock, hit: false };
     };
     const land = () => {
       act.hit = true;
@@ -371,7 +386,7 @@ function openBattle(who, kind) {
       if (act.side === 'hero') { dmg = heroBlow(f); foe -= dmg; log.textContent = `Eltaláltad: ${dmg} sebzés.`; }
       else { dmg = monsterBlow(f, m); f.hp -= dmg; log.textContent = `${m.name} támad: ${dmg} sebzés.`; }
       pops.push({ x: at.x, y: at.y - 70, text: `−${dmg}`, color: target === 'foe' ? '#ffd766' : '#ff6a6a', at: clock });
-      const color = act.magic ? f.weapon.color : target === 'foe' ? '#ffffff' : '#ff8a6a';
+      const color = act.magic ? f.weapon.color : target === 'foe' ? '#ffffff' : m.shot?.color || '#ff8a6a';
       for (let i = 0; i < 12; i++) sparks.push({ x: at.x, y: at.y - 34, vx: Math.cos(i * .52) * (30 + i % 3 * 14), vy: Math.sin(i * .52) * (30 + i % 3 * 14), color, at: clock });
       update();
       if (foe <= 0 || f.hp <= 0) end(foe <= 0);
@@ -392,7 +407,7 @@ function openBattle(who, kind) {
       if (!act) return p;
       const age = clock - act.at;
       if (act.side === side) {
-        if (act.magic) { p.strike = age < HIT ? Math.sin(age / HIT * Math.PI) : 0; p.hop = age < HIT ? p.strike * 4 : 0; return p; }
+        if (act.ranged) { p.strike = age < HIT ? Math.sin(age / HIT * Math.PI) : 0; p.hop = age < HIT ? p.strike * 4 : 0; return p; }
         const other = HOME[side === 'hero' ? 'foe' : 'hero'], near = other.x + (side === 'hero' ? -46 : 46);
         const go = age < .55 ? age / .55 : age < .9 ? 1 : Math.max(0, 1 - (age - .9) / .6), ease = go * go * (3 - 2 * go);
         p.x = home.x + (near - home.x) * ease; p.y = home.y + (other.y - home.y) * ease;
@@ -400,7 +415,7 @@ function openBattle(who, kind) {
         p.strike = age > .55 && age < .9 ? Math.sin((age - .55) / .35 * Math.PI) : 0;
         p.x += (side === 'hero' ? 10 : -10) * p.strike;
       } else if (act.hit) {
-        const since = age - (act.magic ? HIT : .72);
+        const since = age - (act.ranged ? HIT : .72);
         if (since >= 0 && since < .35) { p.hurt = 1 - since / .35; p.x += (side === 'hero' ? -8 : 8) * p.hurt; }
       }
       return p;
@@ -426,6 +441,14 @@ function openBattle(who, kind) {
       g.restore();
       return p;
     };
+    const shot = (kind, x, y) => {
+      const { color, light } = kind;
+      glow(g, x, y, 15, color, .55);
+      if (kind.kind === 'virion') { for (let i = 0; i < 8; i++) { const an = i * Math.PI / 4 + clock * 9; line(g, x, y, x + Math.cos(an) * 9, y + Math.sin(an) * 9, '#c8ccd8'); box(g, x + Math.cos(an) * 9 - 1, y + Math.sin(an) * 9 - 1, 3, 3, color); } disc(g, Math.round(x), Math.round(y), 4, '#8a94a8'); }
+      else if (kind.kind === 'enzyme') { const open = 2 + Math.round(Math.abs(Math.sin(clock * 16)) * 3); disc(g, Math.round(x), Math.round(y), 7, color); box(g, x - 8, y - open / 2, 8, open, '#14361c'); dot(g, x + 1, y - 4, '#14361c'); }   // karbapenemáz: harapós enzim
+      else { disc(g, Math.round(x), Math.round(y), 6, color); disc(g, Math.round(x) - 1, Math.round(y) - 1, 3, light); }
+      for (let i = 1; i < 6; i++) box(g, x + i * 8, y + Math.sin(i + clock * 18) * 4 + i, 3 - (i > 3), 3 - (i > 3), i % 2 ? color : light);
+    };
     const frame = ms => {
       if (!alive || !canvas.isConnected) return;
       requestAnimationFrame(frame);
@@ -433,7 +456,7 @@ function openBattle(who, kind) {
       if (!paused) {
         clock += dt;
         if (started && !over && clock >= next) { next = clock + TURN; start(); }
-        if (!over && act && !act.hit && clock - act.at >= (act.magic ? HIT : .72)) land();
+        if (!over && act && !act.hit && clock - act.at >= (act.ranged ? HIT : .72)) land();
       }
       g.imageSmoothingEnabled = false;
       g.clearRect(0, 0, W, FH); g.drawImage(back, 0, 0);
@@ -445,7 +468,11 @@ function openBattle(who, kind) {
         const k = age / HIT, x = HOME.hero.x + 20 + k * (HOME.foe.x - HOME.hero.x - 20), y = HOME.hero.y - 36 + k * (HOME.foe.y - HOME.hero.y) - Math.sin(k * Math.PI) * 22, c = f.weapon.color;
         glow(g, x, y, 18, c, .75); disc(g, Math.round(x), Math.round(y), 5, c); disc(g, Math.round(x), Math.round(y), 2, '#ffffff'); for (let i = 1; i < 7; i++) box(g, x - i * 7, y + Math.sin(i + clock * 20) * 4 + i, 2, 2, f.weapon.light);
       }
-      if (act && !act.magic && age > .62 && age < .95) {   // suhintás íve
+      if (act?.ranged && act.side === 'foe' && age < HIT) {   // az ellenfél lövedéke
+        const k = age / HIT, x = HOME.foe.x - 24 + k * (HOME.hero.x - HOME.foe.x + 24), y = HOME.foe.y - 36 + k * (HOME.hero.y - HOME.foe.y) - Math.sin(k * Math.PI) * 18;
+        shot(m.shot, x, y);
+      }
+      if (act && !act.ranged && age > .62 && age < .95) {   // suhintás íve
         const t2 = HOME[act.side === 'hero' ? 'foe' : 'hero'], dir = act.side === 'hero' ? 1 : -1, k = (age - .62) / .33;
         for (let a = -1.2; a < -1.2 + k * 2.6; a += .08) { const x = t2.x - dir * 8 + Math.cos(a) * 24 * dir, y = t2.y - 34 + Math.sin(a) * 24; box(g, x, y, 3, 2, '#ffffff'); box(g, x - dir * 3, y, 2, 2, '#fff3a0'); }
       }
