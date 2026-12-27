@@ -597,17 +597,34 @@ function drawWizard(g, kind, t, gear = {}) {
   const up = y => y - breath, skin = '#f2c29b', shade = '#d9a177';
   // hátsó réteg: köpeny
   const cape = item('kopeny');
-  if (cape) for (let y = fy - 34; y < fy - 2; y++) {
-    const half = Math.round(10 + (y - fy + 34) * .2) + (y > fy - 12 ? Math.round(Math.sin(t * 2.2 + y / 3)) : 0);
-    box(g, cx - half, y, half * 2 + 1, 1, cape.color); dot(g, cx - half, y, cape.dark); dot(g, cx + half, y, cape.dark); dot(g, cx - half + 2, y, cape.dark);
+  if (cape) {
+    const end = cape.shape === 'shortcape' ? fy - 16 : fy - 2;
+    for (let y = fy - 34; y < end; y++) {
+      const half = Math.round(10 + (y - fy + 34) * .2) + (y > fy - 12 ? Math.round(Math.sin(t * 2.2 + y / 3)) : 0);
+      box(g, cx - half, y, half * 2 + 1, 1, cape.color); dot(g, cx - half, y, cape.dark); dot(g, cx + half, y, cape.dark); dot(g, cx - half + 2, y, cape.dark);
+      if (cape.shape === 'starcape' && y % 5 === 0) for (const s of [-1, 1]) dot(g, cx + s * (half - 2 - (y % 10 ? 0 : 2)), y, cape.light);
+    }
+    if (cape.shape === 'shortcape') box(g, cx - 14, end - 1, 29, 1, cape.light);
   }
   // nadrág: a köpeny ilyenkor térdig ér
   const pants = item('nadrag');
-  if (pants) for (const x of [cx - 6, cx + 2]) { box(g, x, fy - 14, 5, 12, pants.color); box(g, x + 4, fy - 14, 1, 12, pants.dark); }
+  if (pants) for (const x of [cx - 6, cx + 2]) {
+    box(g, x, fy - 14, 5, 12, pants.color); box(g, x + 4, fy - 14, 1, 12, pants.dark);
+    if (pants.shape === 'patch') box(g, x + 1, fy - 12, 2, 8, pants.light);
+    if (pants.shape === 'greaves') for (const y of [fy - 11, fy - 7]) box(g, x, y, 5, 2, pants.light);
+    if (pants.shape === 'stripe') box(g, x < cx ? x : x + 4, fy - 14, 1, 12, pants.light);
+  }
   // csizma
-  const boot = item('cipo')?.color || c.boot;
+  const shoe = item('cipo'), boot = shoe?.color || c.boot;
   box(g, cx - 8, fy - 3, 7, 3, boot); box(g, cx + 2, fy - 3, 7, 3, boot); dot(g, cx - 9, fy - 1, boot); dot(g, cx + 9, fy - 1, boot);
-  if (item('cipo')) for (const x of [cx - 8, cx + 2]) { box(g, x, fy - 6, 7, 3, boot); box(g, x, fy - 6, 7, 1, item('cipo').dark); }
+  if (shoe) {
+    const high = shoe.shape === 'tallboot' ? 10 : shoe.shape === 'lowboot' || shoe.shape === 'runner' ? 4 : 6;
+    for (const x of [cx - 8, cx + 2]) {
+      box(g, x, fy - high, 7, high - 3, boot); box(g, x, fy - high, 7, 1, shoe.light);
+      if (shoe.shape === 'runner') box(g, x, fy - 2, 7, 1, shoe.light);
+      if (shoe.shape === 'ironboot') { box(g, x, fy - 4, 7, 1, shoe.dark); box(g, x + 1, fy - 2, 5, 1, shoe.light); }
+    }
+  }
   // hosszú haj a köpeny mögött
   if (she) { box(g, cx - 9, up(fy - 43), 19, 16, c.hair); box(g, cx - 8, up(fy - 27), 4, 3, c.hair); box(g, cx + 5, up(fy - 27), 4, 3, c.hair); }
   // köpeny
@@ -624,9 +641,15 @@ function drawWizard(g, kind, t, gear = {}) {
   // felső ruházat
   const shirt = item('felso');
   if (shirt) for (let y = top; y < fy - 21; y++) {
-    const half = she ? 6 : 8;
-    box(g, cx - half, up(y), half * 2 + 1, 1, shirt.color); dot(g, cx - half, up(y), shirt.dark); dot(g, cx + half, up(y), shirt.dark);
-    if ((y - top) % 3 === 1) dot(g, cx, up(y), '#ffd766');
+    const half = she ? 6 : 8, row = y - top;
+    const color = shirt.shape === 'rainbow' ? ['#e8495a', '#ff9a2e', '#ffd23c', '#4ce08a', '#4fb8ff', '#9a6ae0'][Math.floor(row / 2) % 6] : shirt.color;
+    box(g, cx - half, up(y), half * 2 + 1, 1, color); dot(g, cx - half, up(y), shirt.dark); dot(g, cx + half, up(y), shirt.dark);
+    for (let x = -half + 1; x < half; x++) {
+      if (shirt.shape === 'brocade' && (x + row + 20) % 4 === 0 && row % 2 === 0) dot(g, cx + x, up(y), shirt.light);
+      if (shirt.shape === 'knit' && (x + row + 20) % 2 === 0) dot(g, cx + x, up(y), shirt.light);
+      if (shirt.shape === 'stars' && ((x * 7 + row * 5) % 13 + 13) % 13 === 0) dot(g, cx + x, up(y), shirt.light);
+    }
+    if (row % 3 === 1) dot(g, cx, up(y), shirt.shape === 'plain' ? shirt.dark : '#ffd766');
   }
   // nyakkivágás és kötélöv
   for (let i = 0; i < 4; i++) box(g, cx - 3 + i, up(top + i), 7 - i * 2, 1, '#d9d2bd');
@@ -645,9 +668,15 @@ function drawWizard(g, kind, t, gear = {}) {
   // páncél: mellvért és vállvasak
   const armor = item('pancel');
   if (armor) {
-    for (let y = top + 1; y < fy - 21; y++) { const half = (she ? 5 : 7) - (y > fy - 26 ? 1 : 0); box(g, cx - half, up(y), half * 2 + 1, 1, armor.color); dot(g, cx - half, up(y), armor.dark); dot(g, cx + half, up(y), armor.dark); }
-    box(g, cx, up(top + 3), 1, 9, armor.light); box(g, cx - 4, up(top + 3), 2, 5, armor.light);
-    for (const s of [-1, 1]) { const x = s < 0 ? cx - (she ? 11 : 12) : cx + (she ? 6 : 7); box(g, x, up(top), 6, 4, armor.color); box(g, x, up(top), 6, 1, armor.light); box(g, x, up(top + 4), 6, 1, armor.dark); }
+    for (let y = top + 1; y < fy - 21; y++) {
+      const half = (she ? 5 : 7) - (y > fy - 26 ? 1 : 0);
+      box(g, cx - half, up(y), half * 2 + 1, 1, armor.color); dot(g, cx - half, up(y), armor.dark); dot(g, cx + half, up(y), armor.dark);
+      if (armor.shape === 'mail') for (let x = -half + 1 + y % 2; x < half; x += 2) dot(g, cx + x, up(y), y % 4 < 2 ? armor.dark : armor.light);
+    }
+    if (armor.shape !== 'mail') { box(g, cx, up(top + 3), 1, 9, armor.light); box(g, cx - 4, up(top + 3), 2, 5, armor.light); }
+    if (armor.shape === 'rusty') for (const [x, y] of [[-3, 8], [2, 3], [3, 9], [-1, 11]]) box(g, cx + x, up(top + y), 2, 2, armor.light);
+    if (armor.shape === 'knight') { box(g, cx, up(top + 3), 1, 8, '#c0283a'); box(g, cx - 3, up(top + 5), 7, 1, '#c0283a'); }
+    for (const s of [-1, 1]) { const x = s < 0 ? cx - (she ? 11 : 12) : cx + (she ? 6 : 7); box(g, x, up(top), 6, 4, armor.color); box(g, x, up(top), 6, 1, armor.light); box(g, x, up(top + 4), 6, 1, armor.shape === 'knight' ? armor.light : armor.dark); }
   }
   // fej
   box(g, cx - 2, up(fy - 36), 5, 3, shade);
@@ -658,10 +687,31 @@ function drawWizard(g, kind, t, gear = {}) {
   if (she) { dot(g, cx - 5, up(fy - 39), '#f0a090'); dot(g, cx + 5, up(fy - 39), '#f0a090'); }
   // szemüveg
   const specs = item('szemuveg');
-  if (specs) for (const x of [cx - 4, cx + 1]) { box(g, x, up(fy - 43), 4, 1, specs.color); box(g, x, up(fy - 40), 4, 1, specs.color); box(g, x, up(fy - 43), 1, 4, specs.color); box(g, x + 3, up(fy - 43), 1, 4, specs.color); dot(g, cx, up(fy - 42), specs.color); }
-  // ékszer: medál a nyakban
+  if (specs) {
+    const y = up(fy - 43);
+    if (specs.shape === 'monocle') { box(g, cx + 1, y, 4, 1, specs.color); box(g, cx + 1, y + 3, 4, 1, specs.color); box(g, cx + 1, y, 1, 4, specs.color); box(g, cx + 4, y, 1, 4, specs.color); line(g, cx + 5, y + 4, cx + 6, y + 9, specs.color); }
+    else for (const x of [cx - 4, cx + 1]) {
+      if (specs.shape === 'shades') { box(g, x, y, 4, 3, specs.color); dot(g, x + 2, y + 1, specs.light); }
+      else {
+        box(g, x, y, 4, 1, specs.color); box(g, x, y + 3, 4, 1, specs.color); box(g, x, y, 1, 4, specs.color); box(g, x + 3, y, 1, 4, specs.color);
+        if (specs.shape === 'thick') box(g, x, y - 1, 4, 1, specs.color);
+        if (specs.shape === 'party') { dot(g, x, y - 1, specs.light); dot(g, x + 3, y - 1, specs.light); dot(g, x + (x < cx ? -1 : 4), y - 2, specs.light); }
+      }
+    }
+    if (specs.shape !== 'monocle') dot(g, cx, y + 1, specs.color);
+  }
+  // ékszer a nyakban
   const jewel = item('ekszer');
-  if (jewel) { line(g, cx - 3, up(top), cx, up(top + 5), '#ffd766'); line(g, cx + 3, up(top), cx, up(top + 5), '#ffd766'); box(g, cx - 1, up(top + 5), 3, 3, jewel.color); dot(g, cx - 1, up(top + 5), '#ffffff'); }
+  if (jewel) {
+    const cord = jewel.shape === 'shell' ? '#8a6a40' : '#ffd766';
+    if (jewel.shape === 'chain') for (let i = -4; i <= 4; i++) box(g, cx + i, up(top + 6 - Math.abs(i)), 1, 2, i % 2 ? jewel.color : jewel.dark);
+    else {
+      line(g, cx - 3, up(top), cx, up(top + 5), cord); line(g, cx + 3, up(top), cx, up(top + 5), cord);
+      if (jewel.shape === 'shell') { box(g, cx - 2, up(top + 5), 5, 2, jewel.color); box(g, cx - 1, up(top + 7), 3, 1, jewel.color); dot(g, cx, up(top + 6), jewel.dark); }
+      else { box(g, cx - 1, up(top + 5), 3, 3, jewel.color); dot(g, cx - 1, up(top + 5), '#ffffff'); }
+      if (jewel.shape === 'fire') { const f = Math.floor(t * 7) % 3; glow(g, cx, up(top + 6), 8, '#ff7a2e', .35 + f * .12); box(g, cx - 1 + (f === 2), up(top + 3) - f % 2, 2, 2, jewel.color); dot(g, cx - 1 + f, up(top + 2) - f % 2, jewel.light); dot(g, cx, up(top + 6), jewel.light); }
+    }
+  }
   // haj elöl
   box(g, cx - 7, up(fy - 49), 15, 3, c.hair);
   if (she) { box(g, cx - 8, up(fy - 47), 3, 17, c.hair); box(g, cx + 6, up(fy - 47), 3, 17, c.hair); box(g, cx - 5, up(fy - 46), 4, 2, c.hair); }
@@ -670,43 +720,72 @@ function drawWizard(g, kind, t, gear = {}) {
   const hand = she ? 11 : 13, handY = up(fy - 16);
   const held = () => {
     // gyűrűk: aprócska csillanás a kezeken
-    for (const [slot, s] of [['gyuru1', -1], ['gyuru2', 1]]) if (item(slot)) { const x = cx + s * hand; box(g, x - 1, handY + 1, 3, 1, '#ffd766'); dot(g, x, handY + 1, item(slot).color); }
+    for (const [slot, s] of [['gyuru1', -1], ['gyuru2', 1]]) if (item(slot)) { const x = cx + s * hand; box(g, x - 1, handY + 1, 3, 1, item(slot).shape === 'band' ? item(slot).color : item(slot).dark); dot(g, x, handY + 1, item(slot).color); }
     const weapon = item('fegyver'), shield = item('pajzs');
-    if (weapon?.type === 'kard') {
-      const x = cx - hand - 1, long = weapon.two ? 27 : 17, wide = weapon.two ? 3 : 2;
-      box(g, x, handY - long - 2, wide, long, weapon.color); dot(g, x + 1, handY - long - 3, weapon.color); box(g, x + wide - 1, handY - long - 2, 1, long, weapon.light);
-      box(g, x - 2, handY - 2, wide + 4, 2, '#c8942c'); box(g, x, handY + 3, 2, weapon.two ? 5 : 3, '#5a3a22'); dot(g, x, handY + (weapon.two ? 8 : 6), '#ffd766');
-    }
-    if (weapon?.type === 'bot') paintStaff(g, cx - hand - 1, fy - 1, cx - hand - (weapon.two ? 2 : 3), handY - (weapon.two ? 34 : 26), weapon, t);
-    if (shield) {
-      const x = cx + hand;
-      for (let i = 0; i < 16; i++) { const w = i < 9 ? 6 : 6 - Math.ceil((i - 8) * .75); if (w < 0) break; box(g, x - w, handY - 7 + i, w * 2 + 1, 1, shield.color); dot(g, x - w, handY - 7 + i, shield.light); dot(g, x + w, handY - 7 + i, shield.light); }
-      box(g, x - 6, handY - 7, 13, 1, shield.light); box(g, x - 1, handY - 4, 3, 9, '#ffd766'); box(g, x - 3, handY - 2, 7, 3, '#ffd766');
-    }
+    if (weapon) paintWeapon(g, weapon, cx - hand - 1, handY, fy, t);
+    if (shield) paintShield(g, shield, cx + hand, handY);
   };
   const hat = item('sapka');
-  if (hat) {
+  if (hat && hat.shape !== 'wizhat') {
     const b = up(fy - 48);
-    if (gear.sapka === 'korona') { box(g, cx - 7, b - 2, 15, 4, '#ffd766'); for (const x of [-7, -4, 0, 4, 7]) box(g, cx + x, b - (x === 0 ? 7 : 5), 1, x === 0 ? 5 : 3, '#ffd766'); dot(g, cx, b, '#e8495a'); dot(g, cx - 4, b, '#4fb8ff'); dot(g, cx + 4, b, '#4fb8ff'); }
-    else { disc(g, cx, b - 1, 8, hat.color); box(g, cx - 9, b, 19, 4, skin); box(g, cx - 9, b - 1, 19, 2, hat.dark); box(g, cx - 1, b - 1, 3, 7, hat.color); box(g, cx - 8, b + 1, 3, 8, hat.color); box(g, cx + 6, b + 1, 3, 8, hat.color); dot(g, cx - 4, b - 6, hat.light); box(g, cx, b - 12, 1, 4, '#c0303a');
-      for (const x of [cx - 3, cx + 2]) box(g, x, up(fy - 42), 2, 2, '#22264a'); }
+    if (hat.shape === 'crown') { box(g, cx - 7, b - 2, 15, 4, hat.color); for (const x of [-7, -4, 0, 4, 7]) box(g, cx + x, b - (x === 0 ? 7 : 5), 1, x === 0 ? 5 : 3, hat.color); dot(g, cx, b, '#e8495a'); dot(g, cx - 4, b, '#4fb8ff'); dot(g, cx + 4, b, '#4fb8ff'); }
+    else if (hat.shape === 'straw') { disc(g, cx, b - 1, 7, hat.color); box(g, cx - 8, b, 17, 2, skin); box(g, cx - 7, b - 2, 15, 2, '#c0303a'); box(g, cx - 13, b, 27, 2, hat.color); box(g, cx - 11, b + 2, 23, 1, hat.dark); for (let x = -12; x < 13; x += 4) dot(g, cx + x, b, hat.light); }
+    else if (hat.shape === 'jester') {
+      for (const [s, color] of [[-1, hat.color], [1, hat.dark]]) { for (let i = 0; i < 9; i++) box(g, cx + s * (3 + i) - 2, b - 6 + Math.round((i - 4) ** 2 / 4), Math.max(2, 5 - Math.floor(i / 3)), 3, color); box(g, cx + s * 12 - 1, b - 1, 3, 3, hat.light); }
+      disc(g, cx, b - 2, 6, hat.color); box(g, cx - 8, b, 17, 3, skin); box(g, cx - 1, b - 9, 3, 8, hat.light); box(g, cx - 2, b - 12, 4, 3, hat.light); box(g, cx - 8, b - 1, 17, 2, hat.light);
+    } else if (hat.shape === 'greathelm') {
+      box(g, cx - 8, b - 5, 17, 18, hat.color); box(g, cx - 6, b - 7, 13, 2, hat.color); box(g, cx - 6, up(fy - 43), 13, 3, '#14141c'); box(g, cx, b - 7, 1, 20, '#ffd766'); box(g, cx - 8, up(fy - 44), 17, 1, '#ffd766'); box(g, cx - 8, b + 12, 17, 1, hat.dark);
+      for (const x of [-5, -3, 3, 5]) dot(g, cx + x, up(fy - 37), hat.dark); box(g, cx - 1, b - 12, 3, 5, '#c0303a');
+      for (const x of [cx - 3, cx + 2]) dot(g, x, up(fy - 42), '#8fa0d0');
+    } else {
+      disc(g, cx, b - 1, 8, hat.color); box(g, cx - 9, b, 19, 4, skin); box(g, cx - 9, b - 1, 19, 2, hat.dark); box(g, cx - 1, b - 1, 3, 7, hat.color); box(g, cx - 8, b + 1, 3, 8, hat.color); box(g, cx + 6, b + 1, 3, 8, hat.color); dot(g, cx - 4, b - 6, hat.light); box(g, cx, b - 12, 1, 4, '#c0303a');
+      for (const x of [cx - 3, cx + 2]) box(g, x, up(fy - 42), 2, 2, '#22264a');
+    }
     return held();
   }
-  // hegyes kalap: a varázslóé magasabb és megtörik, a varázslónőé szélesebb karimájú
-  const brim = up(fy - 48), wide = she ? 15 : 12, tall = 17;
+  // hegyes kalap: a varázslóé magasabb és megtörik, a varázslónőé szélesebb karimájú; a Varázsló kalap lila és csillagos
+  const brim = up(fy - 48), wide = (she ? 15 : 12) + (hat ? 1 : 0), tall = hat ? 20 : 17;
   for (let i = 0; i < tall; i++) {
     const half = Math.max(0, Math.round(8 * (1 - i / tall))), bend = i > 10 ? Math.round((i - 10) * (she ? .5 : 1.1)) : 0;
-    box(g, cx - half + bend, brim - 1 - i, half * 2 + 1, 1, c.hat);
-    dot(g, cx - half + bend + 1, brim - 1 - i, c.light);
+    box(g, cx - half + bend, brim - 1 - i, half * 2 + 1, 1, hat?.color || c.hat);
+    dot(g, cx - half + bend + 1, brim - 1 - i, hat?.light || c.light);
   }
-  box(g, cx - 8, brim - 3, 17, 2, c.band);
-  box(g, cx - wide, brim, wide * 2 + 1, 2, c.hat); box(g, cx - wide + 2, brim - 1, wide * 2 - 3, 1, c.hat); box(g, cx - wide, brim + 1, wide * 2 + 1, 1, c.fold);
+  box(g, cx - 8, brim - 3, 17, 2, hat ? '#ffd766' : c.band);
+  box(g, cx - wide, brim, wide * 2 + 1, 2, hat?.color || c.hat); box(g, cx - wide + 2, brim - 1, wide * 2 - 3, 1, hat?.color || c.hat); box(g, cx - wide, brim + 1, wide * 2 + 1, 1, hat?.dark || c.fold);
+  if (hat) for (const [x, y] of [[-2, 6], [3, 9], [0, 13], [-4, 4]]) { const twinkle = Math.sin(t * 3 + y) > 0; dot(g, cx + x, brim - y, '#fff3c4'); if (twinkle) { dot(g, cx + x - 1, brim - y, '#ffd766'); dot(g, cx + x + 1, brim - y, '#ffd766'); } }
   held();
 }
-function paintStaff(g, x0, y0, x1, y1, staff, t) {
-  line(g, x0, y0, x1, y1, '#7a4a28'); line(g, x0 + 1, y0, x1 + 1, y1, '#4a2a18');
-  disc(g, x1, y1 - 2, 3, staff.color); dot(g, x1 - 1, y1 - 3, '#ffffff');
-  if (t % 1.6 < .8) { dot(g, x1 - 4, y1 - 5, staff.light); dot(g, x1 + 4, y1 - 1, staff.light); } else { dot(g, x1 + 3, y1 - 6, staff.light); dot(g, x1 - 4, y1, staff.light); }
+function paintWeapon(g, w, x, handY, fy, t) {
+  const grip = (len = 3) => { box(g, x, handY + 3, 2, len, '#5a3a22'); dot(g, x, handY + 3 + len, '#ffd766'); };
+  const shaft = top => { box(g, x, top, 1, fy - 2 - top, '#8a5a32'); box(g, x + 1, top, 1, fy - 2 - top, '#4a2a18'); };
+  if (w.type === 'bot') {
+    const x1 = x - (w.two ? 1 : 2), y1 = handY - (w.two ? 34 : 26);
+    line(g, x, fy - 1, x1, y1, '#7a4a28'); line(g, x + 1, fy - 1, x1 + 1, y1, '#4a2a18');
+    const f = Math.floor(t * 7) % 3;
+    if (w.shape === 'firestaff') { glow(g, x1, y1 - 2, 11, '#ff7a2e', .35 + f * .1); box(g, x1 - 2, y1, 5, 2, '#c8942c'); disc(g, x1, y1 - 3, 3, w.dark); disc(g, x1, y1 - 3, 2, w.color); box(g, x1 - 1 + f % 2, y1 - 9 + (f === 1), 2, 4, w.color); dot(g, x1, y1 - 3, w.light); dot(g, x1 - 3 + f, y1 - 8, w.light); }
+    else { glow(g, x1, y1 - 3, 9, w.color, .3); disc(g, x1, y1 - 3, 3, w.color); box(g, x1, y1 - 6, 4, 4, '#1c1830'); dot(g, x1 - 2, y1 - 3, '#ffffff'); }
+    if (t % 1.6 < .8) { dot(g, x1 - 4, y1 - 6, w.light); dot(g, x1 + 4, y1 - 2, w.light); } else { dot(g, x1 + 3, y1 - 7, w.light); dot(g, x1 - 4, y1 - 1, w.light); }
+    return;
+  }
+  if (w.shape === 'spear') { const top = handY - 28; shaft(top); box(g, x - 1, top - 5, 4, 5, w.color); box(g, x, top - 8, 2, 3, w.color); box(g, x, top - 8, 1, 8, w.light); box(g, x - 1, top, 4, 2, w.dark); dot(g, x - 1, top + 2, w.dark); dot(g, x + 2, top + 3, w.dark); return; }
+  if (w.shape === 'axe' || w.shape === 'battleaxe') {
+    const top = handY - (w.shape === 'axe' ? 17 : 24); shaft(top);
+    for (const s of w.shape === 'axe' ? [-1] : [-1, 1]) for (let i = 0; i < 6; i++) box(g, s < 0 ? x - 1 - i : x + 2 + i, top + 3 - Math.ceil(i / 1.5), 1, 5 + Math.ceil(i / 1.5) * 2, i === 5 ? w.light : w.color);
+    box(g, x - 1, top + 3, 4, 4, w.dark); if (w.shape === 'battleaxe') box(g, x, top - 3, 2, 3, w.light);
+    return;
+  }
+  const long = w.shape === 'great' ? 27 : w.shape === 'short' ? 11 : 18, wide = w.shape === 'great' ? 3 : 2;
+  box(g, x, handY - long - 2, wide, long, w.color); dot(g, x + 1, handY - long - 3, w.color); box(g, x + wide - 1, handY - long - 2, 1, long, w.light);
+  box(g, x - 2, handY - 2, wide + 4, 2, w.dark); grip(w.shape === 'great' ? 5 : 3);
+}
+function paintShield(g, s, x, handY) {
+  if (s.shape === 'tower') { box(g, x - 7, handY - 11, 15, 24, s.color); for (const y of [-11, 1, 12]) box(g, x - 7, handY + y, 15, 1, s.light); for (const dx of [-7, 7]) box(g, x + dx, handY - 11, 1, 24, s.light); box(g, x - 3, handY - 10, 1, 22, s.dark); box(g, x + 3, handY - 10, 1, 22, s.dark); disc(g, x, handY + 1, 2, s.light); return; }
+  if (s.shape === 'round') { disc(g, x, handY, 8, s.light); disc(g, x, handY, 6, s.color); box(g, x - 3, handY - 5, 1, 11, s.dark); box(g, x + 3, handY - 5, 1, 11, s.dark); disc(g, x, handY, 2, s.light); return; }
+  for (let i = 0; i < 16; i++) { const w = i < 9 ? 6 : 6 - Math.ceil((i - 8) * .75); if (w < 0) break; box(g, x - w, handY - 7 + i, w * 2 + 1, 1, s.color); dot(g, x - w, handY - 7 + i, s.light); dot(g, x + w, handY - 7 + i, s.light); }
+  box(g, x - 6, handY - 7, 13, 1, s.light);
+  if (s.shape === 'dots') for (const [dx, dy] of [[-4, -4], [2, -4], [-1, -1], [-4, 2], [2, 2], [-1, 5]]) box(g, x + dx, handY + dy, 2, 2, s.light);
+  else if (s.shape === 'cross') { box(g, x - 1, handY - 6, 3, 14, s.dark); box(g, x - 5, handY - 2, 11, 3, s.dark); }
+  else { box(g, x - 1, handY - 4, 3, 9, s.dark); box(g, x - 3, handY - 2, 7, 3, s.dark); }
 }
 // árnyék, sötét körvonal, majd a figura a szoba közepén, a szőnyegen
 function avatarPainter() {
@@ -760,27 +839,71 @@ const SPOTS = {
   nadrag:[86,290,21,62], cipo:[156,290,29,68],
 };
 const STATS = { hp:'Életerő', mana:'Manna', armor:'Páncélzat', int:'Intelligencia', str:'Erő' };
-// a tárgyak (később a Shopban lehet megvenni őket); b: mennyivel növelik a tulajdonságokat
+// a tárgyak a Tárgyak táblázatból; price: ár tallérban (a későbbi Shophoz), b: tulajdonság-módosítók, dmg: a fegyver sebzése
 const ITEMS = {
-  sisak:    { slot:'sapka', name:'Vas sisak', b:{ armor:3, hp:10 }, color:'#9aa0b4', light:'#dfe4f4', dark:'#565a6e' },
-  korona:   { slot:'sapka', name:'Arany korona', b:{ int:3, mana:10 }, color:'#ffd766', light:'#fff3c4', dark:'#a8741c' },
-  papaszem: { slot:'szemuveg', name:'Tudós szemüveg', b:{ int:2 }, color:'#e8c46a' },
-  rubin:    { slot:'ekszer', name:'Rubin medál', b:{ hp:20 }, color:'#e8495a' },
-  zafir:    { slot:'ekszer', name:'Zafír medál', b:{ mana:20 }, color:'#4fb8ff' },
-  biborK:   { slot:'kopeny', name:'Bíbor köpeny', b:{ armor:1, mana:10 }, color:'#a82838', dark:'#6e1424' },
-  erdeiK:   { slot:'kopeny', name:'Erdei köpeny', b:{ armor:1, hp:10 }, color:'#2f6a44', dark:'#1a4028' },
-  brokat:   { slot:'felso', name:'Brokát mellény', b:{ int:1, mana:5 }, color:'#8a3a7a', dark:'#56204c' },
-  mellvert: { slot:'pancel', name:'Acél mellvért', b:{ armor:6, hp:15 }, color:'#aab0c4', light:'#e8ecf8', dark:'#5c6076' },
-  bornadr:  { slot:'nadrag', name:'Bőrnadrág', b:{ armor:2 }, color:'#8a5a32', dark:'#54341c' },
-  csizma:   { slot:'cipo', name:'Vándorcsizma', b:{ armor:1, str:1 }, color:'#6b3f22', dark:'#c8942c' },
-  kard:     { slot:'fegyver', type:'kard', name:'Lovagi kard', b:{ str:5 }, color:'#c8ccda', light:'#ffffff' },
-  pallos:   { slot:'fegyver', type:'kard', two:true, name:'Kétkezes pallos', b:{ str:9 }, color:'#b8bccc', light:'#ffffff' },
-  holdbot:  { slot:'fegyver', type:'bot', name:'Holdköves bot', b:{ int:4, mana:15 }, color:'#7ae8ff', light:'#d8fbff' },
-  tuzbot:   { slot:'fegyver', type:'bot', two:true, name:'Nagy tűzbot', b:{ int:8, mana:20 }, color:'#ff7a2e', light:'#ffd23c' },
-  pajzs:    { slot:'pajzs', name:'Címeres pajzs', b:{ armor:5 }, color:'#2b4a8b', light:'#c8ccda' },
-  smaragd:  { slot:'gyuru', name:'Smaragd gyűrű', b:{ int:2 }, color:'#4ce08a' },
-  verko:    { slot:'gyuru', name:'Vérkő gyűrű', b:{ str:2 }, color:'#e8495a' },
-  ezust:    { slot:'gyuru', name:'Ezüst gyűrű', b:{ mana:10 }, color:'#d8e0f4' },
+  sisak: { slot:'sapka', name:'Vas sisak', price:2.5, b:{ hp:3, armor:7 }, shape:'helm', color:'#9aa0b4', light:'#dfe4f4', dark:'#565a6e' },
+  korona: { slot:'sapka', name:'Arany korona', price:2, b:{ mana:5, armor:1, int:3 }, shape:'crown', color:'#ffd766', light:'#fff3c4', dark:'#a8741c' },
+  varazskalap: { slot:'sapka', name:'Varázsló kalap', price:3, b:{ mana:10, armor:1, int:5 }, shape:'wizhat', color:'#3a2a7a', light:'#7a6ad0', dark:'#20164a' },
+  bohoc: { slot:'sapka', name:'Bohóc sapka', price:1, b:{ hp:5, mana:1, armor:1, int:-2 }, shape:'jester', color:'#d0303a', light:'#ffd766', dark:'#2f8a4a' },
+  szalma: { slot:'sapka', name:'Szalma kalap', price:2, b:{ hp:3, mana:3, armor:1, int:2 }, shape:'straw', color:'#e0bc5c', light:'#f8e090', dark:'#a8842c' },
+  lovagisisak: { slot:'sapka', name:'Lovagi sisak', price:3.5, b:{ hp:4, armor:10 }, shape:'greathelm', color:'#b8bed0', light:'#f0f4ff', dark:'#4c5066' },
+  papaszem: { slot:'szemuveg', name:'Tudós szemüveg', price:1, b:{ int:2 }, shape:'specs', color:'#e8c46a', light:'#fff3c4', dark:'#a8741c' },
+  szilveszter: { slot:'szemuveg', name:'Szilveszteri 2026-os szemüveg', price:1, b:{ hp:2 }, shape:'party', color:'#ff3ca0', light:'#ffd23c', dark:'#7a1a50' },
+  monokli: { slot:'szemuveg', name:'Monokli', price:1, b:{ mana:3 }, shape:'monocle', color:'#ffd766', light:'#fff3c4', dark:'#a8741c' },
+  napszemuveg: { slot:'szemuveg', name:'Napszemüveg', price:1, b:{ str:3 }, shape:'shades', color:'#14141c', light:'#5a6a9a', dark:'#000000' },
+  olvaso: { slot:'szemuveg', name:'Vastag keretes olvasó szemüveg', price:1.5, b:{ hp:1, armor:1, int:2 }, shape:'thick', color:'#6a3a22', light:'#a8663c', dark:'#3a1c0c' },
+  rubin: { slot:'ekszer', name:'Rubin medál', price:1.5, b:{ hp:10 }, shape:'gem', color:'#e8495a', light:'#ffc0c8', dark:'#8a1c2c' },
+  zafir: { slot:'ekszer', name:'Zafír medál', price:1.5, b:{ mana:10 }, shape:'gem', color:'#4fb8ff', light:'#d0ecff', dark:'#1c5a9a' },
+  aranylanc: { slot:'ekszer', name:'Arany nyaklánc', price:1.5, b:{ hp:3, armor:3 }, shape:'chain', color:'#ffd766', light:'#fff3c4', dark:'#a8741c' },
+  kagylo: { slot:'ekszer', name:'Kagyló nyaklánc', price:1, b:{ mana:2, int:2 }, shape:'shell', color:'#f4d8c8', light:'#fff4ec', dark:'#c89080' },
+  vaslanc: { slot:'ekszer', name:'Vas nyaklánc', price:1, b:{ str:2 }, shape:'chain', color:'#9aa0b4', light:'#dfe4f4', dark:'#565a6e' },
+  tuzlanc: { slot:'ekszer', name:'Tűzes nyaklánc', price:2, b:{ int:2, str:5 }, shape:'fire', color:'#ff7a2e', light:'#ffd23c', dark:'#b02a10' },
+  smaragd: { slot:'gyuru', name:'Smaragd gyűrű', price:1, b:{ int:2 }, shape:'ring', color:'#4ce08a', light:'#d0ffe4', dark:'#ffd766' },
+  verko: { slot:'gyuru', name:'Vérkő gyűrű', price:1, b:{ str:2 }, shape:'ring', color:'#c0283a', light:'#ff8a94', dark:'#ffd766' },
+  ezust: { slot:'gyuru', name:'Ezüst gyűrű', price:1, b:{ mana:5 }, shape:'band', color:'#d8e0f4', light:'#ffffff', dark:'#8a94ac' },
+  aranygyuru: { slot:'gyuru', name:'Arany gyűrű', price:1, b:{ mana:1, armor:1 }, shape:'band', color:'#ffd766', light:'#fff3c4', dark:'#a8741c' },
+  gyemant: { slot:'gyuru', name:'Gyémánt gyűrű', price:1, b:{ int:1, str:1 }, shape:'ring', color:'#e8fbff', light:'#ffffff', dark:'#d8e0f4' },
+  bronz: { slot:'gyuru', name:'Bronz gyűrű', price:1, b:{ hp:1, armor:2 }, shape:'band', color:'#c8823c', light:'#f0b878', dark:'#7a4a1c' },
+  kogyuru: { slot:'gyuru', name:'Kő gyűrű', price:1, b:{ armor:2, int:-2, str:2 }, shape:'band', color:'#8a8690', light:'#bcb8c4', dark:'#4a4652' },
+  biborK: { slot:'kopeny', name:'Bíbor köpeny', price:1.5, b:{ mana:6, armor:1 }, shape:'cape', color:'#a82838', light:'#d84a5a', dark:'#6e1424' },
+  erdeiK: { slot:'kopeny', name:'Erdei köpeny', price:1, b:{ hp:4, armor:1 }, shape:'cape', color:'#2f6a44', light:'#4c9a68', dark:'#1a4028' },
+  aranyK: { slot:'kopeny', name:'Arany köpeny', price:1, b:{ hp:3 }, shape:'cape', color:'#d8a82c', light:'#ffd766', dark:'#8a6410' },
+  lovagloK: { slot:'kopeny', name:'Lovagló köpeny', price:1, b:{ armor:2, str:-1 }, shape:'cape', color:'#6b4a2c', light:'#96703c', dark:'#3e2812' },
+  varazsK: { slot:'kopeny', name:'Varázsló köpeny', price:1, b:{ int:4, str:-2 }, shape:'starcape', color:'#2a2a6a', light:'#ffd766', dark:'#161640' },
+  rovidK: { slot:'kopeny', name:'Rövid köpeny', price:1, b:{ hp:2, armor:1 }, shape:'shortcape', color:'#3a6a9a', light:'#6a9ac8', dark:'#20405e' },
+  brokat: { slot:'felso', name:'Brokát mellény', price:1, b:{ mana:5, int:1 }, shape:'brocade', color:'#8a3a7a', light:'#ffd766', dark:'#56204c' },
+  szivarvany: { slot:'felso', name:'Szivárvány mellény', price:1, b:{ hp:2, mana:2, int:1, str:-2 }, shape:'rainbow', color:'#e8495a', light:'#ffd23c', dark:'#4a2a6a' },
+  pamut: { slot:'felso', name:'Pamut mellény', price:1.5, b:{ hp:1, int:3 }, shape:'plain', color:'#d8ceb4', light:'#f4ecd8', dark:'#9a9078' },
+  vastag: { slot:'felso', name:'Vastagszövésű mellény', price:1, b:{ armor:2, str:1 }, shape:'knit', color:'#8a5a32', light:'#b08050', dark:'#5a3418' },
+  csillagos: { slot:'felso', name:'Csillagos mellény', price:1.5, b:{ mana:5, armor:1, int:1 }, shape:'stars', color:'#24346a', light:'#fff3c4', dark:'#141c40' },
+  mellvert: { slot:'pancel', name:'Acél mellvért', price:2.5, b:{ hp:6, armor:6 }, shape:'plate', color:'#aab0c4', light:'#e8ecf8', dark:'#5c6076' },
+  vasvert: { slot:'pancel', name:'Vas mellvért', price:1.5, b:{ hp:4, armor:4, int:-1 }, shape:'plate', color:'#7c8090', light:'#b0b4c4', dark:'#44475a' },
+  rozsdas: { slot:'pancel', name:'Rozsdás mellvért', price:1, b:{ hp:1, armor:2, str:-1 }, shape:'rusty', color:'#8a7064', light:'#c87038', dark:'#4c382e' },
+  sodrony: { slot:'pancel', name:'Sodrony mellvért', price:1.5, b:{ hp:3, armor:2, str:1 }, shape:'mail', color:'#9aa0b0', light:'#d0d4e0', dark:'#50546a' },
+  lovagivert: { slot:'pancel', name:'Lovagi mellvért', price:3.5, b:{ hp:4, armor:7, int:1, str:2 }, shape:'knight', color:'#c4cade', light:'#ffd766', dark:'#5c6076' },
+  bornadr: { slot:'nadrag', name:'Bőrnadrág', price:1, b:{ armor:2 }, shape:'plain', color:'#8a5a32', light:'#b08050', dark:'#54341c' },
+  lovaglonadr: { slot:'nadrag', name:'Lovagló nadrág', price:1, b:{ hp:2 }, shape:'patch', color:'#b89868', light:'#6b4a2c', dark:'#7a6038' },
+  vertnadr: { slot:'nadrag', name:'Lábvédő vért nadrág', price:1, b:{ armor:1 }, shape:'greaves', color:'#8a8ea0', light:'#d0d4e4', dark:'#4c4f62' },
+  szovetnadr: { slot:'nadrag', name:'Szövet nadrág', price:1, b:{ mana:1, int:1 }, shape:'plain', color:'#4a5a7a', light:'#6a7aa0', dark:'#2c3650' },
+  unneplo: { slot:'nadrag', name:'Ünneplő nadrág', price:1, b:{ int:2 }, shape:'stripe', color:'#22223a', light:'#ffd766', dark:'#121224' },
+  csizma: { slot:'cipo', name:'Vándorcsizma', price:1, b:{ armor:1, str:1 }, shape:'boot', color:'#6b3f22', light:'#c8942c', dark:'#3e2210' },
+  lovaglocsizma: { slot:'cipo', name:'Lovagló csizma', price:1, b:{ hp:1 }, shape:'tallboot', color:'#2a1c18', light:'#6a4a3a', dark:'#120a08' },
+  futocsizma: { slot:'cipo', name:'Futó csizma', price:1, b:{ hp:2 }, shape:'runner', color:'#c8303c', light:'#ffffff', dark:'#7a1420' },
+  konnyu: { slot:'cipo', name:'Könnyű csizma', price:1, b:{ armor:1, int:1 }, shape:'lowboot', color:'#c09868', light:'#e0c090', dark:'#8a6a40' },
+  pancelcsizma: { slot:'cipo', name:'Páncél csizma', price:1.5, b:{ hp:1, armor:3 }, shape:'ironboot', color:'#9aa0b4', light:'#dfe4f4', dark:'#565a6e' },
+  kard: { slot:'fegyver', type:'kard', dmg:1, name:'Lovagi kard', price:1, b:{ str:1 }, shape:'sword', color:'#c8ccda', light:'#ffffff', dark:'#c8942c' },
+  pallos: { slot:'fegyver', type:'kard', two:true, dmg:2, name:'Kétkezes pallos', price:1.5, b:{ str:2 }, shape:'great', color:'#b8bccc', light:'#ffffff', dark:'#c8942c' },
+  holdbot: { slot:'fegyver', type:'bot', dmg:1, name:'Holdköves bot', price:1, b:{ int:1 }, shape:'moonstaff', color:'#7ae8ff', light:'#d8fbff', dark:'#3a9ac0' },
+  tuzbot: { slot:'fegyver', type:'bot', two:true, dmg:2, name:'Nagy tűzbot', price:1.5, b:{ int:1 }, shape:'firestaff', color:'#ff7a2e', light:'#ffd23c', dark:'#b02a10' },
+  fejsze: { slot:'fegyver', type:'kard', dmg:2, name:'Fejsze', price:1.5, b:{ hp:1, armor:1 }, shape:'axe', color:'#a8aebe', light:'#e8ecf8', dark:'#5c6076' },
+  rovidkard: { slot:'fegyver', type:'kard', dmg:2, name:'Rövid kard', price:1, b:{  }, shape:'short', color:'#d0d4e0', light:'#ffffff', dark:'#8a6a40' },
+  darda: { slot:'fegyver', type:'kard', two:true, dmg:3, name:'Dárda', price:2, b:{ armor:1, str:1 }, shape:'spear', color:'#c8ccda', light:'#ffffff', dark:'#c0303a' },
+  szekerce: { slot:'fegyver', type:'kard', dmg:3, name:'Kétkezes szekerce', price:1.5, b:{ str:1 }, shape:'battleaxe', color:'#9aa0b4', light:'#dfe4f4', dark:'#4c5066' },
+  pajzs: { slot:'pajzs', name:'Címeres pajzs', price:1.5, b:{ armor:5 }, shape:'heraldic', color:'#2b4a8b', light:'#c8ccda', dark:'#ffd766' },
+  keresztes: { slot:'pajzs', name:'Keresztes pajzs', price:1.5, b:{ hp:2, armor:4 }, shape:'cross', color:'#e8e4d8', light:'#9aa0b4', dark:'#c0283a' },
+  pottyos: { slot:'pajzs', name:'Vörös pöttyös pajzs', price:1.5, b:{ mana:2, armor:2, int:1, str:1 }, shape:'dots', color:'#c8283a', light:'#ffffff', dark:'#7a1420' },
+  nagypajzs: { slot:'pajzs', name:'Nagy pajzs', price:2, b:{ hp:1, armor:6 }, shape:'tower', color:'#6b4328', light:'#aab0c4', dark:'#3e2412' },
+  korpajzs: { slot:'pajzs', name:'Köralakú pajzs', price:1.5, b:{ mana:1, armor:3 }, shape:'round', color:'#8a5a32', light:'#c8ccda', dark:'#5a3418' },
 };
 const LEVELS = [0, 100, 250, 450, 700];   // ennyi XP kell az 1–5. szinthez
 function heroOf(who) {
@@ -802,30 +925,77 @@ function equip(gear, id) {
 function saveHero(who, hero) { const all = readJson(HERO_STORE); all[who] = hero; store.set(HERO_STORE, JSON.stringify(all)); }
 function heroStats(who) {
   const hero = heroOf(who), level = LEVELS.filter(x => hero.xp >= x).length, up = level - 1;
-  const base = { hp: 100 + 15 * up, mana: 80 + 12 * up, armor: 5 + 2 * up, int: 12 + 2 * up, str: 8 + up }, bonus = {};
+  const base = { hp: 20 + 5 * up, mana: 5 + 2 * up, armor: 1, int: 1 + up, str: 1 + up }, bonus = {};
   for (const id of Object.values(hero.gear)) for (const [k, v] of Object.entries(ITEMS[id]?.b || {})) bonus[k] = (bonus[k] || 0) + v;
-  return { hero, level, base, bonus };
+  const total = {};
+  for (const k of Object.keys(base)) total[k] = Math.max(k === 'hp' ? 1 : 0, base[k] + (bonus[k] || 0));
+  // egy ütés sebzése: kardnál (és puszta kézzel) az erő, varázsbotnál az intelligencia adódik a fegyverhez
+  const weapon = ITEMS[hero.gear.fegyver];
+  total.dmg = (weapon?.dmg || 0) + (weapon?.type === 'bot' ? total.int : total.str);
+  return { hero, level, base, bonus, total };
 }
+const signed = v => v > 0 ? `+${v}` : `−${-v}`;
+const itemText = it => [...(it.dmg ? [`sebzés ${it.dmg}`] : []), ...Object.entries(it.b).map(([k, v]) => `${signed(v)} ${STATS[k].toLowerCase()}`)].join(', ');
+// 18×18-as tárgyikonok: forma szerint rajzolva, a tárgy színeivel
+const ICONS = {
+  helm(g, it) { disc(g, 9, 8, 6, it.color); box(g, 3, 9, 13, 3, it.color); box(g, 3, 9, 13, 1, it.dark); box(g, 8, 9, 3, 7, it.color); box(g, 3, 12, 2, 4, it.color); box(g, 14, 12, 2, 4, it.color); box(g, 9, 0, 1, 3, '#c0303a'); dot(g, 6, 5, it.light); },
+  greathelm(g, it) { box(g, 4, 3, 11, 13, it.color); box(g, 5, 2, 9, 1, it.color); box(g, 4, 7, 11, 2, '#14141c'); box(g, 9, 3, 1, 13, '#ffd766'); box(g, 4, 6, 11, 1, '#ffd766'); for (const x of [6, 8, 11, 13]) dot(g, x, 12, it.dark); box(g, 4, 15, 11, 1, it.dark); box(g, 8, 0, 3, 2, '#c0303a'); },
+  crown(g, it) { box(g, 3, 9, 12, 5, it.color); for (const [x, y] of [[3, 5], [8, 3], [14, 5]]) { box(g, x, y, 1, 9 - y, it.color); dot(g, x, y - 1, it.light); } dot(g, 8, 11, '#e8495a'); dot(g, 5, 11, '#4fb8ff'); dot(g, 11, 11, '#4fb8ff'); box(g, 3, 13, 12, 1, it.dark); },
+  wizhat(g, it) { for (let i = 0; i < 12; i++) { const w = Math.floor(i / 2); box(g, 9 - w + (i < 3 ? 3 : 0), 1 + i, w * 2 + 1, 1, it.color); } box(g, 1, 13, 16, 2, it.color); box(g, 1, 15, 16, 1, it.dark); box(g, 4, 11, 11, 2, '#ffd766'); dot(g, 9, 7, '#fff3c4'); dot(g, 7, 9, '#fff3c4'); dot(g, 11, 5, it.light); },
+  jester(g, it) { for (let i = 0; i < 6; i++) { box(g, 3 - Math.floor(i / 3), 9 - i, 4 - Math.floor(i / 2), 1, it.color); box(g, 11 + Math.floor(i / 2), 9 - i, 4 - Math.floor(i / 2), 1, it.dark); } box(g, 7, 3, 4, 8, '#ffd766'); box(g, 3, 10, 12, 4, it.color); box(g, 9, 10, 6, 4, it.dark); box(g, 3, 13, 12, 1, '#ffd766'); for (const [x, y] of [[1, 4], [8, 2], [16, 4]]) box(g, x, y, 2, 2, '#ffd766'); },
+  straw(g, it) { box(g, 5, 4, 8, 7, it.color); box(g, 6, 3, 6, 1, it.color); box(g, 5, 8, 8, 2, '#c0303a'); box(g, 1, 11, 16, 2, it.color); box(g, 2, 13, 14, 1, it.dark); for (let x = 2; x < 16; x += 3) dot(g, x, 11, it.light); dot(g, 7, 5, it.light); dot(g, 10, 6, it.dark); },
+  specs(g, it) { for (const x of [2, 10]) { box(g, x, 6, 6, 1, it.color); box(g, x, 11, 6, 1, it.color); box(g, x, 6, 1, 6, it.color); box(g, x + 5, 6, 1, 6, it.color); box(g, x + 1, 7, 4, 4, '#9fd8ff55'); } box(g, 8, 8, 2, 1, it.color); },
+  thick(g, it) { for (const x of [1, 10]) { box(g, x, 5, 7, 8, it.color); box(g, x + 2, 7, 3, 4, '#bfe4ff'); dot(g, x + 2, 7, '#fff'); } box(g, 8, 7, 2, 2, it.color); },
+  shades(g, it) { for (const x of [1, 10]) { box(g, x, 6, 7, 4, it.color); box(g, x + 1, 10, 5, 2, it.color); line(g, x + 2, 10, x + 4, 7, it.light); } box(g, 8, 6, 2, 1, it.color); box(g, 0, 6, 18, 1, '#555a6e'); },
+  party(g, it) { for (const x of [1, 10]) { box(g, x, 6, 7, 6, it.color); box(g, x + 2, 8, 3, 2, '#2a1a40'); dot(g, x, 6, it.light); dot(g, x + 6, 11, it.light); } box(g, 8, 8, 2, 1, it.light); for (const [x, y] of [[4, 3], [13, 2], [9, 4], [16, 4], [1, 2]]) dot(g, x, y, it.light); box(g, 4, 2, 1, 3, it.light); box(g, 3, 3, 3, 1, it.light); },
+  monocle(g, it) { disc(g, 7, 7, 5, it.color); disc(g, 7, 7, 3, '#bfe4ff'); dot(g, 6, 5, '#fff'); line(g, 11, 10, 15, 14, it.color); line(g, 15, 14, 13, 17, it.color); },
+  gem(g, it) { line(g, 3, 2, 9, 9, '#ffd766'); line(g, 15, 2, 9, 9, '#ffd766'); disc(g, 9, 12, 4, '#ffd766'); disc(g, 9, 12, 3, it.color); dot(g, 8, 11, '#fff'); },
+  chain(g, it) { for (let i = 0; i <= 12; i++) { const a = Math.PI * i / 12, x = Math.round(9 - 7 * Math.cos(a)), y = Math.round(3 + 11 * Math.sin(a)); box(g, x - 1, y, 2, 2, i % 2 ? it.color : it.dark); dot(g, x - 1, y, it.light); } },
+  shell(g, it) { line(g, 3, 1, 9, 7, '#8a6a40'); line(g, 15, 1, 9, 7, '#8a6a40'); for (let i = 0; i < 9; i++) { const w = Math.round(Math.sin(Math.PI * (i + 2) / 12) * 6); box(g, 9 - w, 7 + i, w * 2 + 1, 1, it.color); } for (const x of [4, 7, 11, 14]) line(g, 9, 7, x, 14, it.dark); box(g, 8, 7, 3, 2, it.light); },
+  fire(g, it, t) { line(g, 3, 1, 9, 8, '#c8942c'); line(g, 15, 1, 9, 8, '#c8942c'); const f = Math.floor(t * 7) % 3; glow(g, 9, 12, 8, '#ff7a2e', .45 + f * .12); disc(g, 9, 13, 3, it.dark); disc(g, 9, 13, 2, it.color); box(g, 8 + (f === 2), 9 - f % 2, 2, 3 + f % 2, it.color); dot(g, 7 + f, 8 - f % 2, it.light); dot(g, 9, 13, it.light); dot(g, 5 + f * 3, 7 + f, it.light); },
+  ring(g, it) { disc(g, 9, 11, 5, it.dark); disc(g, 9, 11, 2, '#2a1c14'); box(g, 6, 3, 7, 4, it.color); box(g, 7, 2, 5, 1, it.color); dot(g, 7, 3, it.light); },
+  band(g, it) { disc(g, 9, 9, 6, it.color); disc(g, 9, 9, 3, '#2a1c14'); box(g, 5, 5, 3, 1, it.light); box(g, 10, 14, 3, 1, it.dark); },
+  cape(g, it) { for (let y = 2; y < 17; y++) { const w = 3 + Math.round(y / 3); box(g, 9 - w, y, w * 2, 1, it.color); dot(g, 9 - w, y, it.dark); dot(g, 8 + w, y, it.dark); } box(g, 6, 2, 6, 2, '#ffd766'); line(g, 7, 5, 5, 16, it.dark); line(g, 11, 5, 13, 16, it.dark); },
+  starcape(g, it) { ICONS.cape(g, it); for (const [x, y] of [[9, 7], [6, 11], [12, 12], [9, 14]]) { dot(g, x, y, '#ffd766'); dot(g, x - 1, y, '#ffd76688'); dot(g, x + 1, y, '#ffd76688'); } },
+  shortcape(g, it) { for (let y = 3; y < 12; y++) { const w = 4 + Math.round(y / 3); box(g, 9 - w, y, w * 2, 1, it.color); } box(g, 2, 12, 14, 1, it.light); box(g, 6, 3, 6, 2, '#ffd766'); line(g, 7, 6, 6, 11, it.dark); line(g, 11, 6, 12, 11, it.dark); },
+  vest(g, it) { box(g, 5, 3, 9, 13, it.color); box(g, 2, 4, 3, 7, '#d9d2bd'); box(g, 14, 4, 3, 7, '#d9d2bd'); box(g, 8, 3, 3, 3, '#d9d2bd'); box(g, 9, 6, 1, 10, it.dark); box(g, 5, 15, 9, 1, it.dark); },
+  brocade(g, it) { ICONS.vest(g, it); for (let y = 6; y < 15; y += 3) for (const x of [6, 12]) { dot(g, x, y, it.light); dot(g, x + 1, y + 1, it.light); } },
+  rainbow(g, it) { ICONS.vest(g, it); ['#e8495a', '#ff9a2e', '#ffd23c', '#4ce08a', '#4fb8ff', '#9a6ae0'].forEach((c, i) => box(g, 5, 6 + i * 1.6, 9, 2, c)); },
+  plain(g, it) { if (it.slot === 'felso') { ICONS.vest(g, it); for (let y = 7; y < 15; y += 3) dot(g, 8, y, it.dark); return; } box(g, 4, 2, 11, 4, it.color); box(g, 4, 6, 5, 11, it.color); box(g, 10, 6, 5, 11, it.color); box(g, 4, 2, 11, 1, it.dark); box(g, 8, 6, 1, 11, it.dark); box(g, 14, 6, 1, 11, it.dark); dot(g, 9, 3, '#ffd766'); },
+  knit(g, it) { ICONS.vest(g, it); for (let y = 6; y < 15; y += 2) for (let x = 5 + y % 4 / 2; x < 14; x += 2) dot(g, x, y, it.light); },
+  stars(g, it) { ICONS.vest(g, it); for (const [x, y] of [[6, 7], [12, 9], [7, 12], [11, 14]]) { dot(g, x, y, it.light); dot(g, x - 1, y, '#fff3c466'); dot(g, x, y - 1, '#fff3c466'); } },
+  patch(g, it) { ICONS.plain(g, { ...it, slot: 'nadrag' }); box(g, 6, 7, 2, 7, it.light); box(g, 11, 7, 2, 7, it.light); },
+  greaves(g, it) { ICONS.plain(g, { ...it, slot: 'nadrag' }); for (const x of [4, 10]) { box(g, x, 8, 5, 2, it.light); box(g, x, 12, 5, 3, it.light); dot(g, x + 2, 13, it.dark); } },
+  stripe(g, it) { ICONS.plain(g, { ...it, slot: 'nadrag' }); box(g, 5, 3, 1, 14, it.light); box(g, 13, 3, 1, 14, it.light); box(g, 4, 3, 11, 1, it.light); },
+  plate(g, it) { box(g, 4, 4, 11, 11, it.color); box(g, 5, 15, 9, 1, it.dark); box(g, 1, 3, 5, 4, it.color); box(g, 13, 3, 5, 4, it.color); box(g, 1, 3, 5, 1, it.light); box(g, 13, 3, 5, 1, it.light); box(g, 7, 3, 5, 2, it.dark); box(g, 9, 6, 1, 9, it.light); box(g, 6, 6, 2, 4, it.light); },
+  rusty(g, it) { ICONS.plate(g, it); for (const [x, y] of [[5, 9], [11, 7], [12, 12], [7, 13], [2, 5], [15, 4]]) { box(g, x, y, 2, 1, it.light); dot(g, x, y + 1, it.light); } },
+  mail(g, it) { ICONS.plate(g, it); for (let y = 6; y < 16; y++) for (let x = 4 + y % 2; x < 15; x += 2) dot(g, x, y, y % 4 < 2 ? it.dark : it.light); },
+  knight(g, it) { ICONS.plate(g, it); box(g, 9, 6, 1, 8, '#c0283a'); box(g, 7, 8, 5, 1, '#c0283a'); box(g, 4, 14, 11, 1, it.light); box(g, 1, 7, 5, 1, it.light); box(g, 13, 7, 5, 1, it.light); },
+  boot(g, it) { for (const x of [2, 10]) { box(g, x, 3, 5, 11, it.color); box(g, x, 12, 7, 4, it.color); box(g, x, 3, 5, 2, it.light); box(g, x, 16, 7, 1, '#2a180e'); } },
+  tallboot(g, it) { for (const x of [2, 10]) { box(g, x, 1, 5, 13, it.color); box(g, x, 12, 7, 4, it.color); box(g, x, 1, 5, 1, it.light); box(g, x + 1, 2, 1, 10, it.light); box(g, x, 6, 5, 1, '#c8942c'); box(g, x, 16, 7, 1, it.dark); } },
+  runner(g, it) { for (const [x, y] of [[1, 4], [6, 10]]) { box(g, x, y, 5, 4, it.color); box(g, x, y + 3, 11, 3, it.color); line(g, x + 2, y + 5, x + 6, y + 3, it.light); box(g, x, y + 6, 11, 1, it.light); dot(g, x + 10, y + 3, it.dark); } },
+  lowboot(g, it) { for (const x of [1, 9]) { box(g, x, 8, 5, 6, it.color); box(g, x, 11, 8, 4, it.color); box(g, x, 8, 5, 1, it.light); box(g, x, 15, 8, 1, it.dark); dot(g, x + 3, 10, it.dark); dot(g, x + 3, 12, it.dark); } },
+  ironboot(g, it) { ICONS.boot(g, it); for (const x of [2, 10]) { for (const y of [6, 9, 12]) box(g, x, y, 5, 1, it.dark); box(g, x + 4, 13, 3, 2, it.light); } },
+  sword(g, it) { line(g, 5, 12, 15, 2, it.color); line(g, 6, 12, 16, 2, it.light); line(g, 5, 11, 14, 2, it.color); line(g, 3, 9, 8, 14, it.dark); line(g, 2, 15, 5, 12, '#5a3a22'); line(g, 3, 16, 5, 14, '#5a3a22'); dot(g, 2, 16, '#ffd766'); },
+  great(g, it) { for (const d of [-1, 0, 1]) line(g, 6 + d, 11 + d, 15 + d, 2 + d, d > 0 ? it.light : it.color); dot(g, 16, 1, it.light); line(g, 2, 8, 9, 15, it.dark); line(g, 2, 9, 8, 15, it.dark); line(g, 1, 17, 4, 14, '#5a3a22'); line(g, 2, 17, 5, 14, '#5a3a22'); dot(g, 0, 17, '#e8495a'); },
+  short(g, it) { line(g, 7, 10, 13, 4, it.color); line(g, 8, 10, 14, 4, it.light); line(g, 7, 9, 12, 4, it.color); line(g, 5, 8, 10, 13, it.dark); line(g, 4, 13, 7, 11, '#5a3a22'); line(g, 5, 14, 7, 12, '#5a3a22'); dot(g, 4, 14, '#ffd766'); },
+  axe(g, it) { line(g, 3, 16, 13, 4, '#7a4a28'); line(g, 4, 16, 14, 4, '#4a2a18'); for (let i = 0; i < 7; i++) box(g, 6 + i, 1 + Math.abs(i - 3), 1, 7 - Math.abs(i - 3), it.color); box(g, 6, 3, 1, 4, it.light); dot(g, 9, 1, it.light); dot(g, 13, 4, it.dark); },
+  battleaxe(g, it) { line(g, 3, 17, 12, 3, '#7a4a28'); line(g, 4, 17, 13, 3, '#4a2a18'); for (const [s, x] of [[-1, 8], [1, 13]]) for (let i = 0; i < 4; i++) box(g, x + s * i, 5 - i, 1, 3 + i * 2, i === 3 ? it.light : it.color); box(g, 9, 4, 4, 4, it.dark); dot(g, 12, 1, it.light); },
+  spear(g, it) { line(g, 2, 16, 13, 5, '#8a5a32'); box(g, 13, 2, 3, 3, it.color); dot(g, 16, 1, it.light); box(g, 14, 1, 2, 1, it.color); box(g, 16, 2, 1, 2, it.color); line(g, 13, 4, 15, 2, it.light); box(g, 10, 7, 2, 2, it.dark); dot(g, 10, 9, it.dark); dot(g, 12, 9, it.dark); },
+  moonstaff(g, it) { line(g, 3, 16, 11, 8, '#7a4a28'); line(g, 4, 16, 12, 8, '#4a2a18'); disc(g, 12, 6, 4, it.color); g.clearRect(12, 1, 6, 5); dot(g, 14, 4, it.light); dot(g, 13, 3, '#fff'); dot(g, 10, 5, it.light); dot(g, 7, 3, it.light); dot(g, 16, 10, it.light); },
+  firestaff(g, it, t) { line(g, 2, 17, 11, 8, '#5a3a22'); line(g, 3, 17, 12, 8, '#2a180e'); box(g, 10, 7, 4, 2, '#c8942c'); const f = Math.floor(t * 7) % 3; disc(g, 13, 5, 3, it.dark); disc(g, 13, 5, 2, it.color); box(g, 12 + f % 2, 1 - (f === 2), 2, 3, it.color); dot(g, 13, 5, it.light); dot(g, 9 + f, 2, it.light); dot(g, 16, 8 - f, it.light); },
+  heraldic(g, it) { for (let i = 0; i < 15; i++) { const w = i < 8 ? 7 : 7 - (i - 7); box(g, 9 - w, 2 + i, w * 2, 1, it.color); dot(g, 9 - w, 2 + i, it.light); dot(g, 8 + w, 2 + i, it.light); } box(g, 2, 2, 14, 1, it.light); box(g, 8, 4, 2, 10, it.dark); box(g, 5, 6, 8, 2, it.dark); },
+  cross(g, it) { ICONS.heraldic(g, { ...it, light: it.light }); box(g, 7, 3, 4, 13, it.dark); box(g, 2, 6, 14, 3, it.dark); },
+  dots(g, it) { ICONS.heraldic(g, { ...it, dark: it.color }); for (const [x, y] of [[4, 4], [11, 4], [8, 8], [4, 9], [12, 9], [8, 13]]) box(g, x, y, 2, 2, it.light); },
+  tower(g, it) { box(g, 3, 1, 12, 16, it.color); box(g, 6, 2, 1, 14, it.dark); box(g, 11, 2, 1, 14, it.dark); for (const y of [1, 8, 16]) box(g, 3, y, 12, 1, it.light); box(g, 3, 1, 1, 16, it.light); box(g, 14, 1, 1, 16, it.light); disc(g, 9, 8, 2, it.light); dot(g, 9, 8, '#ffd766'); },
+  round(g, it) { disc(g, 9, 9, 8, it.light); disc(g, 9, 9, 6, it.color); line(g, 6, 4, 6, 14, it.dark); line(g, 12, 4, 12, 14, it.dark); disc(g, 9, 9, 2, it.light); dot(g, 8, 8, '#fff'); },
+};
+const MOVING = ['fire', 'firestaff'];
 function itemIcon(id, size = 36) {
   const c = document.createElement('canvas'); c.width = c.height = 18; c.style.width = c.style.height = `${size}px`; c.className = 'itemicon';
-  const g = c.getContext('2d'), it = ITEMS[id];
-  switch (it.type || it.slot) {
-    case 'gyuru': disc(g, 9, 11, 5, '#ffd766'); g.clearRect(7, 9, 5, 5); box(g, 6, 3, 7, 4, it.color); box(g, 7, 2, 5, 1, it.color); dot(g, 7, 3, '#ffffff'); break;
-    case 'sapka':
-      if (id === 'korona') { box(g, 3, 9, 12, 5, it.color); for (const [x, y] of [[3, 5], [8, 3], [14, 5]]) box(g, x, y, 1, 9 - y, it.color); dot(g, 8, 11, '#e8495a'); box(g, 3, 13, 12, 1, it.dark); }
-      else { disc(g, 9, 8, 6, it.color); box(g, 3, 9, 13, 3, it.color); box(g, 3, 9, 13, 1, it.dark); box(g, 8, 9, 3, 7, it.color); box(g, 3, 12, 2, 4, it.color); box(g, 14, 12, 2, 4, it.color); box(g, 9, 0, 1, 3, '#c0303a'); dot(g, 6, 5, it.light); }
-      break;
-    case 'szemuveg': for (const x of [2, 10]) { box(g, x, 6, 6, 1, it.color); box(g, x, 11, 6, 1, it.color); box(g, x, 6, 1, 6, it.color); box(g, x + 5, 6, 1, 6, it.color); box(g, x + 1, 7, 4, 4, '#9fd8ff55'); } box(g, 8, 8, 2, 1, it.color); break;
-    case 'ekszer': line(g, 3, 2, 9, 9, '#ffd766'); line(g, 15, 2, 9, 9, '#ffd766'); disc(g, 9, 12, 3, it.color); dot(g, 8, 11, '#fff'); break;
-    case 'kopeny': for (let y = 2; y < 17; y++) { const w = 3 + Math.round(y / 3); box(g, 9 - w, y, w * 2, 1, it.color); dot(g, 9 - w, y, it.dark); dot(g, 8 + w, y, it.dark); } box(g, 6, 2, 6, 2, '#ffd766'); line(g, 7, 5, 5, 16, it.dark); line(g, 11, 5, 13, 16, it.dark); break;
-    case 'felso': box(g, 5, 3, 9, 13, it.color); box(g, 2, 4, 3, 7, it.color); box(g, 14, 4, 3, 7, it.color); box(g, 7, 3, 5, 2, '#d9d2bd'); for (let y = 7; y < 15; y += 3) dot(g, 9, y, '#ffd766'); box(g, 5, 15, 9, 1, it.dark); break;
-    case 'pancel': box(g, 4, 4, 11, 11, it.color); box(g, 5, 15, 9, 1, it.dark); box(g, 1, 3, 5, 4, it.color); box(g, 13, 3, 5, 4, it.color); box(g, 1, 3, 5, 1, it.light); box(g, 13, 3, 5, 1, it.light); box(g, 7, 3, 5, 2, it.dark); box(g, 9, 6, 1, 9, it.light); box(g, 6, 6, 2, 4, it.light); break;
-    case 'nadrag': box(g, 4, 2, 11, 4, it.color); box(g, 4, 6, 5, 11, it.color); box(g, 10, 6, 5, 11, it.color); box(g, 4, 2, 11, 1, it.dark); box(g, 8, 6, 1, 11, it.dark); box(g, 14, 6, 1, 11, it.dark); dot(g, 9, 3, '#ffd766'); break;
-    case 'cipo': for (const x of [2, 10]) { box(g, x, 3, 5, 11, it.color); box(g, x, 12, 7, 4, it.color); box(g, x, 3, 5, 2, it.dark); box(g, x, 16, 7, 1, '#2a180e'); } break;
-    case 'kard': line(g, 5, 12, 15, 2, it.color); line(g, 6, 12, 16, 2, it.light); line(g, 5, 11, 14, 2, it.color); line(g, 3, 9, 8, 14, '#c8942c'); line(g, 2, 15, 5, 12, '#5a3a22'); line(g, 3, 16, 5, 14, '#5a3a22'); dot(g, 2, 16, '#ffd766'); break;
-    case 'pajzs': for (let i = 0; i < 15; i++) { const w = i < 8 ? 7 : 7 - (i - 7); box(g, 9 - w, 2 + i, w * 2, 1, it.color); dot(g, 9 - w, 2 + i, it.light); dot(g, 8 + w, 2 + i, it.light); } box(g, 2, 2, 14, 1, it.light); box(g, 8, 4, 2, 10, '#ffd766'); box(g, 5, 6, 8, 2, '#ffd766'); break;
-    case 'bot': line(g, 3, 16, 12, 6, '#7a4a28'); line(g, 4, 16, 13, 6, '#4a2a18'); disc(g, 13, 4, 3, it.color); dot(g, 12, 3, '#fff'); dot(g, 8, 3, it.light); dot(g, 16, 9, it.light); break;
-  }
+  const g = c.getContext('2d'), it = ITEMS[id], paint = t => { g.clearRect(0, 0, 18, 18); ICONS[it.shape](g, it, t); };
+  paint(0);
+  if (MOVING.includes(it.shape)) { const timer = setInterval(() => c.isConnected ? paint(performance.now() / 1000) : clearInterval(timer), 140); }
   return c;
 }
 function paintChest(g, x, y, open) {
@@ -842,7 +1012,7 @@ function paintChest(g, x, y, open) {
   for (const dx of [3, 29]) box(g, x + dx, y + 5, 2, 15, '#c8942c');
   box(g, x + 14, y + 4, 6, 7, '#ffd766'); box(g, x + 16, y + 6, 2, 3, '#3a2408');
 }
-// a toronyban: a falon lebegő kis festmény, és a láda is koppintható
+// a toronyban: a falon lebegő kis festmény a karakterlapot, a láda csak a láda tartalmát nyitja meg
 function heroLinks(who, chosen) {
   const painting = document.createElement('button');
   painting.type = 'button'; painting.className = 'painting'; painting.setAttribute('aria-label', 'Karakterlap megnyitása');
@@ -858,15 +1028,56 @@ function heroLinks(who, chosen) {
   draw();
   painting.append(c);
   const chest = document.createElement('button');
-  chest.type = 'button'; chest.className = 'chesthit'; chest.setAttribute('aria-label', 'Láda és karakterlap megnyitása');
-  painting.onclick = chest.onclick = () => openHero(who, chosen(), painting, draw);
+  chest.type = 'button'; chest.className = 'chesthit'; chest.setAttribute('aria-label', 'Láda megnyitása');
+  painting.onclick = () => openHero(who, chosen(), painting, draw);
+  chest.onclick = () => openChest(who, painting, draw);
   return [painting, chest];
 }
-function openHero(who, kind, painting, redraw) {
-  const d = el('dialog', 'herosheet'), portrait = document.createElement('canvas'), body = el('div');
-  portrait.width = 48; portrait.height = 72; portrait.className = 'heroportrait';
+// a láda tartalma: ami megvan, de nincs rajtad; koppintásra felveszed
+function chestBox(who, change) {
+  const hero = heroOf(who), chest = el('div', 'chest'), lid = document.createElement('canvas'), inside = el('div', 'loot');
+  lid.width = 34; lid.height = 18; lid.className = 'lid';
+  paintChest(lid.getContext('2d'), 0, 12, true);
+  const worn = Object.values(hero.gear), free = hero.owned.filter(id => ITEMS[id] && !worn.includes(id));
+  free.sort((a, b) => Object.keys(ITEMS).indexOf(a) - Object.keys(ITEMS).indexOf(b));
+  inside.append(...free.map(id => {
+    const it = ITEMS[id], b = el('button', 'loot-item');
+    b.type = 'button';
+    b.append(itemIcon(id, 40), el('strong', '', it.name), el('small', '', itemText(it)));
+    if (blocked(hero.gear, id)) { b.disabled = true; b.append(el('small', 'why', 'kétkezes fegyver mellé nem vehető fel')); }
+    if (it.two) b.append(el('small', 'why', 'kétkezes'));
+    b.onclick = () => change(h => equip(h.gear, id));
+    return b;
+  }));
+  if (!free.length) inside.append(el('p', '', hero.owned.length ? 'Minden tárgyad rajtad van.' : 'A láda még üres. A Shopban vásárolhatsz majd bele tárgyakat.'));
+  chest.append(lid, inside);
+  return chest;
+}
+// pixeles keretű ablak a toronyszoba fölött; amíg nyitva van, a láda a szobában is nyitva áll
+function heroDialog(painting, fill) {
+  const d = el('dialog', 'herosheet'), body = el('div');
   d.style.borderImageSource = `url(${walletFrame()})`;
-  const change = fn => { const hero = heroOf(who); fn(hero); saveHero(who, hero); draw(); };
+  const close = el('button', 'primary', 'Bezárás'); close.type = 'button'; close.onclick = () => d.close();
+  d.append(body);
+  d.onclose = () => { d.remove(); painting.classList.remove('open'); };
+  d.onclick = ev => { if (ev.target === d) d.close(); };
+  const draw = () => { const top = d.scrollTop; body.replaceChildren(...fill(), close); d.scrollTop = top; };
+  painting.classList.add('open');
+  document.body.append(d);
+  draw();
+  d.showModal(); d.scrollTop = 0;
+  return { d, draw };
+}
+function openChest(who, painting, redraw) {
+  let sheet;
+  const change = fn => { const hero = heroOf(who); fn(hero); saveHero(who, hero); sheet.draw(); redraw(); };
+  sheet = heroDialog(painting, () => [el('h2', '', 'Láda'), chestBox(who, change)]);
+}
+function openHero(who, kind, painting, redraw) {
+  const portrait = document.createElement('canvas');
+  portrait.width = 48; portrait.height = 72; portrait.className = 'heroportrait';
+  let sheet;
+  const change = fn => { const hero = heroOf(who); fn(hero); saveHero(who, hero); sheet.draw(); redraw(); };
   const slotButton = slot => {
     const id = heroOf(who).gear[slot], b = el('button', 'slot' + (id ? ' full' : ''));
     b.type = 'button';
@@ -879,17 +1090,18 @@ function openHero(who, kind, painting, redraw) {
     b.onclick = () => change(h => delete h.gear[slot]);
     return b;
   };
-  const draw = () => {
-    const { hero, level, base, bonus } = heroStats(who);
+  const fill_ = () => {
+    const { hero, level, bonus, total } = heroStats(who);
     const next = LEVELS[level], xp = el('div', 'xp'), fill = el('span');
     fill.style.width = `${next ? Math.round((hero.xp - LEVELS[level - 1]) / (next - LEVELS[level - 1]) * 100) : 100}%`;
     xp.append(fill, el('b', '', next ? `${hero.xp} / ${next} XP` : `${hero.xp} XP · legmagasabb szint`));
     const stats = el('dl', 'stats');
     for (const [k, label] of Object.entries(STATS)) {
-      const dd = el('dd', '', String(base[k] + (bonus[k] || 0)));
-      if (bonus[k]) dd.append(el('em', '', ` (+${bonus[k]})`));
+      const dd = el('dd', '', String(total[k]));
+      if (bonus[k]) dd.append(el('em', '', ` (${signed(bonus[k])})`));
       stats.append(el('dt', '', label), dd);
     }
+    stats.append(el('dt', '', 'Sebzés'), el('dd', '', String(total.dmg)));
     const doll = el('div', 'doll'), ns = 'http://www.w3.org/2000/svg', lines = document.createElementNS(ns, 'svg');
     lines.setAttribute('viewBox', '0 0 300 340'); lines.setAttribute('aria-hidden', 'true');
     for (const [x, y, px, py] of Object.values(SPOTS)) {
@@ -899,36 +1111,11 @@ function openHero(who, kind, painting, redraw) {
       lines.append(line_, end);
     }
     doll.append(portrait, lines, ...Object.keys(SLOTS).map(slotButton));
-    const chest = el('div', 'chest'), lid = document.createElement('canvas'), inside = el('div', 'loot');
-    lid.width = 34; lid.height = 18; lid.className = 'lid';
-    paintChest(lid.getContext('2d'), 0, 12, true);
-    const worn = Object.values(hero.gear), free = hero.owned.filter(id => ITEMS[id] && !worn.includes(id));
-    inside.append(...free.map(id => {
-      const it = ITEMS[id], b = el('button', 'loot-item');
-      b.type = 'button';
-      b.append(itemIcon(id, 40), el('strong', '', it.name), el('small', '', Object.entries(it.b).map(([k, v]) => `+${v} ${STATS[k].toLowerCase()}`).join(', ')));
-      if (blocked(hero.gear, id)) { b.disabled = true; b.append(el('small', 'why', 'kétkezes fegyver mellé nem vehető fel')); }
-      if (it.two) b.append(el('small', 'why', 'kétkezes'));
-      b.onclick = () => change(h => equip(h.gear, id));
-      return b;
-    }));
-    if (!free.length) inside.append(el('p', '', hero.owned.length ? 'Minden tárgyad rajtad van.' : 'A láda még üres. A Shopban vásárolhatsz majd bele tárgyakat.'));
-    chest.append(lid, inside);
-    const close = el('button', 'primary', 'Bezárás'); close.type = 'button'; close.onclick = () => d.close();
-    const top = d.scrollTop;
-    body.replaceChildren(el('h2', '', 'Karakterlap'), el('p', 'heroname', `${who} · ${WIZARDS[kind].label} · ${level}. szint`), xp, stats,
-      el('h3', '', 'Felszerelés'), doll, el('h3', '', 'Láda'), chest, close);
-    d.scrollTop = top;
-    redraw();
+    return [el('h2', '', 'Karakterlap'), el('p', 'heroname', `${who} · ${WIZARDS[kind].label} · ${level}. szint`), xp, stats,
+      el('h3', '', 'Felszerelés'), doll, el('h3', '', 'Láda'), chestBox(who, change)];
   };
-  d.append(body);
-  d.onclose = () => { d.remove(); painting.classList.remove('open'); };
-  d.onclick = ev => { if (ev.target === d) d.close(); };
-  painting.classList.add('open');
-  document.body.append(d);
-  draw();
-  d.showModal(); d.scrollTop = 0;
+  sheet = heroDialog(painting, fill_);
   const g = portrait.getContext('2d'), start = performance.now();
-  const tick = ms => { if (!d.open) return; requestAnimationFrame(tick); g.clearRect(0, 0, 48, 72); drawWizard(g, kind, Math.max(0, ms - start) / 1000, heroOf(who).gear); };
+  const tick = ms => { if (!sheet.d.open) return; requestAnimationFrame(tick); g.clearRect(0, 0, 48, 72); drawWizard(g, kind, Math.max(0, ms - start) / 1000, heroOf(who).gear); };
   requestAnimationFrame(tick);
 }

@@ -243,7 +243,7 @@ function resetTest() {
   giveTestItems();
 }
 // a próbaoktató ládájában minden tárgy benne van
-const giveTestItems = () => saveHero(TEST_TEACHER, { owned: Object.keys(ITEMS), gear: { kopeny: 'biborK', fegyver: 'holdbot' }, xp: 130 });
+const giveTestItems = () => saveHero(TEST_TEACHER, { owned: Object.keys(ITEMS), gear: { kopeny: 'biborK', fegyver: 'holdbot' }, xp: 0 });
 // lejárat után minden helyi adata törlődik
 function purgeTest() {
   if (testAlive()) return;
