@@ -199,8 +199,15 @@ async function renderTeacherAchievements() {
   const who = teacher.name, seq = ++drawSeq, current = () => seq === drawSeq && view === 'ach' && teacher?.name === who;
   const message = text => $('list').replaceChildren(el('p', 'empty', text));
   const cached = readJson(CACHE_STORE)[who];
-  const shown = cached && drawTeacher(who, cached);
-  if (!cached) message('Betöltés…');
+  // amíg nincs letöltött állapot, ugyanez az oldal látszik üres (halvány) gyűjteménnyel
+  const shown = drawTeacher(who, cached || { on: false, items: [] }, !cached);
+  const loader = el('div', 'loader'), art = el('div', 'loadart'), dots = el('span', 'dots');
+  loader.setAttribute('role', 'status'); art.setAttribute('aria-hidden', 'true');
+  dots.append(el('i'), el('i'), el('i'));
+  loader.append(art, el('small', '', 'Frissítés…'));
+  $('list').prepend(loader);
+  shown.head.append(dots);
+  const done = () => { loader.remove(); dots.remove(); };
   if (!await ratingApi()) return current() && !cached && message('Az oktatói achievmentek még nincsenek beállítva (admin oldal).');
   let mine;
   try {
@@ -208,18 +215,19 @@ async function renderTeacherAchievements() {
     mine = { on, items };
   } catch (err) {
     if (!current()) return;
-    if (!cached) return message(`Az achievmentek most nem tölthetők be (${err.message}).`);
-    return $('list').prepend(el('p', 'err', 'Nem sikerült frissíteni, a legutóbb letöltött állapotot látod.'));
+    done();
+    return $('list').prepend(el('p', 'err', cached ? 'Nem sikerült frissíteni, a legutóbb letöltött állapotot látod.' : `Az achievmentek most nem tölthetők be (${err.message}).`));
   }
   const all = readJson(CACHE_STORE); all[who] = mine; store.set(CACHE_STORE, JSON.stringify(all));
   if (!current()) return;
   // ha nem változott semmi, nem rajzoljuk újra, csak a kapcsolót engedélyezzük
-  const view_ = shown && JSON.stringify(mine) === JSON.stringify(cached) ? shown : drawTeacher(who, mine);
+  done();
+  const view_ = cached && JSON.stringify(mine) === JSON.stringify(cached) ? shown : drawTeacher(who, mine);
   view_.toggle.disabled = false;
   await announce(who, view_);
 }
 
-function drawTeacher(who, mine) {
+function drawTeacher(who, mine, empty) {
   const counts = {};
   for (const x of mine.items) counts[x.ach] = (counts[x.ach] || 0) + 1;
   const have = TACH.filter(([, n]) => counts[n]).length;
@@ -241,9 +249,9 @@ function drawTeacher(who, mine) {
   const miles = el('div', 'achgrid miles'), grid = el('div', 'achgrid');
   TMILES.forEach(([comment, name], k) => {
     const has = have >= need(k);
-    miles.append(card(TACH.length + k, has, name, has ? comment : `${Math.min(have, need(k))} / ${need(k)}`, comment, ' mile'));
+    miles.append(card(TACH.length + k, has, name, has ? comment : `${empty ? '–' : Math.min(have, need(k))} / ${need(k)}`, comment, ' mile'));
   });
-  TACH.forEach(([comment, name], i) => grid.append(card(i, !!counts[name], name, counts[name] ? `${comment} ×${counts[name]}` : 'Még nem kaptad meg', comment)));
+  TACH.forEach(([comment, name], i) => grid.append(card(i, !!counts[name], name, counts[name] ? `${comment} ×${counts[name]}` : empty ? '…' : 'Még nem kaptad meg', comment)));
   // melyik óráért érkeztek (monogram és időpont), legfrissebb elöl
   const log = el('div', 'ratelog');
   [...mine.items].sort((a, b) => `${b.date} ${b.start}`.localeCompare(`${a.date} ${a.start}`)).forEach(x => {
@@ -255,10 +263,12 @@ function drawTeacher(who, mine) {
   });
   const box = acceptSwitch(who, mine.on), toggle = box.querySelector('input');
   toggle.disabled = true;   // amíg a friss állapot meg nem érkezik
-  $('list').replaceChildren(box, el('h2', 'achcount', `Achievements: ${have} / ${TACH.length}`),
-    el('p', 'empty', total ? `Összesen ${total} elismerés a hallgatóktól. Koppints egyre az animációhoz.` : 'Még nem érkezett elismerés.'), miles, grid,
+  if (empty) box.querySelector('span').textContent = 'Beállítás betöltése…';
+  const head = el('h2', 'achcount', `Achievements: ${empty ? '–' : have} / ${TACH.length}`);
+  $('list').replaceChildren(box, head,
+    el('p', 'empty', empty ? 'Az elismerések letöltése folyamatban.' : total ? `Összesen ${total} elismerés a hallgatóktól. Koppints egyre az animációhoz.` : 'Még nem érkezett elismerés.'), miles, grid,
     ...(total ? [el('h2', 'achcount', 'Melyik óráért?'), log] : []));
-  return { toggle, counts, have, total, need, cards };
+  return { head, toggle, counts, have, total, need, cards };
 }
 
 async function announce(who, { counts, have, total, need, cards }) {
