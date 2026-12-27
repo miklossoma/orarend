@@ -412,3 +412,166 @@ function towerScene() {
   scene.append(canvas, source);
   return scene;
 }
+
+// ---------- a Shop: középkori bolt, egyelőre üres polcokkal (a termékek később kerülnek rájuk) ----------
+function paintPlank(g, rnd, x, y, w, h, color, light, dark) {
+  box(g, x, y, w, h, color); box(g, x, y, w, 1, light); box(g, x, y + h - 1, w, 1, dark);
+  for (let i = 0; i < w / 6; i++) box(g, x + 1 + rnd() * (w - 7), y + 1 + rnd() * Math.max(1, h - 2), 2 + rnd() * 5, 1, rnd() < .5 ? dark : light);
+}
+// a bolt magasabb a toronynál: az oldal görgethető a pultig
+const SHOP_H = 580, SHOP_DROP = 310;   // ennyivel került lejjebb a pult és a padló
+function paintShopRoom(g, rnd) {
+  // deszkafal, fagerendás vázzal
+  const floor = FLOOR + 10 + SHOP_DROP;
+  for (let x = 0; x < TW; x += 12) paintPlank(g, rnd, x, 0, 12, floor, ['#4b3226', '#533829', '#462f24'][Math.floor(rnd() * 3)], '#5f4130', '#35221a');
+  for (let x = 0; x < TW; x += 12) box(g, x, 0, 1, floor, '#241610');
+  box(g, 0, 0, TW, 11, '#2a1a12'); box(g, 0, 10, TW, 2, '#120a07'); box(g, 0, 2, TW, 1, '#5a3a26');
+  for (const x of [0, 174]) { box(g, x, 0, 6, floor, '#2f1d13'); box(g, x + 1, 0, 1, floor, '#4e3220'); }
+  line(g, 6, 30, 24, 11, '#2f1d13'); line(g, 6, 31, 25, 11, '#2f1d13'); line(g, 173, 30, 155, 11, '#2f1d13'); line(g, 173, 31, 154, 11, '#2f1d13');
+  // padló
+  box(g, 0, floor, TW, SHOP_H - floor, '#2b1b16');
+  for (let y = floor, h = 7; y < SHOP_H; y += h, h += 2) {
+    box(g, 0, y, TW, 1, '#120a07'); box(g, 0, y + 1, TW, 1, '#4a2f22');
+    for (let x = rnd() * 40; x < TW; x += 30 + rnd() * 30) box(g, x, y, 1, h, '#120a07');
+  }
+  // cégér: érme a láncon
+  line(g, 78, 11, 78, 18, '#8a8694'); line(g, 101, 11, 101, 18, '#8a8694');
+  paintPlank(g, rnd, 68, 18, 44, 20, '#7a4f2c', '#a06c3e', '#4a2e18'); box(g, 68, 18, 2, 20, '#4a2e18'); box(g, 110, 18, 2, 20, '#4a2e18');
+  disc(g, 90, 28, 7, '#c8942c'); disc(g, 90, 28, 5, '#ffd766'); box(g, 89, 24, 2, 9, '#c8942c'); dot(g, 87, 26, '#fff3c4');
+}
+function paintShopShelves(g, rnd) {
+  // 1. láncon lógó, egyenes deszka (bal fent)
+  for (const x of [13, 58]) for (let y = 11; y < 66; y += 3) box(g, x, y, 2, 2, y % 6 < 3 ? '#9a96a8' : '#5e5a6a');
+  paintPlank(g, rnd, 9, 66, 55, 5, '#9a6a3a', '#c08c52', '#5c3c1e');
+  // 2. boltíves falifülke két rekesszel (jobb fent)
+  disc(g, 143, 54, 27, '#6b3f26'); box(g, 116, 54, 55, 54, '#6b3f26');
+  disc(g, 143, 54, 23, '#24140d'); box(g, 120, 54, 47, 50, '#24140d');
+  paintPlank(g, rnd, 118, 73, 51, 4, '#8a5432', '#b07044', '#4e2c16'); paintPlank(g, rnd, 114, 104, 59, 6, '#8a5432', '#b07044', '#4e2c16');
+  for (const x of [121, 165]) { dot(g, x, 57, '#d8b45a'); dot(g, x, 90, '#d8b45a'); }
+  // 3. vastag, göcsörtös rönkdeszka háromszög tartókkal (bal középen)
+  for (let x = 8; x < 82; x++) { const top = 109 + Math.round(Math.sin(x / 7) * 1.2), h = 8 + Math.round(Math.sin(x / 5 + 1) * 1.5); box(g, x, top, 1, h, '#7b5531'); dot(g, x, top, '#a9794a'); dot(g, x, top + h - 1, '#3f2914'); }
+  for (const x of [24, 49, 70]) { disc(g, x, 113, 2, '#4a3018'); dot(g, x, 113, '#2a1a0c'); }
+  disc(g, 8, 113, 4, '#c49a62'); disc(g, 8, 113, 2, '#8a6238'); dot(g, 8, 113, '#c49a62');
+  for (const x of [17, 66]) for (let i = 0; i < 12; i++) box(g, x, 118 + i, 12 - i, 1, i === 0 ? '#6b4328' : '#4a2c1a');
+  // 4. lépcsős polc (jobb középen)
+  paintPlank(g, rnd, 138, 129, 36, 4, '#b58a52', '#dbae70', '#6e5028'); paintPlank(g, rnd, 92, 147, 50, 4, '#b58a52', '#dbae70', '#6e5028');
+  box(g, 138, 129, 3, 22, '#8a6738'); box(g, 92, 151, 3, 9, '#6e5028'); box(g, 171, 133, 3, 25, '#6e5028'); line(g, 94, 159, 106, 151, '#6e5028'); line(g, 172, 157, 152, 133, '#6e5028');
+  // 5. hosszú, faragott tartós polc (lent)
+  paintPlank(g, rnd, 8, 167, 164, 7, '#5e2f22', '#8c4a34', '#35170f'); box(g, 8, 174, 164, 2, '#1c0c08');
+  for (const x of [16, 62, 112, 158]) { box(g, x, 176, 7, 4, '#4a241a'); disc(g, x + 3, 182, 3, '#4a241a'); disc(g, x + 3, 182, 1, '#8c4a34'); box(g, x + 2, 185, 3, 4, '#4a241a'); }
+  for (let x = 12; x < 170; x += 8) dot(g, x, 170, '#d8b45a');
+  // 6. rekeszes szekrény: hat fakk (bal oldalt)
+  box(g, 9, 194, 80, 76, '#6e4526'); box(g, 7, 191, 84, 4, '#8a5830'); box(g, 7, 191, 84, 1, '#b98250'); box(g, 7, 270, 84, 3, '#4a2c14');
+  for (const y of [197, 234]) for (const x of [12, 37, 62]) {
+    box(g, x, y, 22, 33, '#24140d'); box(g, x, y, 22, 2, '#120a07');
+    paintPlank(g, rnd, x, y + 30, 22, 3, '#9a6a3a', '#c08c52', '#5c3c1e');
+  }
+  for (const x of [12, 86]) for (const y of [193, 232, 269]) dot(g, x, y, '#d8b45a');
+  // 7. kötélen függő kétszintes polc (jobb oldalt)
+  for (const x of [104, 164]) {
+    for (let y = 186; y < 262; y++) { dot(g, x + (y % 4 < 2 ? 0 : 1), y, '#c9a86a'); }
+    disc(g, x, 186, 2, '#5a5668');
+  }
+  for (const y of [224, 260]) { paintPlank(g, rnd, 97, y, 75, 5, '#a9793f', '#d29c58', '#66441e'); for (const x of [104, 164]) { disc(g, x + 1, y + 6, 2, '#c9a86a'); } }
+  // középső gerenda
+  paintPlank(g, rnd, 0, 278, TW, 9, '#33201a', '#5a3a26', '#140c0a');
+  for (let x = 10; x < TW; x += 34) dot(g, x, 282, '#8a7a6a');
+  // 8. sötét tölgypolc kovácsoltvas tartókkal
+  paintPlank(g, rnd, 8, 320, 164, 6, '#4a3020', '#76503a', '#26150c');
+  for (const x of [20, 90, 160]) { box(g, x, 326, 2, 16, '#25222c'); line(g, x + 2, 340, x + 12, 327, '#25222c'); line(g, x - 1, 340, x - 11, 327, '#25222c'); dot(g, x, 343, '#6e6a7c'); disc(g, x, 323, 1, '#9a96a8'); }
+  // 9. falnak döntött létrapolc (bal oldalt)
+  line(g, 22, 334, 8, 440, '#7a5230'); line(g, 23, 334, 9, 440, '#5c3c1e'); line(g, 62, 334, 76, 440, '#7a5230'); line(g, 61, 334, 75, 440, '#5c3c1e');
+  for (const [y, x, w] of [[362, 14, 56], [394, 10, 64], [428, 6, 72]]) paintPlank(g, rnd, x, y, w, 4, '#b58a52', '#dbae70', '#6e5028');
+  // 10. két rövid, lekerekített polc (jobb oldalt)
+  for (const [x, y] of [[92, 366], [116, 408]]) {
+    paintPlank(g, rnd, x + 2, y, 52, 4, '#8a3f34', '#b8604a', '#4e1f18'); paintPlank(g, rnd, x + 5, y + 4, 46, 2, '#6e3028', '#8a3f34', '#35170f');
+    disc(g, x + 2, y + 2, 2, '#8a3f34'); disc(g, x + 53, y + 2, 2, '#8a3f34');
+    for (const bx of [x + 10, x + 42]) for (let i = 0; i < 8; i++) box(g, bx + i / 2, y + 6 + i, 6 - i * .7, 1, '#4e1f18');
+  }
+  // 11. görbe ágból faragott polc
+  for (let x = 6; x < 174; x++) {
+    const top = 462 + Math.round(Math.sin(x / 19) * 2), h = 7 + Math.round(Math.sin(x / 9) * 1.4);
+    box(g, x, top, 1, h, '#6a5138'); dot(g, x, top, '#9c7c56'); dot(g, x, top + h - 1, '#33251a'); if (x % 11 === 3) box(g, x, top + 2, 4, 1, '#4a3724');
+  }
+  for (const [x, d] of [[34, 1], [142, -1]]) { line(g, x, 470, x + d * 12, 492, '#4a3724'); line(g, x + 1, 470, x + d * 12 + 1, 492, '#33251a'); line(g, x + d * 4, 477, x - d * 4, 488, '#4a3724'); }
+  for (const [x, y] of [[5, 462], [52, 459], [118, 460], [175, 462]]) { disc(g, x, y, 2, '#4f7a3a'); dot(g, x - 1, y - 1, '#7fae58'); }
+}
+function paintShopProps(g, rnd) {
+  // pult
+  paintPlank(g, rnd, 40, 208, 102, 7, '#8a5830', '#b98250', '#4a2c14');
+  box(g, 44, 215, 94, 47, '#4e2f1c');
+  for (const x of [48, 79, 110]) { box(g, x, 220, 24, 36, '#3a2113'); box(g, x + 2, 222, 20, 32, '#5c3820'); box(g, x + 2, 222, 20, 1, '#7a4e2e'); }
+  box(g, 44, 262, 94, 3, '#2a180e');
+  // mérleg
+  box(g, 56, 206, 13, 2, '#b08a3a'); box(g, 61, 190, 3, 16, '#b08a3a'); box(g, 50, 191, 25, 1, '#d8b45a'); dot(g, 62, 188, '#ffd766');
+  for (const x of [51, 73]) { line(g, x, 192, x - 4, 199, '#8a8694'); line(g, x, 192, x + 4, 199, '#8a8694'); box(g, x - 4, 200, 9, 2, '#d8b45a'); }
+  // erszény és érmék
+  disc(g, 122, 202, 6, '#7a4a2a'); box(g, 119, 193, 7, 4, '#7a4a2a'); box(g, 118, 196, 9, 1, '#d8b45a');
+  for (const [x, y] of [[108, 206], [112, 207], [131, 206], [110, 204]]) { box(g, x, y, 4, 2, '#ffd766'); dot(g, x + 1, y, '#fff3c4'); }
+  // hordó
+  box(g, 6, 220, 30, 40, '#6e4526'); box(g, 9, 217, 24, 3, '#8a5830'); box(g, 4, 228, 34, 24, '#6e4526');
+  for (let x = 10; x < 36; x += 6) box(g, x, 220, 1, 40, '#4a2c16');
+  for (const y of [225, 251]) box(g, 4, y, 34, 3, '#5a5668');
+  // ládák
+  for (const [x, y, w, h] of [[146, 236, 30, 26], [152, 217, 22, 19]]) {
+    paintPlank(g, rnd, x, y, w, h, '#8a6238', '#b58a52', '#543a1c');
+    box(g, x, y, 3, h, '#63441f'); box(g, x + w - 3, y, 3, h, '#63441f'); line(g, x + 3, y + 2, x + w - 4, y + h - 3, '#63441f');
+  }
+  // gyertya a pulton
+  box(g, 91, 198, 3, 10, '#efe3c2'); box(g, 93, 198, 1, 10, '#c9b88c'); box(g, 88, 207, 9, 1, '#b08a3a'); dot(g, 92, 197, '#3a2a20');
+}
+function paintCat(g, t) {   // a hordón alvó macska: szuszog, néha megmozdul a farka
+  const up = Math.sin(t * 1.8) > 0 ? 1 : 0, c = '#17131c';
+  box(g, 12, 209 - up, 17, 8 + up, c); box(g, 14, 208 - up, 12, 1, c);
+  disc(g, 29, 211, 4, c); box(g, 26, 205, 2, 3, c); box(g, 31, 205, 2, 3, c);
+  box(g, 27, 211, 2, 1, '#8a8694'); box(g, 31, 211, 2, 1, '#8a8694');   // csukott szemek
+  const flick = t % 6 < 1 ? Math.round(Math.sin(t * 18) * 3) : 0;
+  line(g, 12, 215, 7, 217, c); line(g, 7, 217, 6 + flick, 227, c); line(g, 8, 217, 7 + flick, 227, c);
+  const z = (t * .4) % 1;   // z
+  g.globalAlpha = 1 - z; const x = 34 + z * 6, y = 203 - z * 14; box(g, x, y, 4, 1, '#dfe9ff'); line(g, x + 3, y, x, y + 3, '#dfe9ff'); box(g, x, y + 3, 4, 1, '#dfe9ff'); g.globalAlpha = 1;
+}
+function paintLantern(g, t, x0) {   // lengő lámpás a mennyezetről
+  const x = Math.round(x0 + Math.sin(t * 1.3 + x0) * 2.5), y = 40;
+  line(g, x0, 11, x, y, '#8a8694');
+  box(g, x - 4, y, 9, 2, '#3a3644'); box(g, x - 3, y + 2, 7, 9, '#ffcf5a'); box(g, x - 4, y + 2, 1, 9, '#3a3644'); box(g, x + 4, y + 2, 1, 9, '#3a3644'); box(g, x, y + 2, 1, 9, '#3a3644'); box(g, x - 4, y + 11, 9, 2, '#3a3644');
+  glow(g, x, y + 6, 34 + Math.sin(t * 7 + x0) * 2, '#ffb23c', .34);
+}
+function paintShop(g, base, t) {
+  g.clearRect(0, 0, TW, SHOP_H);
+  g.drawImage(base, 0, 0);
+  box(g, 0, 0, TW, SHOP_H, 'rgba(20,8,10,.14)');
+  paintLantern(g, t, 66); paintLantern(g, t, 112);
+  for (const [x, i] of [[48, 1], [92, 2], [134, 3]]) glow(g, x, 272, 30 + Math.sin(t * 6 + i) * 2, '#ffb23c', .2);   // a középső gerenda gyertyái
+  for (const x of [48, 92, 134]) { box(g, x - 1, 271, 3, 7, '#efe3c2'); flame(g, x, 270, t, x * .13); }
+  g.save(); g.translate(0, SHOP_DROP);
+  flame(g, 92, 197, t, .3); glow(g, 92, 194, 26 + Math.sin(t * 8) * 2, '#ffb23c', .34);
+  paintCat(g, t);
+  g.restore();
+  for (let i = 0; i < 34; i++) {   // porszemek a lámpafényben
+    const p = (t * .012 + i * .618) % 1, x = 20 + (i * 47) % 140 + Math.sin(t * .6 + i) * 4;
+    dot(g, x, 40 + p * 500, `rgba(255,230,170,${.55 * Math.sin(p * Math.PI)})`);
+  }
+}
+function shopScene() {
+  const canvas = document.createElement('canvas');
+  canvas.width = TW; canvas.height = SHOP_H; canvas.className = 'tower shop';
+  canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', 'Középkori bolt fapolcokkal');
+  const base = document.createElement('canvas'); base.width = TW; base.height = SHOP_H;
+  const b = base.getContext('2d'), rnd = towerRandom(811), g = canvas.getContext('2d');
+  paintShopRoom(b, rnd); paintShopShelves(b, rnd);
+  b.save(); b.translate(0, SHOP_DROP); paintShopProps(b, rnd); b.restore();
+  paintWeb(b, 180, 11, -1, 1, 24);
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, start = performance.now();
+  let last = -1e9, shown = false;
+  const tick = ms => {
+    if (canvas.isConnected) shown = true; else if (shown) return;
+    if (ms - last >= (calm ? 60000 : 83)) { last = ms; paintShop(g, base, (ms - start) / 1000); }
+    requestAnimationFrame(tick);
+  };
+  paintShop(g, base, 0);
+  requestAnimationFrame(tick);
+  const scene = document.createElement('div');
+  scene.className = 'towerbox';
+  scene.append(canvas);
+  return scene;
+}
