@@ -588,7 +588,10 @@ function rotaView(rota) {
 }
 
 // Ügyelet e-mailből: az ugyeletmail.json a Google-szkript címe; a neveket csak a bejelentkezett oktató kapja meg
-let mail = { at: 0, busy: false, data: null, sent: '', state: '' };
+// Az utoljára letöltött ügyelet a készüléken marad (kijelentkezéskor törlődik), így frissítés közben sem tűnik el
+const DUTY_FILE = 'orarend.dutyfile', DUTY_MAIL = 'orarend.dutymail';
+const kept = key => { try { return JSON.parse(store.get(key)); } catch { return null; } };
+let mail = { at: 0, busy: false, data: kept(DUTY_MAIL)?.data || null, sent: kept(DUTY_MAIL)?.sent || '', state: '' };
 async function refreshMail() {
   if (mail.busy || Date.now() - mail.at < 5 * 60000) return;
   mail.busy = true;
@@ -601,9 +604,12 @@ async function refreshMail() {
     const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ a: 'duty', key: await teacherKey(tcfg.secret) }) });
     const out = await res.json();
     if (!out.ok) throw new Error(out.error);
-    mail.data = mailDuty(out.months);
-    mail.sent = out.months.map(m => m.sent).sort().at(-1) || '';
-    mail.state = mail.data.empty.length ? 'bad' : 'ok';
+    const fresh = mailDuty(out.months);
+    // amit az új levél nem érint, az megmarad
+    mail.data = { ...mergeDuty(mail.data, fresh), empty: fresh.empty };
+    mail.sent = out.months.map(m => m.sent).sort().at(-1) || mail.sent;
+    mail.state = fresh.empty.length ? 'bad' : 'ok';
+    store.set(DUTY_MAIL, JSON.stringify({ data: mail.data, sent: mail.sent }));
   } catch { mail.state = 'error'; }
   finally {
     mail.busy = false; mail.at = Date.now();
@@ -615,7 +621,7 @@ function mailNote() {
     load: '✉️ Levelek ellenőrzése…',
     ok: mail.sent ? `✉️ E-mailből frissítve · utolsó levél: ${new Date(mail.sent).toLocaleDateString('hu-HU', { month:'short', day:'numeric' })}` : '✉️ Még nincs ügyeleti levél.',
     bad: `✉️ Ez a levélben küldött lista nem olvasható: ${mail.data?.empty.join(', ')}`,
-    error: '✉️ A levelek most nem olvashatók.',
+    error: mail.data ? '✉️ A levelek most nem olvashatók, a legutóbb letöltött lista látszik.' : '✉️ A levelek most nem olvashatók.',
   }[mail.state];
   return text ? el('p', 'mailnote', text) : '';
 }
@@ -627,18 +633,33 @@ async function renderStaff() {
   if (mode === 'day') $('range').textContent = fmt(staffDay, { month:'long', day:'numeric', weekday:'long' });
   else if (mode === 'week') { const m = monday(staffDay); $('range').textContent = `${fmt(m,{month:'short',day:'numeric'})} – ${fmt(addDays(m,6),{month:'short',day:'numeric'})}`; }
   else $('range').textContent = fmt(staffDay, { year:'numeric', month:'long' });
-  let parts;
+  const current = () => run === staffRun && view === (duty ? 'duty' : 'rota');
+  // ugyanazt nem rajzoljuk újra (nem szakad meg a kártyák animációja sem)
+  const show = (parts, sig) => {
+    if (sig && $('list').firstChild && $('list').dataset.sig === sig) return;
+    $('list').dataset.sig = sig || '';
+    $('list').replaceChildren(...parts);
+  };
+  const showDuty = file => {
+    const data = mail.data && Object.keys(mail.data.days).length ? mergeDuty(file, mail.data) : file;
+    show([...(data ? dutyView(data) : [el('p', 'empty', 'Az ügyeleti lista még nincs feltöltve.')]), mailNote()],
+      JSON.stringify(['duty', dutyMode, staffDay, data?.days, mail.state, mail.sent]));
+  };
+  if (duty) {
+    const saved = kept(DUTY_FILE);
+    if (saved || mail.data) showDuty(saved);   // azonnal, a letöltés megvárása nélkül
+    refreshMail();
+  }
   try {
-    let data = await loadStaff(duty ? 'ugyelet.enc' : 'beosztas.enc');
-    if (duty) {
-      refreshMail();
-      if (mail.data && Object.keys(mail.data.days).length) data = mergeDuty(data, mail.data);
-    }
-    parts = data ? (duty ? dutyView(data) : rotaView(data))
-      : [el('p', 'empty', duty ? 'Az ügyeleti lista még nincs feltöltve.' : 'A beosztás még nincs feltöltve.')];
-    if (duty) parts.push(mailNote());
-  } catch (err) { parts = [el('p', 'err', err.message)]; }
-  if (run === staffRun && view === (duty ? 'duty' : 'rota')) $('list').replaceChildren(...parts);
+    const data = await loadStaff(duty ? 'ugyelet.enc' : 'beosztas.enc');
+    if (!current()) return;
+    if (duty) { store.set(DUTY_FILE, data ? JSON.stringify(data) : ''); showDuty(data); }
+    else show(data ? rotaView(data) : [el('p', 'empty', 'A beosztás még nincs feltöltve.')]);
+  } catch (err) {
+    if (!current()) return;
+    if (duty && (kept(DUTY_FILE) || mail.data)) return showDuty(kept(DUTY_FILE));   // nincs net: marad a legutóbbi
+    show([el('p', 'err', err.message)]);
+  }
 }
 
 // Egy óra: kompakt sor a napi nézetben, cella a heti és havi rácsban
@@ -806,7 +827,7 @@ $('teacherBtn').onclick = async () => {
 // kijelentkezés: az eszköz elfelejti az oktatói jelszót; az újratöltés a memóriából is törli a visszafejtett adatokat
 $('teacherOut').onclick = () => {
   if (!confirm('Kijelentkezel? Legközelebb újra kérni fogja az oktatói jelszót.')) return;
-  store.set(TPW, ''); store.set(TEACHER, ''); store.set(VIEW, 'day'); store.set('orarend.tcache', '');
+  store.set(TPW, ''); store.set(TEACHER, ''); store.set(VIEW, 'day'); store.set('orarend.tcache', ''); store.set(DUTY_FILE, ''); store.set(DUTY_MAIL, '');
   location.reload();
 };
 $('teacherLogin').onsubmit = async ev => {
