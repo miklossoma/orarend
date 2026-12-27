@@ -141,6 +141,34 @@ canvas.tower{display:block;width:100%;max-width:440px;margin:10px auto 0;aspect-
 canvas.tower.shop{aspect-ratio:180/580}
 .wizpick{margin-top:10px}.frame{position:relative}
 .towerbox{max-width:440px;margin:0 auto}
+.painting{position:absolute;left:4%;top:15%;width:18%;padding:0;border:0;background:none;cursor:pointer;transform-origin:50% 0;filter:brightness(.76) saturate(.9) drop-shadow(0 5px 4px #000c);animation:wiggle 10s ease-in-out infinite}
+.painting canvas{display:block;width:100%;image-rendering:pixelated}
+@keyframes wiggle{0%,89%,100%{transform:rotate(0)}90.5%{transform:rotate(-7deg)}92%{transform:rotate(6deg)}93.5%{transform:rotate(-5deg)}95%{transform:rotate(3deg)}96.5%{transform:rotate(-2deg)}98%{transform:rotate(1deg)}}
+.chesthit{position:absolute;left:2%;top:78%;width:22%;height:16%;border:0;background:none;cursor:pointer}
+dialog.herosheet{width:min(390px,96vw);max-height:92vh;padding:2px 6px;border:24px solid transparent;border-image:none 8 / 24px round;background:#2e1b10;background-clip:padding-box;color:#ecd9a8;font-family:GrenzeGotisch,Georgia,serif;font-weight:500}
+dialog.herosheet::backdrop{background:#080403c0}
+.herosheet h2{margin:0;text-align:center;font:700 1.9rem GrenzeGotisch,Georgia,serif;color:#ffd766}
+.herosheet h3{margin:12px 0 6px;font:700 1.3rem GrenzeGotisch,Georgia,serif;color:#ffd766;border-bottom:2px solid #6e4526}
+.heroname{margin:0 0 6px;text-align:center;font-size:1.05rem}
+.xp{position:relative;height:18px;background:#140a05;border:1px solid #c8942c}.xp span{position:absolute;left:0;top:0;bottom:0;background:#6a4ab0}
+.xp b{position:relative;display:block;text-align:center;font:700 .72rem/18px Montserrat,sans-serif;color:#fff}
+.stats{display:grid;grid-template-columns:1fr auto;gap:2px 12px;margin:8px 0 0;padding:8px 12px;background:#e6d3a3;color:#2a180c;border:2px solid #a8844c;font-size:1.15rem}
+.stats dt,.stats dd{margin:0}.stats dd{text-align:right;font-weight:700}.stats em{font-style:normal;color:#2f7a3f}
+.doll{position:relative;width:100%;max-width:310px;margin:0 auto;aspect-ratio:300/340}
+.doll svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;stroke:#e0b048;stroke-width:1.2;stroke-opacity:.4;fill:#e0b048;fill-opacity:.6}
+.heroportrait{position:absolute;left:25%;top:11.76%;width:50%;height:66.18%;image-rendering:pixelated;background:radial-gradient(ellipse at 50% 60%,#ffa43a45,transparent 70%)}
+.slot{position:absolute;width:19.4%;height:14.2%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0;overflow:hidden;background:#140a05;border:2px dashed #6e4526;color:#a88a60;font:500 .72rem GrenzeGotisch,Georgia,serif}
+.slot.full{border:2px solid #c8942c;color:#ecd9a8;cursor:pointer}.slot.full small{font-size:.62rem;line-height:1}.slot .itemicon{width:30px!important;height:30px!important}
+.slot.locked{border-color:#7a2a20;color:#e0705a}
+.loot-item:disabled{opacity:.45;cursor:default}.loot-item small.why{color:#ffb23c}
+.itemicon{image-rendering:pixelated}
+.chest{text-align:center}.lid{display:block;width:170px;height:90px;margin:0 auto -4px;image-rendering:pixelated}
+.loot{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px;background:#5a3418;border:4px solid #c8942c}
+.loot p{grid-column:1/-1;margin:6px 0}
+.loot-item{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;background:#1c0c04;border:1px solid #8a5a32;color:#ecd9a8;font-family:GrenzeGotisch,Georgia,serif;cursor:pointer}
+.loot-item strong{font-size:.92rem;line-height:1.1}.loot-item small{font:.66rem/1.2 Montserrat,sans-serif;color:#8fd66a}
+.herosheet button.primary{width:100%;margin:12px 0 4px;background:#6e4526;color:#ffe9a8;border:2px solid #c8942c;font:700 1.2rem GrenzeGotisch,Georgia,serif}
+@media (prefers-reduced-motion:reduce){.painting{animation:none}}
 .meteo{position:absolute;right:8px;bottom:8px;width:18px;height:18px;border-radius:50%;background:#0008;color:#fff;opacity:.6;font:italic 700 12px/18px Georgia,serif;text-align:center;text-decoration:none}
 @font-face{font-family:GrenzeGotisch;font-weight:500;font-display:swap;src:url(gg-500.woff2) format('woff2');unicode-range:U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+1D5-1D8, U+1DB-1DC, U+1FA-1FB, U+22A-22D, U+2BC, U+2C6, U+2DA, U+2DC, U+300-304, U+308-30A, U+323, U+1EA0-1EA1, U+1EA4-1EAD, U+1EB8-1EB9, U+1EBE-1EC7, U+1ECC-1ECD, U+1ED0-1ED9, U+2009, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215, U+FEFF}
 @font-face{font-family:GrenzeGotisch;font-weight:500;font-display:swap;src:url(gg-500-ext.woff2) format('woff2');unicode-range:U+D, U+20, U+A0, U+100-130, U+132-151, U+154-17F, U+18F, U+192, U+19D, U+1A0-1A1, U+1AF-1B0, U+1C4-1DC, U+1E6-1E7, U+1EA-1EB, U+1FA-21B, U+22A-22D, U+230-233, U+237, U+259, U+272, U+2B9-2BA, U+2BC, U+2C7, U+2C9, U+2DD, U+300-301, U+303-304, U+308-309, U+323, U+1E24-1E25, U+1E62, U+1E6C-1E6D, U+1E80-1E85, U+1E9E, U+1EF2-1EF9, U+2020, U+20A1, U+20A3-20A4, U+20A6-20A7, U+20A9, U+20AB, U+20AD, U+20B1-20B2, U+20B5, U+20B9-20BA, U+20BC-20BD, U+2113}

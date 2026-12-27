@@ -387,7 +387,7 @@ function paintTower(g, base, t, now, stars, hero) {
   if (weather?.storm && lightning(t)) box(g, 0, 0, TW, TH, `rgba(200,215,255,${lightning(t) * .16})`);   // a villám a szobát is bevilágítja
 }
 // a jelenet beillesztése: addig mozog, amíg az oldalon van
-function towerScene(chosen = () => '') {
+function towerScene(chosen = () => '', who = '') {
   const canvas = document.createElement('canvas');
   canvas.width = TW; canvas.height = TH; canvas.className = 'tower';
   canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', 'Középkori mágustorony szobája');
@@ -395,7 +395,8 @@ function towerScene(chosen = () => '') {
   const stars = Array.from({ length: 34 }, () => [WIN.x + Math.floor(rnd() * WIN.w), WIN.y + Math.floor(rnd() * 58), rnd() * 6]);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, start = performance.now();
   let last = -1e9, shown = false, at = 0;
-  const wizard = avatarPainter(), hero = (c, t) => chosen() && wizard(c, chosen(), t);
+  const wizard = avatarPainter(), scene = document.createElement('div');
+  const hero = (c, t) => { paintChest(c, 6, 222, !!scene.querySelector('.painting.open')); if (chosen()) wizard(c, chosen(), t, heroOf(who).gear); };
   // a licenc megköveteli a forrás linkjét: egy apró jel a kép sarkában
   const source = document.createElement('a');
   source.className = 'meteo'; source.href = 'https://open-meteo.com/'; source.target = '_blank'; source.rel = 'noopener'; source.textContent = 'i';
@@ -409,11 +410,11 @@ function towerScene(chosen = () => '') {
   };
   paintTower(g, base, 0, new Date(), stars, hero);
   requestAnimationFrame(tick);
-  const scene = document.createElement('div');
   scene.className = 'towerbox';
   const frame = document.createElement('div');
   frame.className = 'frame';
   frame.append(canvas, source);
+  if (who && chosen()) frame.append(...heroLinks(who, chosen));
   scene.append(frame);
   return scene;
 }
@@ -590,15 +591,27 @@ const WIZARDS = {
 };
 const avatarKinds = () => { try { return JSON.parse(store.get(AVATAR_STORE)) || {}; } catch { return {}; } };
 // a figura a saját kis vásznán: a láb alja (24, 70)
-function drawWizard(g, kind, t) {
+function drawWizard(g, kind, t, gear = {}) {
+  const item = slot => ITEMS[gear[slot]];
   const c = WIZARDS[kind], she = kind === 'f', cx = 24, fy = 70, breath = Math.sin(t * 2.2) > .2 ? 1 : 0;
   const up = y => y - breath, skin = '#f2c29b', shade = '#d9a177';
+  // hátsó réteg: köpeny
+  const cape = item('kopeny');
+  if (cape) for (let y = fy - 34; y < fy - 2; y++) {
+    const half = Math.round(10 + (y - fy + 34) * .2) + (y > fy - 12 ? Math.round(Math.sin(t * 2.2 + y / 3)) : 0);
+    box(g, cx - half, y, half * 2 + 1, 1, cape.color); dot(g, cx - half, y, cape.dark); dot(g, cx + half, y, cape.dark); dot(g, cx - half + 2, y, cape.dark);
+  }
+  // nadrág: a köpeny ilyenkor térdig ér
+  const pants = item('nadrag');
+  if (pants) for (const x of [cx - 6, cx + 2]) { box(g, x, fy - 14, 5, 12, pants.color); box(g, x + 4, fy - 14, 1, 12, pants.dark); }
   // csizma
-  box(g, cx - 8, fy - 3, 7, 3, c.boot); box(g, cx + 2, fy - 3, 7, 3, c.boot); dot(g, cx - 9, fy - 1, c.boot); dot(g, cx + 9, fy - 1, c.boot);
+  const boot = item('cipo')?.color || c.boot;
+  box(g, cx - 8, fy - 3, 7, 3, boot); box(g, cx + 2, fy - 3, 7, 3, boot); dot(g, cx - 9, fy - 1, boot); dot(g, cx + 9, fy - 1, boot);
+  if (item('cipo')) for (const x of [cx - 8, cx + 2]) { box(g, x, fy - 6, 7, 3, boot); box(g, x, fy - 6, 7, 1, item('cipo').dark); }
   // hosszú haj a köpeny mögött
   if (she) { box(g, cx - 9, up(fy - 43), 19, 16, c.hair); box(g, cx - 8, up(fy - 27), 4, 3, c.hair); box(g, cx + 5, up(fy - 27), 4, 3, c.hair); }
   // köpeny
-  const top = fy - 34, hem = fy - 3;
+  const top = fy - 34, hem = pants ? fy - 12 : fy - 3;
   for (let y = top; y < hem; y++) {
     const k = (y - top) / (hem - top);
     const half = Math.round(she ? (k < .42 ? 7 - k * 5 : 5 + (k - .42) * 15) : 7 + k * 5);
@@ -608,6 +621,13 @@ function drawWizard(g, kind, t) {
     if (k > .45) { dot(g, cx - Math.round(half * .45), yy, c.fold); dot(g, cx + Math.round(half * .55), yy, c.fold); dot(g, cx - Math.round(half * .45) + 1, yy, c.light); }
   }
   box(g, cx - (she ? 10 : 11), hem - 1, she ? 21 : 23, 1, c.fold);
+  // felső ruházat
+  const shirt = item('felso');
+  if (shirt) for (let y = top; y < fy - 21; y++) {
+    const half = she ? 6 : 8;
+    box(g, cx - half, up(y), half * 2 + 1, 1, shirt.color); dot(g, cx - half, up(y), shirt.dark); dot(g, cx + half, up(y), shirt.dark);
+    if ((y - top) % 3 === 1) dot(g, cx, up(y), '#ffd766');
+  }
   // nyakkivágás és kötélöv
   for (let i = 0; i < 4; i++) box(g, cx - 3 + i, up(top + i), 7 - i * 2, 1, '#d9d2bd');
   const belt = up(fy - 21);
@@ -622,6 +642,13 @@ function drawWizard(g, kind, t) {
     const hx = cx + s * (she ? 11 : 13) - 1;
     box(g, hx - 1, up(fy - 18), 5, 1, c.light); box(g, hx, up(fy - 17), 3, 3, skin); dot(g, hx + 1, up(fy - 15), shade);
   }
+  // páncél: mellvért és vállvasak
+  const armor = item('pancel');
+  if (armor) {
+    for (let y = top + 1; y < fy - 21; y++) { const half = (she ? 5 : 7) - (y > fy - 26 ? 1 : 0); box(g, cx - half, up(y), half * 2 + 1, 1, armor.color); dot(g, cx - half, up(y), armor.dark); dot(g, cx + half, up(y), armor.dark); }
+    box(g, cx, up(top + 3), 1, 9, armor.light); box(g, cx - 4, up(top + 3), 2, 5, armor.light);
+    for (const s of [-1, 1]) { const x = s < 0 ? cx - (she ? 11 : 12) : cx + (she ? 6 : 7); box(g, x, up(top), 6, 4, armor.color); box(g, x, up(top), 6, 1, armor.light); box(g, x, up(top + 4), 6, 1, armor.dark); }
+  }
   // fej
   box(g, cx - 2, up(fy - 36), 5, 3, shade);
   disc(g, cx, up(fy - 42), 7, skin);
@@ -629,10 +656,42 @@ function drawWizard(g, kind, t) {
   for (const x of [cx - 3, cx + 2]) { if (blink) box(g, x, up(fy - 41), 2, 1, shade); else { box(g, x, up(fy - 42), 2, 2, '#22264a'); dot(g, x, up(fy - 42), '#8fa0d0'); } }
   box(g, cx - 1, up(fy - 37), 3, 1, she ? '#c0564e' : '#a8604a'); dot(g, cx, up(fy - 39), shade);
   if (she) { dot(g, cx - 5, up(fy - 39), '#f0a090'); dot(g, cx + 5, up(fy - 39), '#f0a090'); }
+  // szemüveg
+  const specs = item('szemuveg');
+  if (specs) for (const x of [cx - 4, cx + 1]) { box(g, x, up(fy - 43), 4, 1, specs.color); box(g, x, up(fy - 40), 4, 1, specs.color); box(g, x, up(fy - 43), 1, 4, specs.color); box(g, x + 3, up(fy - 43), 1, 4, specs.color); dot(g, cx, up(fy - 42), specs.color); }
+  // ékszer: medál a nyakban
+  const jewel = item('ekszer');
+  if (jewel) { line(g, cx - 3, up(top), cx, up(top + 5), '#ffd766'); line(g, cx + 3, up(top), cx, up(top + 5), '#ffd766'); box(g, cx - 1, up(top + 5), 3, 3, jewel.color); dot(g, cx - 1, up(top + 5), '#ffffff'); }
   // haj elöl
   box(g, cx - 7, up(fy - 49), 15, 3, c.hair);
   if (she) { box(g, cx - 8, up(fy - 47), 3, 17, c.hair); box(g, cx + 6, up(fy - 47), 3, 17, c.hair); box(g, cx - 5, up(fy - 46), 4, 2, c.hair); }
   else { box(g, cx - 8, up(fy - 47), 2, 7, c.hair); box(g, cx + 7, up(fy - 47), 2, 7, c.hair); box(g, cx - 5, up(fy - 46), 5, 1, c.hair); }
+  // fegyverek a kezekben (bal oldalt kard vagy varázsbot, jobb oldalt pajzs)
+  const hand = she ? 11 : 13, handY = up(fy - 16);
+  const held = () => {
+    // gyűrűk: aprócska csillanás a kezeken
+    for (const [slot, s] of [['gyuru1', -1], ['gyuru2', 1]]) if (item(slot)) { const x = cx + s * hand; box(g, x - 1, handY + 1, 3, 1, '#ffd766'); dot(g, x, handY + 1, item(slot).color); }
+    const weapon = item('fegyver'), shield = item('pajzs');
+    if (weapon?.type === 'kard') {
+      const x = cx - hand - 1, long = weapon.two ? 27 : 17, wide = weapon.two ? 3 : 2;
+      box(g, x, handY - long - 2, wide, long, weapon.color); dot(g, x + 1, handY - long - 3, weapon.color); box(g, x + wide - 1, handY - long - 2, 1, long, weapon.light);
+      box(g, x - 2, handY - 2, wide + 4, 2, '#c8942c'); box(g, x, handY + 3, 2, weapon.two ? 5 : 3, '#5a3a22'); dot(g, x, handY + (weapon.two ? 8 : 6), '#ffd766');
+    }
+    if (weapon?.type === 'bot') paintStaff(g, cx - hand - 1, fy - 1, cx - hand - (weapon.two ? 2 : 3), handY - (weapon.two ? 34 : 26), weapon, t);
+    if (shield) {
+      const x = cx + hand;
+      for (let i = 0; i < 16; i++) { const w = i < 9 ? 6 : 6 - Math.ceil((i - 8) * .75); if (w < 0) break; box(g, x - w, handY - 7 + i, w * 2 + 1, 1, shield.color); dot(g, x - w, handY - 7 + i, shield.light); dot(g, x + w, handY - 7 + i, shield.light); }
+      box(g, x - 6, handY - 7, 13, 1, shield.light); box(g, x - 1, handY - 4, 3, 9, '#ffd766'); box(g, x - 3, handY - 2, 7, 3, '#ffd766');
+    }
+  };
+  const hat = item('sapka');
+  if (hat) {
+    const b = up(fy - 48);
+    if (gear.sapka === 'korona') { box(g, cx - 7, b - 2, 15, 4, '#ffd766'); for (const x of [-7, -4, 0, 4, 7]) box(g, cx + x, b - (x === 0 ? 7 : 5), 1, x === 0 ? 5 : 3, '#ffd766'); dot(g, cx, b, '#e8495a'); dot(g, cx - 4, b, '#4fb8ff'); dot(g, cx + 4, b, '#4fb8ff'); }
+    else { disc(g, cx, b - 1, 8, hat.color); box(g, cx - 9, b, 19, 4, skin); box(g, cx - 9, b - 1, 19, 2, hat.dark); box(g, cx - 1, b - 1, 3, 7, hat.color); box(g, cx - 8, b + 1, 3, 8, hat.color); box(g, cx + 6, b + 1, 3, 8, hat.color); dot(g, cx - 4, b - 6, hat.light); box(g, cx, b - 12, 1, 4, '#c0303a');
+      for (const x of [cx - 3, cx + 2]) box(g, x, up(fy - 42), 2, 2, '#22264a'); }
+    return held();
+  }
   // hegyes kalap: a varázslóé magasabb és megtörik, a varázslónőé szélesebb karimájú
   const brim = up(fy - 48), wide = she ? 15 : 12, tall = 17;
   for (let i = 0; i < tall; i++) {
@@ -642,13 +701,19 @@ function drawWizard(g, kind, t) {
   }
   box(g, cx - 8, brim - 3, 17, 2, c.band);
   box(g, cx - wide, brim, wide * 2 + 1, 2, c.hat); box(g, cx - wide + 2, brim - 1, wide * 2 - 3, 1, c.hat); box(g, cx - wide, brim + 1, wide * 2 + 1, 1, c.fold);
+  held();
+}
+function paintStaff(g, x0, y0, x1, y1, staff, t) {
+  line(g, x0, y0, x1, y1, '#7a4a28'); line(g, x0 + 1, y0, x1 + 1, y1, '#4a2a18');
+  disc(g, x1, y1 - 2, 3, staff.color); dot(g, x1 - 1, y1 - 3, '#ffffff');
+  if (t % 1.6 < .8) { dot(g, x1 - 4, y1 - 5, staff.light); dot(g, x1 + 4, y1 - 1, staff.light); } else { dot(g, x1 + 3, y1 - 6, staff.light); dot(g, x1 - 4, y1, staff.light); }
 }
 // árnyék, sötét körvonal, majd a figura a szoba közepén, a szőnyegen
 function avatarPainter() {
   const make = () => { const c = document.createElement('canvas'); c.width = 48; c.height = 72; return c; };
   const sprite = make(), edge = make(), s = sprite.getContext('2d'), e = edge.getContext('2d');
-  return (g, kind, t) => {
-    s.clearRect(0, 0, 48, 72); drawWizard(s, kind, t);
+  return (g, kind, t, gear) => {
+    s.clearRect(0, 0, 48, 72); drawWizard(s, kind, t, gear);
     e.clearRect(0, 0, 48, 72); e.globalCompositeOperation = 'source-over'; e.drawImage(sprite, 0, 0);
     e.globalCompositeOperation = 'source-in'; box(e, 0, 0, 48, 72, '#120a14');
     for (let y = -3; y <= 3; y++) { const w = Math.sqrt(1 - (y / 4) ** 2) * 16; box(g, 87 - w, 240 + y, w * 2, 1, 'rgba(0,0,0,.32)'); }
@@ -660,7 +725,7 @@ function avatarPainter() {
 // az Avatár oldal: a szoba a figurával, alatta a választó
 function avatarPage(who) {
   let kind = avatarKinds()[who] || '';
-  const scene = towerScene(() => kind), pick = document.createElement('div'), ask = document.createElement('p');
+  const scene = towerScene(() => kind, who), pick = document.createElement('div'), ask = document.createElement('p');
   pick.className = 'modes wizpick'; ask.className = 'empty';
   const draw = () => {
     ask.textContent = kind ? '' : 'Válaszd ki az avatárodat!';
@@ -681,4 +746,189 @@ function avatarPage(who) {
   draw();
   scene.append(ask, pick);
   return scene;
+}
+
+// ---------- karakterlap, tárgyak, láda ----------
+const HERO_STORE = 'orarend.hero';
+// tárgyhelyek; egy helyre csak az odaillő fajta kerülhet (a két gyűrűhely egyformán gyűrűt fogad)
+const SLOTS = { sapka:'Sapka', szemuveg:'Szemüveg', ekszer:'Nyakék', kopeny:'Köpeny', fegyver:'Fegyver', gyuru1:'Gyűrű', felso:'Felsőruha', pancel:'Páncél', pajzs:'Pajzs', gyuru2:'Gyűrű', nadrag:'Nadrág', cipo:'Cipő' };
+const slotKind = slot => slot.replace(/\d$/, '');
+// a karakterlapon (300×340 egység) a hely bal felső sarka, és a testrész a figurán (a 48×72-es rajz pontja)
+const SPOTS = {
+  sapka:[0,0,24,12], ekszer:[0,56,24,40], kopeny:[0,112,14,50], fegyver:[0,168,10,40], gyuru1:[0,224,11,54],
+  szemuveg:[242,0,27,28], felso:[242,56,27,39], pancel:[242,112,29,45], pajzs:[242,168,39,58], gyuru2:[242,224,37,54],
+  nadrag:[86,290,21,62], cipo:[156,290,29,68],
+};
+const STATS = { hp:'Életerő', mana:'Manna', armor:'Páncélzat', int:'Intelligencia', str:'Erő' };
+// a tárgyak (később a Shopban lehet megvenni őket); b: mennyivel növelik a tulajdonságokat
+const ITEMS = {
+  sisak:    { slot:'sapka', name:'Vas sisak', b:{ armor:3, hp:10 }, color:'#9aa0b4', light:'#dfe4f4', dark:'#565a6e' },
+  korona:   { slot:'sapka', name:'Arany korona', b:{ int:3, mana:10 }, color:'#ffd766', light:'#fff3c4', dark:'#a8741c' },
+  papaszem: { slot:'szemuveg', name:'Tudós szemüveg', b:{ int:2 }, color:'#e8c46a' },
+  rubin:    { slot:'ekszer', name:'Rubin medál', b:{ hp:20 }, color:'#e8495a' },
+  zafir:    { slot:'ekszer', name:'Zafír medál', b:{ mana:20 }, color:'#4fb8ff' },
+  biborK:   { slot:'kopeny', name:'Bíbor köpeny', b:{ armor:1, mana:10 }, color:'#a82838', dark:'#6e1424' },
+  erdeiK:   { slot:'kopeny', name:'Erdei köpeny', b:{ armor:1, hp:10 }, color:'#2f6a44', dark:'#1a4028' },
+  brokat:   { slot:'felso', name:'Brokát mellény', b:{ int:1, mana:5 }, color:'#8a3a7a', dark:'#56204c' },
+  mellvert: { slot:'pancel', name:'Acél mellvért', b:{ armor:6, hp:15 }, color:'#aab0c4', light:'#e8ecf8', dark:'#5c6076' },
+  bornadr:  { slot:'nadrag', name:'Bőrnadrág', b:{ armor:2 }, color:'#8a5a32', dark:'#54341c' },
+  csizma:   { slot:'cipo', name:'Vándorcsizma', b:{ armor:1, str:1 }, color:'#6b3f22', dark:'#c8942c' },
+  kard:     { slot:'fegyver', type:'kard', name:'Lovagi kard', b:{ str:5 }, color:'#c8ccda', light:'#ffffff' },
+  pallos:   { slot:'fegyver', type:'kard', two:true, name:'Kétkezes pallos', b:{ str:9 }, color:'#b8bccc', light:'#ffffff' },
+  holdbot:  { slot:'fegyver', type:'bot', name:'Holdköves bot', b:{ int:4, mana:15 }, color:'#7ae8ff', light:'#d8fbff' },
+  tuzbot:   { slot:'fegyver', type:'bot', two:true, name:'Nagy tűzbot', b:{ int:8, mana:20 }, color:'#ff7a2e', light:'#ffd23c' },
+  pajzs:    { slot:'pajzs', name:'Címeres pajzs', b:{ armor:5 }, color:'#2b4a8b', light:'#c8ccda' },
+  smaragd:  { slot:'gyuru', name:'Smaragd gyűrű', b:{ int:2 }, color:'#4ce08a' },
+  verko:    { slot:'gyuru', name:'Vérkő gyűrű', b:{ str:2 }, color:'#e8495a' },
+  ezust:    { slot:'gyuru', name:'Ezüst gyűrű', b:{ mana:10 }, color:'#d8e0f4' },
+};
+const LEVELS = [0, 100, 250, 450, 700];   // ennyi XP kell az 1–5. szinthez
+function heroOf(who) {
+  const h = readJson(HERO_STORE)[who] || {}, saved = { ...h.gear }, gear = {};
+  saved.fegyver ||= saved.kard || saved.bot;   // a korábbi külön kard- és bothely
+  for (const slot of Object.keys(SLOTS)) if (ITEMS[saved[slot]]?.slot === slotKind(slot)) gear[slot] = saved[slot];
+  if (ITEMS[gear.fegyver]?.two) delete gear.pajzs;
+  return { owned: h.owned || [], gear, xp: h.xp || 0 };
+}
+// felvétel: kétkezes fegyver mellől lekerül a pajzs, és mellé nem is vehető fel; a gyűrű a szabad helyre kerül
+const blocked = (gear, id) => ITEMS[id].slot === 'pajzs' && !!ITEMS[gear.fegyver]?.two;
+function equip(gear, id) {
+  const it = ITEMS[id];
+  if (blocked(gear, id)) return;
+  const slot = it.slot === 'gyuru' ? (gear.gyuru1 && !gear.gyuru2 ? 'gyuru2' : 'gyuru1') : it.slot;
+  gear[slot] = id;
+  if (it.two) delete gear.pajzs;
+}
+function saveHero(who, hero) { const all = readJson(HERO_STORE); all[who] = hero; store.set(HERO_STORE, JSON.stringify(all)); }
+function heroStats(who) {
+  const hero = heroOf(who), level = LEVELS.filter(x => hero.xp >= x).length, up = level - 1;
+  const base = { hp: 100 + 15 * up, mana: 80 + 12 * up, armor: 5 + 2 * up, int: 12 + 2 * up, str: 8 + up }, bonus = {};
+  for (const id of Object.values(hero.gear)) for (const [k, v] of Object.entries(ITEMS[id]?.b || {})) bonus[k] = (bonus[k] || 0) + v;
+  return { hero, level, base, bonus };
+}
+function itemIcon(id, size = 36) {
+  const c = document.createElement('canvas'); c.width = c.height = 18; c.style.width = c.style.height = `${size}px`; c.className = 'itemicon';
+  const g = c.getContext('2d'), it = ITEMS[id];
+  switch (it.type || it.slot) {
+    case 'gyuru': disc(g, 9, 11, 5, '#ffd766'); g.clearRect(7, 9, 5, 5); box(g, 6, 3, 7, 4, it.color); box(g, 7, 2, 5, 1, it.color); dot(g, 7, 3, '#ffffff'); break;
+    case 'sapka':
+      if (id === 'korona') { box(g, 3, 9, 12, 5, it.color); for (const [x, y] of [[3, 5], [8, 3], [14, 5]]) box(g, x, y, 1, 9 - y, it.color); dot(g, 8, 11, '#e8495a'); box(g, 3, 13, 12, 1, it.dark); }
+      else { disc(g, 9, 8, 6, it.color); box(g, 3, 9, 13, 3, it.color); box(g, 3, 9, 13, 1, it.dark); box(g, 8, 9, 3, 7, it.color); box(g, 3, 12, 2, 4, it.color); box(g, 14, 12, 2, 4, it.color); box(g, 9, 0, 1, 3, '#c0303a'); dot(g, 6, 5, it.light); }
+      break;
+    case 'szemuveg': for (const x of [2, 10]) { box(g, x, 6, 6, 1, it.color); box(g, x, 11, 6, 1, it.color); box(g, x, 6, 1, 6, it.color); box(g, x + 5, 6, 1, 6, it.color); box(g, x + 1, 7, 4, 4, '#9fd8ff55'); } box(g, 8, 8, 2, 1, it.color); break;
+    case 'ekszer': line(g, 3, 2, 9, 9, '#ffd766'); line(g, 15, 2, 9, 9, '#ffd766'); disc(g, 9, 12, 3, it.color); dot(g, 8, 11, '#fff'); break;
+    case 'kopeny': for (let y = 2; y < 17; y++) { const w = 3 + Math.round(y / 3); box(g, 9 - w, y, w * 2, 1, it.color); dot(g, 9 - w, y, it.dark); dot(g, 8 + w, y, it.dark); } box(g, 6, 2, 6, 2, '#ffd766'); line(g, 7, 5, 5, 16, it.dark); line(g, 11, 5, 13, 16, it.dark); break;
+    case 'felso': box(g, 5, 3, 9, 13, it.color); box(g, 2, 4, 3, 7, it.color); box(g, 14, 4, 3, 7, it.color); box(g, 7, 3, 5, 2, '#d9d2bd'); for (let y = 7; y < 15; y += 3) dot(g, 9, y, '#ffd766'); box(g, 5, 15, 9, 1, it.dark); break;
+    case 'pancel': box(g, 4, 4, 11, 11, it.color); box(g, 5, 15, 9, 1, it.dark); box(g, 1, 3, 5, 4, it.color); box(g, 13, 3, 5, 4, it.color); box(g, 1, 3, 5, 1, it.light); box(g, 13, 3, 5, 1, it.light); box(g, 7, 3, 5, 2, it.dark); box(g, 9, 6, 1, 9, it.light); box(g, 6, 6, 2, 4, it.light); break;
+    case 'nadrag': box(g, 4, 2, 11, 4, it.color); box(g, 4, 6, 5, 11, it.color); box(g, 10, 6, 5, 11, it.color); box(g, 4, 2, 11, 1, it.dark); box(g, 8, 6, 1, 11, it.dark); box(g, 14, 6, 1, 11, it.dark); dot(g, 9, 3, '#ffd766'); break;
+    case 'cipo': for (const x of [2, 10]) { box(g, x, 3, 5, 11, it.color); box(g, x, 12, 7, 4, it.color); box(g, x, 3, 5, 2, it.dark); box(g, x, 16, 7, 1, '#2a180e'); } break;
+    case 'kard': line(g, 5, 12, 15, 2, it.color); line(g, 6, 12, 16, 2, it.light); line(g, 5, 11, 14, 2, it.color); line(g, 3, 9, 8, 14, '#c8942c'); line(g, 2, 15, 5, 12, '#5a3a22'); line(g, 3, 16, 5, 14, '#5a3a22'); dot(g, 2, 16, '#ffd766'); break;
+    case 'pajzs': for (let i = 0; i < 15; i++) { const w = i < 8 ? 7 : 7 - (i - 7); box(g, 9 - w, 2 + i, w * 2, 1, it.color); dot(g, 9 - w, 2 + i, it.light); dot(g, 8 + w, 2 + i, it.light); } box(g, 2, 2, 14, 1, it.light); box(g, 8, 4, 2, 10, '#ffd766'); box(g, 5, 6, 8, 2, '#ffd766'); break;
+    case 'bot': line(g, 3, 16, 12, 6, '#7a4a28'); line(g, 4, 16, 13, 6, '#4a2a18'); disc(g, 13, 4, 3, it.color); dot(g, 12, 3, '#fff'); dot(g, 8, 3, it.light); dot(g, 16, 9, it.light); break;
+  }
+  return c;
+}
+function paintChest(g, x, y, open) {
+  if (open) {
+    box(g, x, y - 12, 34, 11, '#5a3418'); box(g, x + 2, y - 10, 30, 8, '#2a1408'); for (const dx of [3, 29]) box(g, x + dx, y - 12, 2, 11, '#c8942c');
+    box(g, x + 1, y - 1, 32, 6, '#1c0c04');
+    for (let i = 0; i < 12; i++) box(g, x + 3 + Math.round(i * 2.4), y + 1 + (i * 7) % 3, 3, 3, ['#ffd766', '#c8942c', '#ffd766', '#4fb8ff', '#ffd766', '#e8495a'][i % 6]);
+    glow(g, x + 17, y - 2, 24, '#ffd23c', .5);
+  } else {
+    box(g, x + 2, y - 7, 30, 4, '#8a5430'); box(g, x, y - 3, 34, 8, '#7a4824'); box(g, x + 2, y - 7, 30, 1, '#b07a46');
+    for (const dx of [3, 29]) box(g, x + dx, y - 7, 2, 12, '#c8942c');
+  }
+  box(g, x, y + 5, 34, 15, '#6b3f22'); box(g, x, y + 5, 34, 1, '#b07a46'); box(g, x, y + 12, 34, 1, '#4a2a14'); box(g, x, y + 19, 34, 1, '#2a1408');
+  for (const dx of [3, 29]) box(g, x + dx, y + 5, 2, 15, '#c8942c');
+  box(g, x + 14, y + 4, 6, 7, '#ffd766'); box(g, x + 16, y + 6, 2, 3, '#3a2408');
+}
+// a toronyban: a falon lebegő kis festmény, és a láda is koppintható
+function heroLinks(who, chosen) {
+  const painting = document.createElement('button');
+  painting.type = 'button'; painting.className = 'painting'; painting.setAttribute('aria-label', 'Karakterlap megnyitása');
+  const c = document.createElement('canvas'); c.width = 30; c.height = 40;
+  const draw = () => {
+    const g = c.getContext('2d'), sprite = document.createElement('canvas'), { level } = heroStats(who);
+    sprite.width = 48; sprite.height = 72; drawWizard(sprite.getContext('2d'), chosen(), 1, heroOf(who).gear);
+    box(g, 0, 0, 30, 40, '#3a1c0a'); box(g, 1, 1, 28, 38, '#ffd766'); box(g, 2, 2, 26, 36, '#a8741c'); box(g, 3, 3, 24, 34, '#e6d3a3');
+    g.drawImage(sprite, 12, 6, 24, 34, 3, 3, 24, 34);
+    ['#c0303a', '#2b6ad0', '#6a6e82'].forEach((color, i) => box(g, 5, 29 + i * 3, 20, 2, color));
+    for (let i = 0; i < level; i++) box(g, 5 + i * 4, 5, 2, 2, '#c8942c');
+  };
+  draw();
+  painting.append(c);
+  const chest = document.createElement('button');
+  chest.type = 'button'; chest.className = 'chesthit'; chest.setAttribute('aria-label', 'Láda és karakterlap megnyitása');
+  painting.onclick = chest.onclick = () => openHero(who, chosen(), painting, draw);
+  return [painting, chest];
+}
+function openHero(who, kind, painting, redraw) {
+  const d = el('dialog', 'herosheet'), portrait = document.createElement('canvas'), body = el('div');
+  portrait.width = 48; portrait.height = 72; portrait.className = 'heroportrait';
+  d.style.borderImageSource = `url(${walletFrame()})`;
+  const change = fn => { const hero = heroOf(who); fn(hero); saveHero(who, hero); draw(); };
+  const slotButton = slot => {
+    const id = heroOf(who).gear[slot], b = el('button', 'slot' + (id ? ' full' : ''));
+    b.type = 'button';
+    b.append(...(id ? [itemIcon(id, 34)] : []), el('small', '', SLOTS[slot]));
+    b.setAttribute('aria-label', id ? `${SLOTS[slot]}: ${ITEMS[id].name} – levétel` : `${SLOTS[slot]}: üres`);
+    b.disabled = !id;
+    const [x, y] = SPOTS[slot];
+    b.style.left = `${x / 3}%`; b.style.top = `${y / 3.4}%`;
+    if (slot === 'pajzs' && ITEMS[heroOf(who).gear.fegyver]?.two) { b.classList.add('locked'); b.lastChild.textContent = 'Kétkezes!'; }
+    b.onclick = () => change(h => delete h.gear[slot]);
+    return b;
+  };
+  const draw = () => {
+    const { hero, level, base, bonus } = heroStats(who);
+    const next = LEVELS[level], xp = el('div', 'xp'), fill = el('span');
+    fill.style.width = `${next ? Math.round((hero.xp - LEVELS[level - 1]) / (next - LEVELS[level - 1]) * 100) : 100}%`;
+    xp.append(fill, el('b', '', next ? `${hero.xp} / ${next} XP` : `${hero.xp} XP · legmagasabb szint`));
+    const stats = el('dl', 'stats');
+    for (const [k, label] of Object.entries(STATS)) {
+      const dd = el('dd', '', String(base[k] + (bonus[k] || 0)));
+      if (bonus[k]) dd.append(el('em', '', ` (+${bonus[k]})`));
+      stats.append(el('dt', '', label), dd);
+    }
+    const doll = el('div', 'doll'), ns = 'http://www.w3.org/2000/svg', lines = document.createElementNS(ns, 'svg');
+    lines.setAttribute('viewBox', '0 0 300 340'); lines.setAttribute('aria-hidden', 'true');
+    for (const [x, y, px, py] of Object.values(SPOTS)) {
+      const bx = 75 + px * 3.125, by = 40 + py * 3.125, line_ = document.createElementNS(ns, 'line'), end = document.createElementNS(ns, 'circle');
+      for (const [k, v] of Object.entries({ x1: x + 29, y1: y + 24, x2: bx, y2: by })) line_.setAttribute(k, v);
+      for (const [k, v] of Object.entries({ cx: bx, cy: by, r: 2.5 })) end.setAttribute(k, v);
+      lines.append(line_, end);
+    }
+    doll.append(portrait, lines, ...Object.keys(SLOTS).map(slotButton));
+    const chest = el('div', 'chest'), lid = document.createElement('canvas'), inside = el('div', 'loot');
+    lid.width = 34; lid.height = 18; lid.className = 'lid';
+    paintChest(lid.getContext('2d'), 0, 12, true);
+    const worn = Object.values(hero.gear), free = hero.owned.filter(id => ITEMS[id] && !worn.includes(id));
+    inside.append(...free.map(id => {
+      const it = ITEMS[id], b = el('button', 'loot-item');
+      b.type = 'button';
+      b.append(itemIcon(id, 40), el('strong', '', it.name), el('small', '', Object.entries(it.b).map(([k, v]) => `+${v} ${STATS[k].toLowerCase()}`).join(', ')));
+      if (blocked(hero.gear, id)) { b.disabled = true; b.append(el('small', 'why', 'kétkezes fegyver mellé nem vehető fel')); }
+      if (it.two) b.append(el('small', 'why', 'kétkezes'));
+      b.onclick = () => change(h => equip(h.gear, id));
+      return b;
+    }));
+    if (!free.length) inside.append(el('p', '', hero.owned.length ? 'Minden tárgyad rajtad van.' : 'A láda még üres. A Shopban vásárolhatsz majd bele tárgyakat.'));
+    chest.append(lid, inside);
+    const close = el('button', 'primary', 'Bezárás'); close.type = 'button'; close.onclick = () => d.close();
+    const top = d.scrollTop;
+    body.replaceChildren(el('h2', '', 'Karakterlap'), el('p', 'heroname', `${who} · ${WIZARDS[kind].label} · ${level}. szint`), xp, stats,
+      el('h3', '', 'Felszerelés'), doll, el('h3', '', 'Láda'), chest, close);
+    d.scrollTop = top;
+    redraw();
+  };
+  d.append(body);
+  d.onclose = () => { d.remove(); painting.classList.remove('open'); };
+  d.onclick = ev => { if (ev.target === d) d.close(); };
+  painting.classList.add('open');
+  document.body.append(d);
+  draw();
+  d.showModal(); d.scrollTop = 0;
+  const g = portrait.getContext('2d'), start = performance.now();
+  const tick = ms => { if (!d.open) return; requestAnimationFrame(tick); g.clearRect(0, 0, 48, 72); drawWizard(g, kind, Math.max(0, ms - start) / 1000, heroOf(who).gear); };
+  requestAnimationFrame(tick);
 }

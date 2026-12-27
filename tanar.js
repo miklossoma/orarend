@@ -240,11 +240,14 @@ function resetTest() {
     held[`${date}|${start}|${title}`] = LESSON_PAY[achKey(title)];
   saveWallet(TEST_TEACHER, { claimed: { [TACH[3][1]]: { n: 1, at: '2026-12-22 12:00' } }, held });
   const seen = readJson(SEEN_STORE); delete seen[TEST_TEACHER]; store.set(SEEN_STORE, JSON.stringify(seen));
+  giveTestItems();
 }
+// a próbaoktató ládájában minden tárgy benne van
+const giveTestItems = () => saveHero(TEST_TEACHER, { owned: Object.keys(ITEMS), gear: { kopeny: 'biborK', fegyver: 'holdbot' }, xp: 130 });
 // lejárat után minden helyi adata törlődik
 function purgeTest() {
   if (testAlive()) return;
-  for (const key of [WALLET_STORE, SEEN_STORE]) {
+  for (const key of [WALLET_STORE, SEEN_STORE, HERO_STORE]) {
     const all = readJson(key);
     if (TEST_TEACHER in all) { delete all[TEST_TEACHER]; store.set(key, JSON.stringify(all)); }
   }
@@ -278,6 +281,8 @@ function payLine(e) {
 // a saját órarend már véget ért órái (a tesztórák nem számítanak); elmentjük, hogy a következő blokkban is megmaradjanak
 function recordHeld() {
   if (!teacher) return;
+  // aki már a láda elkészülte előtt T. Tesztként volt belépve, az is megkapja a próbatárgyakat
+  if (isTest(teacher.name) && Object.keys(ITEMS).some(id => !heroOf(teacher.name).owned.includes(id))) giveTestItems();
   const state = walletState(teacher.name), now = Date.now();
   let changed = false;
   for (const e of myEvents()) {
