@@ -220,6 +220,156 @@ function drawAchPage() {
   $('list').replaceChildren(back, achPage === 'avatar' ? avatarPage(teacher.name) : shopScene());
 }
 
+// Pénztárca: a hallgatóktól kapott elismerésekért arany tallér jár; a mozgások listája ezekből épül fel
+const COIN_PER_AWARD = 10;
+// arany tallér Anjou-liliommal (a korong számolva, a liliom rajzolva)
+const LILY = [
+  '......d......',
+  '.....ddd.....',
+  '....ddddd....',
+  '....ddddd....',
+  '.dd..ddd..dd.',
+  'dddd.ddd.dddd',
+  'dd.dd.d.dd.dd',
+  'd...ddddd...d',
+  '.....ddd.....',
+  '..ddddddddd..',
+  '.....ddd.....',
+  '....ddddd....',
+  '...dd.d.dd...',
+  '.....ddd.....',
+  '......d......',
+];
+const COIN = (() => {
+  const n = 25, c = 12, rows = [];
+  for (let y = 0; y < n; y++) {
+    let row = '';
+    for (let x = 0; x < n; x++) {
+      const r = Math.hypot(x - c, y - c);
+      row += r > 12.4 ? '.' : r > 11 ? 'o' : LILY[y - 5]?.[x - 6] === 'd' ? 'd' : r > 9.6 ? (x + y < 20 ? 'l' : x + y > 28 ? 'o' : 'y') : 'y';
+    }
+    rows.push(row);
+  }
+  return rows;
+})();
+const coin = size => pixelArt(COIN, { o:'#a8741c', y:'#ffd766', l:'#fff3c4', d:'#8a5a0e' }, size);
+// a pénztárca pixeles háttere: meleg deszkafal kőpárkánnyal, vasszegekkel
+function walletWall() {
+  const c = document.createElement('canvas'), W = 96, H = 170;
+  c.width = W; c.height = H;
+  const g = c.getContext('2d'), rnd = towerRandom(517);
+  for (let x = 0; x < W; x += 12) {
+    paintPlank(g, rnd, x, 0, 12, H, ['#4a2614', '#54301a', '#432212'][Math.floor(rnd() * 3)], '#6a3f22', '#2e160a');
+    box(g, x, 0, 1, H, '#1e0d05');
+    for (let y = 6 + rnd() * 30; y < H; y += 34 + rnd() * 30) { disc(g, x + 6, y, 1, '#2a1208'); dot(g, x + 6, y, '#6a3f22'); }
+  }
+  for (const y of [0, H - 7]) { paintPlank(g, rnd, 0, y, W, 7, '#6e4020', '#96602e', '#2a1208'); for (let x = 5; x < W; x += 14) { dot(g, x, y + 3, '#c8a04a'); dot(g, x, y + 4, '#5a4010'); } }
+  glow(g, W / 2, 34, 62, '#ff9a2e', .42);
+  return c.toDataURL();
+}
+// gyertya és bájital a tallér két oldalán; addig mozog, amíg az ablak nyitva van
+function walletShelf(dialog, color, seed) {
+  const c = document.createElement('canvas'); c.width = 30; c.height = 34; c.className = 'walletart';
+  c.setAttribute('aria-hidden', 'true');
+  const g = c.getContext('2d'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let last = -1e9, shown = false;
+  const paint = t => {
+    g.clearRect(0, 0, 30, 34);
+    paintBottle(g, 8, 31, seed ? 'round' : 'flask', color);
+    for (let i = 0; i < 3; i++) { const p = (t * .7 + i / 3 + seed) % 1; g.globalAlpha = 1 - p; box(g, 7 + (i % 3), 15 - p * 13, i ? 1 : 2, i ? 1 : 2, color); g.globalAlpha = 1; }
+    box(g, 20, 17, 5, 14, '#efe3c2'); box(g, 23, 17, 2, 14, '#c9b88c'); box(g, 20, 20, 1, 4, '#fff8e0'); box(g, 18, 31, 9, 2, '#c8a04a'); dot(g, 22, 16, '#3a2a20');
+    glow(g, 22, 12, 11 + Math.sin(t * 8 + seed * 3), '#ffb23c', .6);
+    flame(g, 22, 15, t, seed + .2);
+    box(g, 0, 33, 30, 1, '#2a1208');
+  };
+  const tick = ms => {
+    if (dialog.open) shown = true; else if (shown) return;
+    requestAnimationFrame(tick);
+    if (ms - last >= (calm ? 60000 : 90)) { last = ms; paint(Math.max(0, ms) / 1000); }
+  };
+  paint(0);
+  requestAnimationFrame(tick);
+  return c;
+}
+// pixeles keret a pénztárcához: lépcsős sarkok, aranyszegély, fa, sarokveretek (border-image-hez)
+function walletFrame() {
+  const n = 24, c = document.createElement('canvas'); c.width = c.height = n;
+  const g = c.getContext('2d'), CUT = [5, 3, 2, 1, 1];
+  // a középső szakasz ismétlődik a széleken, ezért a csorbák körbefutnak
+  const notch = (along, depth) => depth === 0 && along >= 10 && along <= 13;
+  const inside = (x, y) => {
+    if (x < 0 || y < 0 || x >= n || y >= n) return false;
+    const ex = Math.min(x, n - 1 - x), ey = Math.min(y, n - 1 - y);
+    return ey >= (CUT[ex] || 0) && !notch(x, ey) && !notch(y, ex);
+  };
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    if (!inside(x, y)) continue;
+    const raw = Math.min(x, y, n - 1 - x, n - 1 - y), along = raw === Math.min(y, n - 1 - y) ? x : y;
+    const d = raw < 4 && along >= 10 && along <= 13 ? raw - 1 : raw, lit = Math.min(x, y) <= Math.min(n - 1 - x, n - 1 - y);
+    const edge = !inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1);
+    let color = edge ? '#140803' : d < 2 ? (lit ? '#ffd766' : '#a8741c') : d <= 2 ? '#3a1c0a' : d < 6 ? ['#8a5428', '#6e4020', '#55301a'][d - 3] : d === 6 ? (lit ? '#2a1208' : '#96602e') : '#1e0d05';
+    const ex = Math.min(x, n - 1 - x), ey = Math.min(y, n - 1 - y);
+    if (!edge && ex < 7 && ey < 7) {
+      const r = Math.abs(ex - 3.5) + Math.abs(ey - 3.5);
+      color = ex === 6 || ey === 6 ? '#140803' : r < 2 ? (r < 1.5 && lit ? '#fff3c4' : '#5a4010') : lit ? '#e0b048' : '#a8741c';
+    }
+    dot(g, x, y, color);
+  }
+  return c.toDataURL();
+}
+// a tallér időnként megpördül és megcsillan
+const STAR = ['....k....', '...kwk...', '...kwk...', '.kkywykk.', 'kwwwwwwwk', '.kkywykk.', '...kwk...', '...kwk...', '....k....'];
+function shinyCoin(size) {
+  const s = el('span', 'shine');
+  s.append(coin(size));
+  for (const i of [1, 2]) s.append(pixelArt(STAR, { w:'#ffffff', y:'#ffe58a', k:'#c8860c' }, Math.round(size * (i === 1 ? .5 : .36))));
+  return s;
+}
+// minden mozgás: { date, start, amount (bevétel +, kiadás −), text, note } – a vásárlások is ide kerülnek majd
+const walletMoves = items => items.map(x => ({ date: x.date, start: x.start, amount: COIN_PER_AWARD, text: x.ach, note: x.code }))
+  .sort((a, b) => `${b.date} ${b.start}`.localeCompare(`${a.date} ${a.start}`));
+const walletSum = moves => moves.reduce((s, m) => s + m.amount, 0);
+function purseButton(items, empty) {
+  const b = el('button', 'purse'), sum = walletSum(walletMoves(items));
+  b.append(shinyCoin(50), el('b', '', empty ? '–' : String(sum)));
+  b.setAttribute('aria-label', empty ? 'Pénztárca' : `Pénztárca: ${sum} arany tallér`);
+  b.disabled = !!empty;
+  b.onclick = () => openWallet(items);
+  return b;
+}
+function openWallet(items) {
+  const moves = walletMoves(items), d = el('dialog', 'wallet');
+  const total = el('p', 'walletsum');
+  const row = el('span', 'tavern');
+  row.append(walletShelf(d, '#4cf0a0', 0), shinyCoin(75), walletShelf(d, '#ff6ad0', 1));
+  total.append(row, el('strong', '', String(walletSum(moves))), el('small', '', 'arany tallér'));
+  const search = el('input', 'field'), list = el('div', 'moves'), close = el('button', 'primary', 'Bezárás');
+  search.type = 'search'; search.placeholder = 'Keresés: név, óra vagy dátum';
+  search.setAttribute('aria-label', search.placeholder);
+  const draw = () => {
+    const q = search.value.trim().toLocaleLowerCase('hu');
+    const shown = moves.filter(m => `${m.text} ${m.note} ${m.date} ${m.date.replace(/-/g, '.')}`.toLocaleLowerCase('hu').includes(q));
+    list.replaceChildren(...shown.map(m => {
+      const row = el('div', 'move'), what = el('span');
+      what.append(el('strong', '', m.text), el('small', '', `${m.date.replace(/-/g, '.')}. ${m.start} · ${m.note}`));
+      row.append(what, el('b', m.amount < 0 ? 'out' : 'in', `${m.amount < 0 ? '−' : '+'}${Math.abs(m.amount)}`));
+      return row;
+    }));
+    if (!shown.length) list.append(el('p', 'empty', moves.length ? 'Nincs találat.' : 'Még nem volt pénzmozgás.'));
+  };
+  search.oninput = draw;
+  draw();
+  close.onclick = () => d.close();
+  d.onclick = ev => { if (ev.target === d) d.close(); };
+  d.onclose = () => d.remove();
+  d.append(el('h2', '', 'Pénztárca'), total, el('p', 'empty', `Minden hallgatói elismerés ${COIN_PER_AWARD} tallért ér.`), el('h3', '', 'Pénzmozgások'), search, list, close);
+  d.style.backgroundImage = `url(${walletWall()})`;
+  d.style.borderImageSource = `url(${walletFrame()})`;
+  document.body.append(d);
+  d.showModal();
+  close.focus();
+}
+
 async function renderTeacherAchievements() {
   const who = teacher.name, seq = ++drawSeq, current = () => seq === drawSeq && view === 'ach' && teacher?.name === who;
   const message = text => $('list').replaceChildren(el('p', 'empty', text));
@@ -289,8 +439,10 @@ function drawTeacher(who, mine, empty) {
   toggle.disabled = true;   // amíg a friss állapot meg nem érkezik
   if (empty) box.querySelector('span').textContent = 'Beállítás betöltése…';
   const head = el('h2', 'achcount', `Achievements: ${empty ? '–' : have} / ${TACH.length}`);
-  $('list').replaceChildren(box, head,
-    el('p', 'empty', empty ? 'Az elismerések letöltése folyamatban.' : total ? `Összesen ${total} elismerés a hallgatóktól. Koppints egyre az animációhoz.` : 'Még nem érkezett elismerés.'), pageButtons(), miles, grid,
+  const headRow = el('div', 'achhead');
+  headRow.append(head, purseButton(mine.items, empty));
+  $('list').replaceChildren(box, headRow,
+    el('p', 'empty achsum', empty ? 'Az elismerések letöltése folyamatban.' : total ? `Összesen ${total} elismerés a hallgatóktól. Koppints egyre az animációhoz.` : 'Még nem érkezett elismerés.'), pageButtons(), miles, grid,
     ...(total ? [el('h2', 'achcount', 'Melyik óráért?'), log] : []));
   return { head, toggle, counts, have, total, need, cards };
 }
