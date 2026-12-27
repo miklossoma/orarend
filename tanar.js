@@ -220,8 +220,50 @@ function drawAchPage() {
   $('list').replaceChildren(back, achPage === 'avatar' ? avatarPage(teacher.name) : shopScene());
 }
 
-// Pénztárca: a hallgatóktól kapott elismerésekért arany tallér jár; a mozgások listája ezekből épül fel
-const COIN_PER_AWARD = 10;
+// Pénztárca: a megtartott órák automatikusan, a hallgatói elismerések koppintásra (beváltva) kerülnek bele.
+// Az összegek tizedtallérban (egész számként) tárolódnak, hogy ne legyen kerekítési hiba.
+const LESSON_PAY = {"közösbevezető":10,"hemaszemináriumavérképelemzésrutinja":20,"infektológiabevezetőszeminárium":20,"hemaszemináriumsejtesterápiák":20,"propedeutikaismétlés":30,"hemagyaksct":20,"hemagyakacutleukaemia":20,"hemagyakanaemia":20,"ágyrajáró1":20,"lázasbetegoscegyakorló":30,"hemagyakkúra":20,"hemagyakneutropenia":20,"infektgyakhúgyúti":20,"infektgyakbőrlágyrész":20,"infektgyaklégúti":20,"infektszemináriumfuo":20,"hemagyaklymphoma":20,"hemaszemináriumvérképelemzés":20,"hemaszemináriummyeloma":20,"hemaszemináriumbtüneteklymphadenomegalia":20,"hemaszemináriumfrissvte":20,"infektgyakszituációs":30,"immunológiareumatológiahét":20,"hemaszemináriumaihaitp":20,"ágyrajáró2":20,"felvételiosztály1":20,"szórakoztatóinfektológia":20,"hemaszemináriumtrombózisosbetegkivizsgálása":20,"felvételiosztály2":20,"hemaszemináriumhodgkin":20,"infektszemináriumszepszis":20,"ágyrajáró3":20,"hemaszemináriumfehérvérsejtrendellenességek":20,"hemaszemináriumcmlmpn":20,"infektológiaieszeminárium":20,"hemaszemináriumcsontvelőmintavétel":20,"hemaszemináriumágyrajárómegbeszélés":20,"hemaszemináriumcoagulopathiák":20,"infektológiaszemináriumnosocomiálismultirezisztens":20,"blokklezárómegbeszélés":20};
+const ACH_PAY = {"Űrsikló":10,"Diófa":20,"Eper":20,"Meggy":10,"Kőris":10,"Bükk":5,"Strandolás":5,"Velencei-tó":5,"Felhőkarcoló":5,"Alma":5,"Nemzetközi űrállomás":5,"Fenyőfa":10,"Muskátli":1,"Lánchíd":10,"Szabadság híd":1,"Alakváltó robot":1,"Mozdony":5,"Villamos":10,"Volán busz":10,"BKK csuklós busz":10,"Markoló":5,"Parlament":30,"Budai vár":50,"Föld és a Hold":150};
+const WALLET_STORE = 'orarend.wallet';
+const thaler = t => (t / 10).toLocaleString('hu-HU', { maximumFractionDigits: 1 });
+// claimed: { achievment: { n: hányszor váltotta be, at: utoljára } }, held: { 'dátum|kezdés|óracím': összeg }
+function walletState(who) {
+  const w = readJson(WALLET_STORE)[who] || {};
+  return { claimed: w.claimed || {}, held: w.held || {} };
+}
+function saveWallet(who, state) { const all = readJson(WALLET_STORE); all[who] = state; store.set(WALLET_STORE, JSON.stringify(all)); }
+// a saját órarend már véget ért órái (a tesztórák nem számítanak); elmentjük, hogy a következő blokkban is megmaradjanak
+function recordHeld() {
+  if (!teacher) return;
+  const state = walletState(teacher.name), now = Date.now();
+  let changed = false;
+  for (const e of myEvents()) {
+    const pay = LESSON_PAY[achKey(e.title)], key = `${e.date}|${e.start}|${e.title}`;
+    if (!pay || key in state.held || !(new Date(`${e.date}T${e.end}:00`).getTime() <= now)) continue;
+    state.held[key] = pay; changed = true;
+  }
+  if (changed) saveWallet(teacher.name, state);
+}
+// eszközök közötti összevezetés a Google-táblázaton keresztül (a régi szkript ezt még nem ismeri, akkor csak helyben marad)
+async function syncWallet(who) {
+  const before = JSON.stringify(walletState(who));
+  try {
+    const out = await apiCall({ a: 'wallet', teacher: who, key: await teacherKey(tcfg.secret), ...walletState(who) });
+    const state = walletState(who);
+    for (const [name, c] of Object.entries(out.claimed || {})) if (!(state.claimed[name]?.n >= c.n)) state.claimed[name] = c;
+    Object.assign(state.held, out.held || {});
+    saveWallet(who, state);
+  } catch {}
+  return JSON.stringify(walletState(who)) !== before;
+}
+let syncTimer;
+const syncSoon = who => { clearTimeout(syncTimer); syncTimer = setTimeout(() => syncWallet(who), 1500); };
+function claim(who, name) {
+  const state = walletState(who);
+  state.claimed[name] = { n: (state.claimed[name]?.n || 0) + 1, at: `${iso(new Date())} ${new Date().toTimeString().slice(0, 5)}` };
+  saveWallet(who, state);
+  syncSoon(who);
+}
 // arany tallér Anjou-liliommal (a korong számolva, a liliom rajzolva)
 const LILY = [
   '......d......',
@@ -325,34 +367,84 @@ function shinyCoin(size) {
   for (const i of [1, 2]) s.append(pixelArt(STAR, { w:'#ffffff', y:'#ffe58a', k:'#c8860c' }, Math.round(size * (i === 1 ? .5 : .36))));
   return s;
 }
-// minden mozgás: { date, start, amount (bevétel +, kiadás −), text, note } – a vásárlások is ide kerülnek majd
-const walletMoves = items => items.map(x => ({ date: x.date, start: x.start, amount: COIN_PER_AWARD, text: x.ach, note: x.code }))
-  .sort((a, b) => `${b.date} ${b.start}`.localeCompare(`${a.date} ${a.start}`));
+// minden mozgás: { date, start, amount (bevétel +, kiadás −, tizedtallér), text, note } – a vásárlások is ide kerülnek majd
+function walletMoves(who) {
+  const { claimed, held } = walletState(who);
+  const lessons = Object.entries(held).map(([key, amount]) => {
+    const [date, start, ...title] = key.split('|');
+    return { date, start, amount, text: title.join('|'), note: 'megtartott óra' };
+  });
+  // achievmentfajtánként egy sor
+  const awards = Object.entries(claimed).filter(([name]) => ACH_PAY[name]).map(([name, { n, at }]) => ({ date: at.slice(0, 10), start: at.slice(11), amount: n * ACH_PAY[name], text: name, note: `beváltva ${n}×` }));
+  return [...lessons, ...awards].sort((a, b) => `${b.date} ${b.start}`.localeCompare(`${a.date} ${a.start}`));
+}
 const walletSum = moves => moves.reduce((s, m) => s + m.amount, 0);
-function purseButton(items, empty) {
-  const b = el('button', 'purse'), sum = walletSum(walletMoves(items));
-  b.append(shinyCoin(50), el('b', '', empty ? '–' : String(sum)));
-  b.setAttribute('aria-label', empty ? 'Pénztárca' : `Pénztárca: ${sum} arany tallér`);
+function purseButton(who, empty) {
+  const b = el('button', 'purse'), count = el('b');
+  b.update = () => {
+    const sum = thaler(walletSum(walletMoves(who)));
+    count.textContent = sum;
+    b.setAttribute('aria-label', `Pénztárca: ${sum} arany tallér`);
+  };
+  b.append(shinyCoin(50), count);
+  b.update();
   b.disabled = !!empty;
-  b.onclick = () => openWallet(items);
+  b.onclick = () => openWallet(who);
   return b;
 }
-function openWallet(items) {
-  const moves = walletMoves(items), d = el('dialog', 'wallet');
+// a beváltott tallér ívben átrepül a kártyáról a pénztárca tallérjára
+function coinFly(card, amount, purse) {
+  const from = card.querySelector('.achicon').getBoundingClientRect();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return purse.update();
+  let target = purse, box = purse.querySelector('.shine').getBoundingClientRect(), temp;
+  if (box.bottom < 0 || box.top > innerHeight) {
+    // lejjebb görgetve a pénztárca nem látszik: a képernyő tetején ideiglenesen megjelenik egy mása
+    document.querySelector('.purse.float')?.remove();
+    target = temp = purseButton(teacher.name);
+    temp.classList.add('float');
+    document.body.append(temp);
+    box = temp.querySelector('.shine').getBoundingClientRect();
+  }
+  const x0 = from.left + from.width / 2 - 16, y0 = from.top + from.height / 2 - 16;
+  const dx = box.left + box.width / 2 - 16 - x0, dy = box.top + box.height / 2 - 16 - y0;
+  const label = el('span', 'coinpop', `+${thaler(amount)}`);
+  label.style.left = `${x0 + 16}px`; label.style.top = `${y0}px`;
+  label.onanimationend = () => label.remove();
+  document.body.append(label);
+  // koppintásonként egy tallér repül
+  const fly = el('span', 'coinfly');
+  fly.append(coin(32));
+  fly.style.left = `${x0}px`; fly.style.top = `${y0}px`;
+  document.body.append(fly);
+  fly.animate([
+    { transform: 'translate(0, 0) scale(.5) rotateY(0deg)', opacity: 0 },
+    { transform: 'translate(0, -46px) scale(1.25) rotateY(180deg)', opacity: 1, offset: .28 },
+    { transform: `translate(${dx}px, ${dy}px) scale(.8) rotateY(900deg)`, opacity: 1 },
+  ], { duration: 850, easing: 'cubic-bezier(.45,0,.75,1)', fill: 'both' }).onfinish = () => {
+    fly.remove();
+    // a görgetés vagy újrarajzolás után is a látható pénztárca frissül
+    document.querySelectorAll('.purse').forEach(p => p.update());
+    const now = temp || document.querySelector('.purse:not(.float)');
+    now?.querySelector('.shine').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.3)' }, { transform: 'scale(1)' }], 220);
+    if (temp) setTimeout(() => temp.remove(), 900);
+  };
+}
+function openWallet(who) {
+  const moves = walletMoves(who), d = el('dialog', 'wallet');
   const total = el('p', 'walletsum');
   const row = el('span', 'tavern');
   row.append(walletShelf(d, '#4cf0a0', 0), shinyCoin(75), walletShelf(d, '#ff6ad0', 1));
-  total.append(row, el('strong', '', String(walletSum(moves))), el('small', '', 'arany tallér'));
+  total.append(row, el('strong', '', thaler(walletSum(moves))), el('small', '', 'arany tallér'));
   const search = el('input', 'field'), list = el('div', 'moves'), close = el('button', 'primary', 'Bezárás');
-  search.type = 'search'; search.placeholder = 'Keresés: név, óra vagy dátum';
+  search.type = 'search'; search.placeholder = 'Keresés: óra, név vagy dátum';
   search.setAttribute('aria-label', search.placeholder);
   const draw = () => {
     const q = search.value.trim().toLocaleLowerCase('hu');
     const shown = moves.filter(m => `${m.text} ${m.note} ${m.date} ${m.date.replace(/-/g, '.')}`.toLocaleLowerCase('hu').includes(q));
     list.replaceChildren(...shown.map(m => {
       const row = el('div', 'move'), what = el('span');
-      what.append(el('strong', '', m.text), el('small', '', `${m.date.replace(/-/g, '.')}. ${m.start} · ${m.note}`));
-      row.append(what, el('b', m.amount < 0 ? 'out' : 'in', `${m.amount < 0 ? '−' : '+'}${Math.abs(m.amount)}`));
+      what.append(el('strong', '', m.text), el('small', '', `${m.note.startsWith('beváltva') ? `${m.note} · utoljára ` : ''}${m.date.replace(/-/g, '.')}. ${m.start}`));
+      row.append(what, el('b', m.amount < 0 ? 'out' : 'in', `${m.amount < 0 ? '−' : '+'}${thaler(Math.abs(m.amount))}`));
       return row;
     }));
     if (!shown.length) list.append(el('p', 'empty', moves.length ? 'Nincs találat.' : 'Még nem volt pénzmozgás.'));
@@ -362,7 +454,7 @@ function openWallet(items) {
   close.onclick = () => d.close();
   d.onclick = ev => { if (ev.target === d) d.close(); };
   d.onclose = () => d.remove();
-  d.append(el('h2', '', 'Pénztárca'), total, el('p', 'empty', `Minden hallgatói elismerés ${COIN_PER_AWARD} tallért ér.`), el('h3', '', 'Pénzmozgások'), search, list, close);
+  d.append(el('h2', '', 'Pénztárca'), total, el('p', 'empty', 'Megtartott órákért és beváltott elismerésekért.'), el('h3', '', 'Pénzmozgások'), search, list, close);
   d.style.backgroundImage = `url(${walletWall()})`;
   d.style.borderImageSource = `url(${walletFrame()})`;
   document.body.append(d);
@@ -399,6 +491,8 @@ async function renderTeacherAchievements() {
   const view_ = cached && JSON.stringify(mine) === JSON.stringify(cached) ? shown : drawTeacher(who, mine);
   view_.toggle.disabled = false;
   await announce(who, view_);
+  // más eszközön beváltott tallérok
+  if (await syncWallet(who) && current() && !document.querySelector('dialog[open]')) drawTeacher(who, mine).toggle.disabled = false;
 }
 
 function drawTeacher(who, mine, empty) {
@@ -408,12 +502,28 @@ function drawTeacher(who, mine, empty) {
   const total = TACH.reduce((s, [, n]) => s + (counts[n] || 0), 0);
   const need = k => Math.ceil(TACH.length * (k + 1) / TMILES.length);
   const cards = [];
+  recordHeld();
+  const purse = purseButton(who, empty);
   const card = (i, has, name, sub, comment, cls = '') => {
     const c = el('div', 'achcard' + cls + (has ? '' : ' locked'));
     c.append(tIcon(i, 52), el('strong', '', has ? name : '???'), el('small', '', sub));
     if (has) {
       c.tabIndex = 0; c.setAttribute('role', 'button');
-      const go = () => celebrate(s => tIcon(i, s), 'A hallgatóktól kaptad', name, comment, c.firstChild);
+      // be nem váltott elismerések: számláló az értékükkel; ha elfogytak, a kártya újra szürke
+      const value = ACH_PAY[name] || 0, received = i < TACH.length ? counts[name] : 1;
+      const badge = el('b', 'pay');
+      const pending = () => Math.max(0, received - (walletState(who).claimed[name]?.n || 0));
+      const paint = () => {
+        const left = pending();
+        badge.textContent = thaler(left * value); badge.hidden = !left || !value;
+        c.classList.toggle('spent', !left);
+        c.setAttribute('aria-label', left ? `${name}: ${thaler(left * value)} tallér beváltható` : `${name}: beváltva`);
+      };
+      c.append(badge); paint();
+      const go = () => {
+        if (!pending() || !value) return celebrate(s => tIcon(i, s), 'A hallgatóktól kaptad', name, comment, c.firstChild);
+        claim(who, name); paint(); coinFly(c, value, purse);
+      };
       c.onclick = go;
       c.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go(); } };
     }
@@ -440,9 +550,9 @@ function drawTeacher(who, mine, empty) {
   if (empty) box.querySelector('span').textContent = 'Beállítás betöltése…';
   const head = el('h2', 'achcount', `Achievements: ${empty ? '–' : have} / ${TACH.length}`);
   const headRow = el('div', 'achhead');
-  headRow.append(head, purseButton(mine.items, empty));
+  headRow.append(head, purse);
   $('list').replaceChildren(box, headRow,
-    el('p', 'empty achsum', empty ? 'Az elismerések letöltése folyamatban.' : total ? `Összesen ${total} elismerés a hallgatóktól. Koppints egyre az animációhoz.` : 'Még nem érkezett elismerés.'), pageButtons(), miles, grid,
+    el('p', 'empty achsum', empty ? 'Az elismerések letöltése folyamatban.' : total ? `Összesen ${total} elismerés a hallgatóktól. Koppints egy számlálós ikonra, és a tallér a pénztárcádba kerül.` : 'Még nem érkezett elismerés.'), pageButtons(), miles, grid,
     ...(total ? [el('h2', 'achcount', 'Melyik óráért?'), log] : []));
   return { head, toggle, counts, have, total, need, cards };
 }

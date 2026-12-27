@@ -32,6 +32,7 @@ function doPost(e) {
       return reply_({ ok: true, on: enabled_().indexOf(q.teacher) >= 0,
         items: rows_(awards_()).filter(r => r[0] === q.teacher).map(r => ({ code: r[1], date: r[2], start: r[3], ach: r[4] })) });
     }
+    if (q.a === 'wallet') return wallet_(q);
     if (q.a === 'set') {
       const s = settings_(), i = rows_(s).findIndex(r => r[0] === q.teacher), value = q.on ? 'igen' : 'nem';
       if (i < 0) s.appendRow([q.teacher, value]); else s.getRange(i + 2, 2).setValue(value);
@@ -43,6 +44,30 @@ function doPost(e) {
   } finally {
     lock.releaseLock();
   }
+}
+
+// pénztárca: beváltott achievmentek és megtartott órák, hogy minden eszközön ugyanaz látszódjon
+function wallet_(q) {
+  const s = sheet_('Pénztár', ['Oktató', 'Fajta', 'Kulcs', 'Érték', 'Mikor']);
+  const all = rows_(s), at = {};
+  all.forEach((r, i) => { if (r[0] === q.teacher) at[r[1] + '\n' + r[2]] = i + 2; });
+  const put = (kind, key, value, when) => {
+    const row = at[kind + '\n' + key];
+    if (!row) { s.appendRow([q.teacher, kind, key, String(value), when]); at[kind + '\n' + key] = s.getLastRow(); }
+    else if (kind === 'ach' && value > Number(s.getRange(row, 4).getValue())) s.getRange(row, 4, 1, 2).setValues([[String(value), when]]);
+  };
+  const text = v => typeof v === 'string' && v.length > 0 && v.length < 160 && !/^[=+\-@]/.test(v);
+  Object.keys(q.claimed || {}).slice(0, 40).forEach(name => {
+    const c = q.claimed[name];
+    if (text(name) && c.n > 0 && c.n < 100000 && text(c.at)) put('ach', name, Math.floor(c.n), c.at);
+  });
+  Object.keys(q.held || {}).slice(0, 2000).forEach(key => {
+    const v = q.held[key];
+    if (text(key) && v > 0 && v <= 1000) put('ora', key, Math.floor(v), '');
+  });
+  const claimed = {}, held = {};
+  rows_(s).filter(r => r[0] === q.teacher).forEach(r => { if (r[1] === 'ach') claimed[r[2]] = { n: Number(r[3]), at: r[4] }; else held[r[2]] = Number(r[3]); });
+  return reply_({ ok: true, claimed, held });
 }
 
 function send_(q) {

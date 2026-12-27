@@ -1113,6 +1113,7 @@ async function mailLink() {
       if (!list.some(e => e.date === today)) cursor = (list.find(e => e.date > today) || list.at(-1))?.date || cursor;
     } catch {}   // megváltozott jelszó: újra be kell lépni
   }
+  if (teacher) recordHeld();
   if (teacher || mine.length) render(); else openPicker();
   showPopup();
   resumeScan();
