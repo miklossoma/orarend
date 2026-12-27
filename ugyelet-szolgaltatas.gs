@@ -32,7 +32,7 @@ function doPost(e) {
 
 function subject_(text) {
   const m = String(text).normalize('NFC').toLowerCase().match(/bhk\s+(\d{4})\s*\.?\s*([a-záéíóöőúüű]+)\s+(?:havi\s+)?orvosi\s+ügyelet/);
-  const i = m ? HONAPOK.indexOf(m[2]) : -1;
+  const i = m ? HONAPOK.indexOf(m[2].replace(/i$/, '')) : -1;   // „december” és „decemberi” is jó
   return i < 0 ? null : { year: +m[1], month: i + 1 };
 }
 
