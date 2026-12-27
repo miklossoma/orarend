@@ -225,14 +225,20 @@ dialog.wallet::backdrop{background:#080403d9}
 @keyframes starglow{from{filter:drop-shadow(0 0 3px #ffd23c) brightness(1)}to{filter:drop-shadow(0 0 9px #fff08a) drop-shadow(0 0 22px #ffb627) brightness(1.2)}}
 .achcard.locked .achicon.star{animation:none}
 @media (prefers-reduced-motion:reduce){.achicon.star{animation:none;filter:drop-shadow(0 0 8px #ffd23c)}}
-/* az oktatói menü két sorban, 4 oszlopban; a hallgatói egy sorban marad */
 /* a felső menü oldalra görgethető, ha nem fér el */
 #tabs{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;padding:7px 3px 0 0;margin-top:-7px}
 #tabs button{flex:1 0 auto;white-space:nowrap}
-#tabs.staff button{padding-left:10px;padding-right:10px;font-size:.78rem}
+#tabs.admin button{padding-left:10px;padding-right:10px;font-size:.78rem}
 @media (pointer:fine){#tabs{scrollbar-width:thin;scrollbar-color:#ffffff55 transparent}}
 #tabs [data-view=messages]{order:2}#tabs [data-view=ach]{order:3}#tabs [data-view=duty],#tabs [data-view=rota],#tabs [data-view=exams]{order:1}
-#tabs.staff button{font-size:.74rem;white-space:nowrap;padding-left:2px;padding-right:2px}
+#tabs.staff{flex-direction:column;gap:4px;overflow:visible;padding:0;margin:0}
+.tabrow{display:flex;gap:4px;min-width:0}
+.tabrow.top{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+#tabs.staff button{font-size:.74rem;padding-left:2px;padding-right:2px}
+#tabs.staff .top button{flex:1 0 calc((100% - 16px)/5.4)}
+#tabs.staff .bottom button{flex:2 1 0}#tabs.staff .bottom [data-view=duty],#tabs.staff .bottom [data-view=rota]{flex-grow:3}
+@media (min-width:600px){#tabs.staff .top button{flex:1 0 0}}
+@media (pointer:fine){.tabrow.top{scrollbar-width:thin;scrollbar-color:#ffffff55 transparent}}
 .achcard[role=button]{cursor:pointer}
 
 /* oktatói achievmentek */

@@ -711,6 +711,17 @@ function weekGrid(start, events, today) {
   return wrap;
 }
 
+// oktatói módban a menü két sor: a felső oldalra görgethető, az alsó áll; a hallgatóknál egy sor
+const TAB_BUTTONS = [...document.querySelectorAll('#tabs button')];
+function tabRows(staff) {
+  const nav = $('tabs'), split = !!nav.querySelector('.tabrow');
+  if (staff === split) return;
+  if (!staff) return nav.replaceChildren(...TAB_BUTTONS);
+  const top = el('div', 'tabrow top'), bottom = el('div', 'tabrow bottom');
+  for (const b of TAB_BUTTONS) (['duty','rota','messages','ach'].includes(b.dataset.view) ? bottom : top).append(b);
+  nav.replaceChildren(top, bottom);
+}
+
 function render() {
   const locked = !$('lock').hidden, picking = locked || !$('picker').hidden;
   $('tabs').hidden = $('groupsBtn').hidden = $('pager').hidden = picking;
@@ -719,6 +730,7 @@ function render() {
   $('list').replaceChildren();
   if (picking) return;
   $('tabs').classList.toggle('staff', !!teacher);
+  tabRows(!!teacher);
   for (const v of ['duty','rota','exams']) document.querySelector(`[data-view=${v}]`).hidden = !teacher;
   if (!teacher && ['duty','rota','exams'].includes(view)) view = 'day';
   document.body.classList.toggle('teacher', !!teacher);
@@ -728,7 +740,7 @@ function render() {
   const n = unread().length;
   document.querySelector('[data-view=messages]').dataset.count = n || '';
   // a kiválasztott fül legyen látható az oldalra görgethető menüben
-  const nav = $('tabs'), on = nav.querySelector('.on');
+  const on = $('tabs').querySelector('.on'), nav = on?.parentElement;
   if (on) { const a = on.getBoundingClientRect(), b = nav.getBoundingClientRect(); if (a.left < b.left) nav.scrollLeft -= b.left - a.left + 8; else if (a.right > b.right) nav.scrollLeft += a.right - b.right + 8; }
   const events = myEvents(), today = iso(new Date());
   if (view === 'exams') { $('pager').hidden = true; return renderExams(); }
