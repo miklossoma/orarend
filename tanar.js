@@ -214,9 +214,10 @@ function pageButtons() {
   return row;
 }
 function drawAchPage() {
+  if (achPage === 'avatar' && $('list').querySelector('canvas.tower')) return;
   const back = el('button', 'achback', '‹ Vissza');
   back.onclick = () => openAchPage('');
-  $('list').replaceChildren(back, el('h2', 'achcount', PAGES[achPage].label), el('p', 'empty', 'Ez az oldal még készül.'));
+  $('list').replaceChildren(back, ...(achPage === 'avatar' ? [towerScene()] : [el('h2', 'achcount', PAGES[achPage].label), el('p', 'empty', 'Ez az oldal még készül.')]));
 }
 
 async function renderTeacherAchievements() {

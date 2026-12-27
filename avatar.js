@@ -1,0 +1,333 @@
+// Avatár oldal háttere: a mágustorony szobája (pixel art, vásznon rajzolva).
+// Az ablakban a készülék órája szerint jár a nap és a hold. Az avatár a szoba közepére, a szőnyegre kerül majd.
+const TW = 180, TH = 270, FLOOR = 196;
+const WIN = { x: 57, y: 30, w: 66, h: 92 };
+
+function towerRandom(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
+const box = (g, x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+const dot = (g, x, y, c) => box(g, x, y, 1, 1, c);
+function disc(g, cx, cy, r, c) { for (let y = -r; y <= r; y++) { const w = Math.floor(Math.sqrt(r * r - y * y + r * .8)); box(g, cx - w, cy + y, w * 2 + 1, 1, c); } }
+function line(g, x0, y0, x1, y1, c) {
+  const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
+  for (let i = 0; i <= n; i++) dot(g, Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), c);
+}
+// az ablaknyílás: téglalap, felül félkörívvel
+function windowPath(g, grow = 0) {
+  const r = WIN.w / 2 + grow, cx = WIN.x + WIN.w / 2, cy = WIN.y + WIN.w / 2;
+  g.beginPath(); g.moveTo(cx - r, WIN.y + WIN.h + grow); g.lineTo(cx - r, cy); g.arc(cx, cy, r, Math.PI, 0); g.lineTo(cx + r, WIN.y + WIN.h + grow); g.closePath();
+}
+
+// ---------- az állandó rész (egyszer rajzoljuk meg) ----------
+function paintWall(g, rnd) {
+  box(g, 0, 0, TW, FLOOR, '#1c1826');
+  for (let row = 0, y = 0; y < FLOOR; row++, y += 10) {
+    for (let x = row % 2 ? -9 : 0; x < TW; x += 19) {
+      const c = ['#3a3346', '#403849', '#352f42', '#453c50'][Math.floor(rnd() * 4)];
+      box(g, x + 1, y + 1, 17, 8, c);
+      box(g, x + 1, y + 1, 17, 1, '#544a62');
+      for (let i = 0; i < 5; i++) dot(g, x + 2 + rnd() * 15, y + 2 + rnd() * 6, rnd() < .5 ? '#2c2637' : '#4d445a');
+      if (rnd() < .06) line(g, x + 4, y + 2, x + 4 + rnd() * 8, y + 8, '#1c1826');
+    }
+  }
+  // tetőgerendák
+  box(g, 0, 0, TW, 9, '#2a1a14'); box(g, 0, 8, TW, 2, '#140c0a'); box(g, 0, 2, TW, 1, '#4a2e1e');
+  for (const x of [14, 90, 166]) { box(g, x - 4, 0, 9, 15, '#33201a'); box(g, x - 4, 14, 9, 1, '#140c0a'); dot(g, x, 6, '#8a7a6a'); }
+}
+function paintFloor(g, rnd) {
+  box(g, 0, FLOOR, TW, TH - FLOOR, '#2b1b16');
+  for (let y = FLOOR, h = 6; y < TH; y += h, h += 2) {
+    box(g, 0, y, TW, 1, '#140c0a'); box(g, 0, y + 1, TW, 1, '#4a2f22');
+    for (let x = rnd() * 40; x < TW; x += 35 + rnd() * 30) box(g, x, y, 1, h, '#140c0a');
+    for (let i = 0; i < 30; i++) box(g, rnd() * TW, y + 2 + rnd() * (h - 2), 2 + rnd() * 5, 1, '#37231b');
+  }
+  // kerek szőnyeg – itt fog állni az avatár
+  [['#3d0f1c', 38], ['#c8a04a', 35], ['#5c1828', 33], ['#c8a04a', 24], ['#4a1222', 22]].forEach(([c, r]) => {
+    for (let y = -r; y <= r; y += 1) { const w = Math.sqrt(r * r - y * y); box(g, 88 - w, 232 + y * .36, w * 2, 1, c); }
+  });
+  for (let a = 0; a < 16; a++) dot(g, 88 + Math.cos(a / 16 * 2 * Math.PI) * 29, 232 + Math.sin(a / 16 * 2 * Math.PI) * 29 * .36, '#e8c46a');
+}
+function paintWindowFrame(g) {
+  const cx = WIN.x + WIN.w / 2, cy = WIN.y + WIN.w / 2;
+  for (let a = 0; a <= 12; a++) {   // boltív kövei
+    const t = Math.PI + a / 12 * Math.PI;
+    box(g, cx + Math.cos(t) * 37 - 3, cy + Math.sin(t) * 37 - 3, 7, 7, a % 2 ? '#6a6078' : '#5a5168');
+  }
+  for (let y = cy; y < WIN.y + WIN.h; y += 9) for (const x of [WIN.x - 7, WIN.x + WIN.w]) box(g, x, y, 7, 8, (y / 9 & 1) ? '#6a6078' : '#5a5168');
+  box(g, WIN.x - 10, WIN.y + WIN.h, WIN.w + 20, 6, '#766b86'); box(g, WIN.x - 10, WIN.y + WIN.h + 6, WIN.w + 20, 2, '#1c1826');
+  g.save(); windowPath(g); g.globalCompositeOperation = 'destination-out'; g.fill(); g.restore();
+}
+function paintWeb(g, x, y, sx, sy, r) {
+  const c = 'rgba(220,220,235,.45)';
+  const rays = [0, .22, .45, .68, .9, 1].map(k => [Math.cos(k * Math.PI / 2), Math.sin(k * Math.PI / 2)]);
+  rays.forEach(([a, b]) => line(g, x, y, x + sx * a * r, y + sy * b * r, c));
+  for (let d = .3; d <= .95; d += .21) for (let i = 0; i < rays.length - 1; i++) {
+    const [a, b] = rays[i], [e, f] = rays[i + 1], m = d * .86;
+    line(g, x + sx * a * r * d, y + sy * b * r * d, x + sx * (a + e) / 2 * r * m, y + sy * (b + f) / 2 * r * m, c);
+    line(g, x + sx * (a + e) / 2 * r * m, y + sy * (b + f) / 2 * r * m, x + sx * e * r * d, y + sy * f * r * d, c);
+  }
+}
+function paintFireplace(g, rnd) {
+  box(g, 0, 140, 56, 62, '#4e4458');
+  for (let row = 0; row < 8; row++) for (let x = row % 2 ? -5 : 0; x < 56; x += 11) {
+    box(g, x, 140 + row * 8, Math.min(10, 56 - x), 7, ['#655a72', '#5a5066', '#6e627a'][Math.floor(rnd() * 3)]);
+  }
+  box(g, 8, 164, 38, 38, '#0d0809'); box(g, 11, 160, 32, 4, '#0d0809'); box(g, 16, 157, 22, 3, '#0d0809');
+  box(g, 0, 134, 60, 7, '#5a3a26'); box(g, 0, 134, 60, 2, '#80552f'); box(g, 0, 141, 60, 2, '#1c1010');
+  box(g, 0, 200, 62, 6, '#71667f'); box(g, 0, 206, 62, 2, '#1c1826');
+  line(g, 13, 199, 40, 193, '#4a2a18'); line(g, 13, 198, 40, 192, '#6b3f22'); line(g, 14, 193, 41, 199, '#5a331d'); line(g, 14, 192, 41, 198, '#7a4a28');
+  // koponya és könyvek a párkányon
+  disc(g, 13, 128, 5, '#d9d2bd'); box(g, 10, 131, 7, 3, '#d9d2bd'); box(g, 10, 127, 2, 3, '#1c1010'); box(g, 15, 127, 2, 3, '#1c1010'); dot(g, 13, 131, '#1c1010');
+  [['#6b2b2b', 30, 13], ['#2b4a6b', 34, 15], ['#2f5a37', 38, 11]].forEach(([c, x, h]) => { box(g, x, 134 - h, 4, h, c); box(g, x, 137 - h, 4, 1, '#d8b45a'); });
+  // piszkavas
+  line(g, 59, 170, 59, 200, '#171219'); box(g, 57, 168, 5, 2, '#171219');
+}
+const SHELVES = [92, 122, 152];
+// [x, polc, fajta, szín]
+const BOTTLES = [
+  [134, 0, 'round', '#54e07a'], [148, 0, 'tall', '#e8497a'], [160, 0, 'flask', '#4fb8ff'], [172, 0, 'tall', '#c77bff'],
+  [135, 1, 'flask', '#ffb03a'], [149, 1, 'round', '#7a6cff'], [169, 1, 'round', '#ff5b4a'],
+  [133, 2, 'tall', '#38e0d0'], [145, 2, 'tall', '#f2e14c'], [170, 2, 'flask', '#8ee84a'],
+];
+function paintBottle(g, x, base, kind, color) {
+  const glass = '#cfe6f0';
+  if (kind === 'round') { disc(g, x, base - 5, 5, glass); disc(g, x, base - 5, 4, '#2a2438'); box(g, x - 4, base - 5, 9, 4, color); box(g, x - 3, base - 1, 7, 1, color); box(g, x - 1, base - 13, 3, 4, glass); box(g, x - 1, base - 15, 3, 2, '#8a5a32'); dot(g, x - 2, base - 7, '#fff'); }
+  else if (kind === 'tall') { box(g, x - 3, base - 12, 7, 12, glass); box(g, x - 2, base - 11, 5, 10, '#2a2438'); box(g, x - 2, base - 7, 5, 6, color); box(g, x - 1, base - 15, 3, 3, glass); box(g, x - 1, base - 17, 3, 2, '#8a5a32'); dot(g, x - 1, base - 9, '#fff'); }
+  else { for (let i = 0; i < 10; i++) { const w = 1 + Math.floor(i / 2); box(g, x - w, base - 10 + i, w * 2 + 1, 1, i > 4 ? color : '#2a2438'); dot(g, x - w - 1, base - 10 + i, glass); dot(g, x + w + 1, base - 10 + i, glass); } box(g, x - 1, base - 14, 3, 4, glass); box(g, x - 1, base - 16, 3, 2, '#8a5a32'); box(g, x - 5, base, 11, 1, glass); }
+}
+function paintShelves(g) {
+  box(g, 126, 62, 3, 94, '#3b2417');
+  for (const y of SHELVES) {
+    box(g, 126, y, 54, 4, '#6b4328'); box(g, 126, y, 54, 1, '#94643c'); box(g, 126, y + 4, 54, 1, '#140c0a');
+    for (const x of [130, 172]) { line(g, x, y + 5, x + 4, y + 9, '#3b2417'); line(g, x, y + 5, x, y + 10, '#3b2417'); }
+  }
+  BOTTLES.forEach(([x, s, kind, color]) => paintBottle(g, x, SHELVES[s], kind, color));
+  // könyv és kristálygömb a középső polcon, kis koponya alul
+  box(g, 155, 117, 9, 5, '#5a2a66'); box(g, 155, 119, 9, 1, '#d8b45a'); disc(g, 159, 112, 4, '#9fd8ff'); dot(g, 158, 110, '#fff');
+  disc(g, 158, 147, 3, '#d9d2bd'); box(g, 156, 149, 5, 3, '#d9d2bd'); dot(g, 157, 147, '#1c1010'); dot(g, 159, 147, '#1c1010');
+}
+function paintScroll(g, x, y, w) {
+  box(g, x, y, w, 5, '#e6d3a3'); box(g, x, y + 3, w, 2, '#c4ab73');
+  box(g, x - 1, y - 1, 2, 7, '#a8844c'); box(g, x + w - 1, y - 1, 2, 7, '#a8844c'); box(g, x + w / 2 - 1, y, 2, 5, '#9a2f35');
+}
+function paintTable(g) {
+  // lábak és asztallap
+  for (const x of [119, 171]) { box(g, x, 226, 7, 36, '#4a2c1a'); box(g, x, 226, 2, 36, '#6d4327'); box(g, x - 1, 260, 9, 3, '#2a180e'); }
+  box(g, 126, 246, 45, 4, '#3b2314');
+  box(g, 110, 214, 70, 8, '#8a5830'); box(g, 110, 214, 70, 2, '#b07a46'); box(g, 110, 222, 70, 6, '#5c381f'); box(g, 110, 228, 70, 1, '#140c0a');
+  for (const x of [118, 133, 150, 166]) box(g, x, 217, 8, 1, '#6e4526');
+  // tekercsek halomban
+  paintScroll(g, 112, 209, 20); paintScroll(g, 117, 204, 17); paintScroll(g, 114, 199, 13);
+  paintScroll(g, 119, 238, 18); paintScroll(g, 141, 240, 22); paintScroll(g, 128, 233, 15);
+  // kiterített pergamen az asztal szélén
+  box(g, 134, 212, 16, 3, '#efe0b4'); box(g, 136, 215, 12, 11, '#efe0b4'); box(g, 136, 226, 12, 2, '#c4ab73');
+  for (let y = 217; y < 225; y += 2) box(g, 138, y, 7 + (y % 4), 1, '#7a5c38');
+  // háromlábak a lombikokhoz
+  for (const x of [156, 172]) { box(g, x - 6, 201, 13, 1, '#9a96a8'); line(g, x - 5, 202, x - 7, 213, '#6e6a7c'); line(g, x + 5, 202, x + 7, 213, '#6e6a7c'); }
+  paintBottle(g, 156, 201, 'flask', '#4cf0a0'); paintBottle(g, 172, 201, 'round', '#ff6ad0');
+  // tintatartó és toll
+  box(g, 144, 209, 5, 5, '#20243a'); line(g, 146, 208, 150, 196, '#e8e4f0'); line(g, 147, 208, 152, 198, '#b9b4c8');
+}
+function paintStand(g) {   // álló gyertyatartó a kandalló mellett
+  box(g, 66, 172, 2, 36, '#b08a3a'); box(g, 61, 208, 12, 2, '#b08a3a'); box(g, 63, 206, 8, 2, '#d8b45a');
+  box(g, 59, 175, 16, 2, '#b08a3a'); for (const x of [59, 74]) box(g, x, 172, 2, 3, '#b08a3a');
+}
+// gyertyák: [x, a kanóc magassága, a gyertya hossza]
+const CANDLES = [[40, 80, 11], [46, 84, 8], [132, 45, 10], [138, 49, 7], [60, 163, 9], [67, 158, 13], [75, 164, 8], [45, 123, 10], [113, 205, 9]];
+function paintCandles(g) {
+  for (const [x, y] of [[43, 95], [135, 59]]) { box(g, x - 7, y, 15, 3, '#2e2a34'); box(g, x - 1, y + 3, 3, 7, '#2e2a34'); }
+  for (const [x, y, h] of CANDLES) { box(g, x - 1, y + 2, 3, h, '#efe3c2'); box(g, x + 1, y + 2, 1, h, '#c9b88c'); dot(g, x - 1, y + 3, '#fff8e0'); dot(g, x, y + 1, '#3a2a20'); }
+}
+function towerStatic() {
+  const c = document.createElement('canvas'); c.width = TW; c.height = TH;
+  const g = c.getContext('2d'), rnd = towerRandom(4127);
+  paintWall(g, rnd);
+  paintWindowFrame(g);
+  paintFloor(g, rnd);
+  paintFireplace(g, rnd);
+  paintShelves(g);
+  paintStand(g);
+  paintCandles(g);
+  paintTable(g);
+  paintWeb(g, 0, 10, 1, 1, 42); paintWeb(g, 180, 10, -1, 1, 34); paintWeb(g, 126, 97, 1, 1, 9);
+  return c;
+}
+
+// ---------- az ég: a nap és a hold a napszak szerint ----------
+function sunTimes(now) {
+  const doy = (now - new Date(now.getFullYear(), 0, 1)) / 864e5, c = Math.cos(2 * Math.PI * (doy + 10) / 365);
+  const dst = (new Date(now.getFullYear(), 0, 1).getTimezoneOffset() - now.getTimezoneOffset()) / 60;
+  return { rise: 5.9 + 1.55 * c + dst, set: 18.15 - 2.15 * c + dst };
+}
+const mix = (a, b, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.substr(i, 2), 16) * (1 - k) + parseInt(b.substr(i, 2), 16) * k).toString(16).padStart(2, '0')).join('');
+function skyState(now) {
+  const h = now.getHours() + now.getMinutes() / 60, { rise, set } = sunTimes(now);
+  const day = h >= rise && h < set;
+  const way = day ? (h - rise) / (set - rise) : ((h - set + 24) % 24) / (24 - set + rise);   // 0 → 1: keltétől nyugtáig
+  const near = Math.min(Math.abs(h - rise), Math.abs(h - set));   // pirkadat és alkony
+  const dusk = Math.max(0, 1 - near / 1.2);
+  let top = day ? '#4d8fe0' : '#0a0c24', low = day ? '#bfe3ff' : '#26285a';
+  top = mix(top, '#3b2a66', dusk); low = mix(low, '#ff8a4c', dusk);
+  return { day, way, dusk, top, low };
+}
+function paintSky(g, sky, t, now, stars) {
+  g.save(); windowPath(g); g.clip();
+  const bottom = WIN.y + WIN.h;
+  for (let y = WIN.y; y < bottom; y += 4) box(g, WIN.x, y, WIN.w, 4, mix(sky.top, sky.low, (y - WIN.y) / WIN.h));
+  if (!sky.day) for (const [x, y, p] of stars) if ((t * .7 + p) % 3 > .5) dot(g, x, y, (t + p) % 5 < 2 ? '#fff' : '#9aa4d8');
+  // égitest: balról jobbra, ívben
+  const x = WIN.x + 6 + sky.way * (WIN.w - 12), y = bottom - 30 - Math.sin(sky.way * Math.PI) * 46;
+  if (sky.day) {
+    disc(g, x, y, 10, mix(sky.top, '#ffe27a', .3)); disc(g, x, y, 7, sky.dusk > .4 ? '#ff9a3c' : '#ffd84a'); disc(g, x - 1, y - 1, 4, sky.dusk > .4 ? '#ffc56a' : '#fff3b0');
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + t * .4; dot(g, x + Math.cos(a) * 12, y + Math.sin(a) * 12, '#ffe27a'); }
+  } else {
+    disc(g, x, y, 11, mix(sky.top, '#cfd8ff', .18)); disc(g, x, y, 8, '#e9ecff');
+    // valódi holdfázis: a sötét rész takarása
+    const age = (((+now - Date.UTC(2000, 0, 6, 18, 14)) / 864e5) % 29.5306) / 29.5306;
+    for (let dy = -8; dy <= 8; dy++) {
+      const w = Math.floor(Math.sqrt(64 - dy * dy + 6)), edge = Math.cos(2 * Math.PI * age) * w;
+      for (let dx = -w; dx <= w; dx++) {
+        const lit = age < .5 ? dx >= edge : dx <= -edge;
+        if (!lit) dot(g, Math.round(x) + dx, Math.round(y) + dy, '#2c3060');
+      }
+    }
+    dot(g, x + 3, y - 2, '#b9bfe0'); dot(g, x + 4, y + 3, '#b9bfe0'); dot(g, x + 1, y + 1, '#b9bfe0');
+  }
+  // felhők
+  for (const [speed, cy, o] of [[2.2, 52, 0], [1.3, 76, 60]]) {
+    const cx = WIN.x - 20 + ((t * speed + o) % (WIN.w + 40)), c = sky.day ? mix(sky.low, '#ffffff', .75) : '#3a3f72';
+    box(g, cx - 9, cy, 18, 3, c); box(g, cx - 5, cy - 2, 9, 2, c); box(g, cx - 12, cy + 2, 14, 2, c);
+  }
+  // távoli dombok és kastély
+  const hill = sky.day ? '#46704f' : '#111433', far = sky.day ? '#6f8fa8' : '#1a1d45';
+  for (let i = 0; i < WIN.w; i++) box(g, WIN.x + i, 100 + Math.sin(i / 11) * 6, 1, 30, far);
+  box(g, 96, 86, 16, 18, far); box(g, 94, 78, 5, 26, far); box(g, 110, 82, 5, 22, far); line(g, 94, 77, 96, 72, far); line(g, 96, 72, 98, 77, far);
+  for (let i = 0; i < 5; i++) box(g, 96 + i * 4, 84, 2, 2, far);
+  if (!sky.day) { dot(g, 101, 91, '#ffcf5a'); dot(g, 96, 84, '#ffcf5a'); dot(g, 107, 95, '#ffcf5a'); }
+  for (let i = 0; i < WIN.w; i++) box(g, WIN.x + i, 110 + Math.sin(i / 8 + 2) * 4, 1, 20, hill);
+  // denevérek
+  if (!sky.day || sky.dusk > 0) for (const [o, y0] of [[0, 62], [23, 84]]) {
+    const p = (t * 14 + o * 6) % 260;
+    if (p > WIN.w + 20) continue;
+    const bx = WIN.x + WIN.w + 10 - p, by = y0 + Math.sin(t * 3 + o) * 4, up = Math.floor(t * 7 + o) % 2;
+    box(g, bx - 1, by, 3, 2, '#05040a');
+    line(g, bx - 1, by, bx - 5, by + (up ? -2 : 2), '#05040a'); line(g, bx + 1, by, bx + 5, by + (up ? -2 : 2), '#05040a');
+  }
+  g.restore();
+}
+function paintLattice(g) {   // ólomkeret az ablakon
+  g.save(); windowPath(g); g.clip();
+  box(g, WIN.x + WIN.w / 2 - 1, WIN.y, 3, WIN.h, '#2a1c18'); box(g, WIN.x, WIN.y + 34, WIN.w, 3, '#2a1c18'); box(g, WIN.x, WIN.y + 65, WIN.w, 2, '#2a1c18');
+  g.restore();
+}
+
+// ---------- mozgó részek ----------
+function glow(g, x, y, r, color, alpha) {
+  const f = g.createRadialGradient(x, y, 0, x, y, r);
+  f.addColorStop(0, color); f.addColorStop(1, 'rgba(0,0,0,0)');
+  g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = alpha; g.fillStyle = f; g.fillRect(x - r, y - r, r * 2, r * 2); g.restore();
+}
+function flame(g, x, y, t, seed) {
+  const f = Math.floor(t * 9 + seed * 7) % 4, sway = [0, 1, 0, -1][f], tall = 5 + [0, 1, 2, 1][f];
+  box(g, x - 1, y - 2, 3, 3, '#ff9a2e'); box(g, x, y - tall + 2, 1, tall - 2, '#ffb23c'); dot(g, x + sway, y - tall + 1, '#ff7a1e'); box(g, x, y - 2, 1, 2, '#fff2a8');
+}
+function paintFire(g, t) {
+  const step = Math.floor(t * 11);
+  for (const [layer, color, tall] of [[0, '#c2301c', 24], [1, '#ff7a1e', 18], [2, '#ffc53c', 12], [3, '#fff2a8', 6]]) {
+    for (let x = 14 + layer * 3; x <= 40 - layer * 3; x++) {
+      const n = Math.abs(Math.sin(x * 12.9898 + step * (3.3 + layer) + layer * 7) * 43758.5453) % 1;
+      const h = tall * (.55 + .45 * n) * (1 - Math.abs(x - 27) / 22);
+      box(g, x, 196 - h, 1, h, color);
+    }
+  }
+  for (let i = 0; i < 7; i++) {   // szikrák
+    const p = (t * (.5 + i * .07) + i * .37) % 1;
+    dot(g, 17 + i * 3 + Math.sin(t * 3 + i) * 3, 188 - p * 30, p < .6 ? '#ffb23c' : '#c2301c');
+  }
+}
+function paintBubbles(g, t) {
+  // polcon: apró buborékok a folyadékban
+  BOTTLES.forEach(([x, s, kind, color], n) => {
+    const base = SHELVES[s], tall = kind === 'tall' ? 6 : 4;
+    for (let i = 0; i < 2; i++) { const p = (t * (.6 + (n % 3) * .2) + i * .5 + n * .13) % 1; dot(g, x - 1 + ((n + i * 2) % 3), base - 2 - p * tall, mix(color, '#ffffff', .75)); }
+    glow(g, x, base - 5, 9, color, .16 + .1 * Math.sin(t * 1.6 + n * 2));
+  });
+  // lombikok a láng fölött
+  [[156, '#4cf0a0', 0], [172, '#ff6ad0', .4]].forEach(([x, color, o]) => {
+    flame(g, x, 212, t * 1.4, o + 1); glow(g, x, 209, 11, '#ff8a2e', .45);
+    for (let i = 0; i < 4; i++) { const p = (t * 1.3 + i * .25 + o) % 1; dot(g, x - 2 + ((i * 3) % 5), 199 - p * 6, mix(color, '#ffffff', .65)); }
+    for (let i = 0; i < 6; i++) {   // felszálló színes buborékok
+      const p = (t * .35 + i / 6 + o) % 1, bx = x + Math.sin(p * 9 + i) * (1 + p * 4), by = 184 - p * 34, r = i % 3 ? 1 : 2;
+      g.globalAlpha = 1 - p;
+      if (r === 2) { box(g, bx - 1, by - 1, 3, 3, color); dot(g, bx - 1, by - 1, '#fff'); } else box(g, bx, by, 2, 2, mix(color, '#ffffff', .25));
+      g.globalAlpha = 1;
+    }
+    glow(g, x, 195, 16, color, .3);
+  });
+  glow(g, 159, 112, 12, '#9fd8ff', .25 + .2 * Math.sin(t * 2));   // kristálygömb
+}
+function paintSpider(g, x, y, t, moving) {
+  const k = moving ? Math.floor(t * 8) % 2 : 0;
+  for (let i = 0; i < 4; i++) for (const s of [-1, 1]) {
+    const up = (i + k) % 2;
+    line(g, x + s, y - 1 + i, x + s * 4, y - 3 + i * 2 - up, '#08060c'); dot(g, x + s * 5, y - 2 + i * 2 - up, '#08060c');
+  }
+  disc(g, x, y + 2, 2, '#08060c'); box(g, x - 1, y - 2, 3, 3, '#08060c'); dot(g, x - 1, y - 2, '#ff3b30'); dot(g, x + 1, y - 2, '#ff3b30');
+}
+// a falon mászó pók útja: megáll, majd továbbindul
+const CRAWL = [[10, 52], [28, 62], [20, 90], [8, 108], [30, 116], [24, 72]];
+function paintSpiders(g, t) {
+  const leg = 3.2, i = Math.floor(t / leg) % CRAWL.length, p = Math.min(1, (t % leg) / 1.9);
+  const [ax, ay] = CRAWL[i], [bx, by] = CRAWL[(i + 1) % CRAWL.length];
+  paintSpider(g, Math.round(ax + (bx - ax) * p), Math.round(ay + (by - ay) * p), t, p < 1);
+  const y = Math.round(34 + Math.sin(t * .7) * 14);   // a másik a fonalán leng
+  line(g, 160, 12, 160, y - 2, 'rgba(220,220,235,.55)'); paintSpider(g, 160, y, t * .5, true);
+}
+function paintGhost(g, t) {
+  const p = (t + 16) % 22;   // időnként átlebeg a szobán
+  if (p > 9) return;
+  const x = Math.round(-14 + p / 9 * 208), y = Math.round(126 + Math.sin(t * 2) * 5), a = .34 * Math.min(1, p, 9 - p);
+  g.save(); g.globalAlpha = a;
+  disc(g, x, y, 8, '#dfe9ff'); box(g, x - 8, y, 17, 12, '#dfe9ff');
+  for (let i = 0; i < 17; i++) box(g, x - 8 + i, y + 12, 1, 2 + Math.round(2 * Math.sin(i * 1.1 + t * 5)), '#dfe9ff');
+  g.globalAlpha = a * 2.4; box(g, x - 1, y - 2, 2, 3, '#141230'); box(g, x + 4, y - 2, 2, 3, '#141230'); box(g, x + 1, y + 4, 3, 3, '#141230');
+  g.restore();
+}
+function paintTower(g, base, t, now, stars) {
+  g.clearRect(0, 0, TW, TH);
+  const sky = skyState(now);
+  paintSky(g, sky, t, now, stars);
+  g.drawImage(base, 0, 0);
+  paintLattice(g);
+  // félhomály: nappal világosabb, éjjel sötétebb
+  box(g, 0, 0, TW, TH, sky.day ? 'rgba(14,8,30,.16)' : 'rgba(8,6,28,.38)');
+  g.save(); windowPath(g); g.clip(); paintSky(g, sky, t, now, stars); g.restore(); paintLattice(g);
+  // az ablakon beeső fény
+  g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = sky.day ? (sky.dusk > .4 ? 'rgba(255,140,80,.09)' : 'rgba(255,236,170,.08)') : 'rgba(120,150,255,.07)';
+  g.beginPath(); g.moveTo(WIN.x, WIN.y + WIN.h + 6); g.lineTo(WIN.x + WIN.w, WIN.y + WIN.h + 6); g.lineTo(130, 252); g.lineTo(40, 252); g.closePath(); g.fill(); g.restore();
+  paintFire(g, t);
+  glow(g, 27, 185, 62 + Math.sin(t * 9) * 3, '#ff7a1e', .34 + .05 * Math.sin(t * 13));
+  CANDLES.forEach(([x, y], i) => { glow(g, x, y - 3, 15 + Math.sin(t * 8 + i * 2), '#ffb23c', .36); flame(g, x, y, t, i * .37); });
+  paintBubbles(g, t);
+  paintSpiders(g, t);
+  // szempár a gerendák sötétjében
+  if (t % 7 < 5 && (t % 2.3) > .15) { for (const x of [118, 122]) dot(g, x, 16, '#c8ff5a'); }
+  paintGhost(g, t);
+}
+// a jelenet beillesztése: addig mozog, amíg az oldalon van
+function towerScene() {
+  const canvas = document.createElement('canvas');
+  canvas.width = TW; canvas.height = TH; canvas.className = 'tower';
+  canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', 'Középkori mágustorony szobája');
+  const g = canvas.getContext('2d'), base = towerStatic(), rnd = towerRandom(99);
+  const stars = Array.from({ length: 34 }, () => [WIN.x + Math.floor(rnd() * WIN.w), WIN.y + Math.floor(rnd() * 58), rnd() * 6]);
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, start = performance.now();
+  let last = -1e9, shown = false;
+  const tick = ms => {
+    if (canvas.isConnected) shown = true; else if (shown) return;
+    if (ms - last >= (calm ? 60000 : 83)) { last = ms; paintTower(g, base, (ms - start) / 1000, new Date(), stars); }
+    requestAnimationFrame(tick);
+  };
+  paintTower(g, base, 0, new Date(), stars);
+  requestAnimationFrame(tick);
+  return canvas;
+}
