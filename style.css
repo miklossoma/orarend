@@ -169,6 +169,13 @@ dialog.wallet::backdrop{background:#080403d9}
 .coinpop{font-size:1.15rem;font-weight:700;color:#ffd766;text-shadow:0 1px 2px #000,0 0 3px #000;animation:coinpop 1s ease-out forwards}
 @keyframes coinpop{0%{transform:translate(-50%,0) scale(.6);opacity:0}20%{opacity:1;transform:translate(-50%,-14px) scale(1.15)}100%{transform:translate(-50%,-50px);opacity:0}}
 .purse.float{position:fixed;top:calc(16px + env(safe-area-inset-top));right:14px;transform:none;z-index:40}
+.payline{display:flex;justify-content:flex-end;align-items:center;gap:2px;line-height:0}
+:where(.haspay){position:relative}
+.haspay>.payline{position:absolute;right:6px;top:6px;pointer-events:none}
+.haspay>.body>strong{padding-right:40px}
+.grid-week .haspay>.body>strong{padding-right:0}
+.grid-week .haspay>.payline{top:9px;right:5px}
+.halfcoin{display:inline-block;width:5.5px;overflow:hidden}.halfcoin svg{max-width:none}
 .wallet h2{margin:0;text-align:center;font:700 2rem/1.1 GrenzeGotisch,Georgia,serif;color:#ffd766;text-shadow:0 3px 0 #000}
 .wallet h3{margin:14px 0 6px;font:700 1.35rem GrenzeGotisch,Georgia,serif;color:#ffd766;border-bottom:2px solid #6e4526;padding-bottom:3px}
 .wallet p.empty{color:#c4a97a;font-size:1.05rem;text-align:center;margin:6px 0 0}

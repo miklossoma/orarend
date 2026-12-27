@@ -354,6 +354,7 @@ function showDetail(e) {
   for (const [label, value] of [['Időpont', `${fmt(e.date,{month:'long',day:'numeric',weekday:'long'})}, ${timeText(e)}`], ['Típus', e.type],
     ['Helyszín', e.place], ['Oktató', e.teachers.join(', ')], ['Csoport', groupText(e)], ['Nyelv', teacher ? langOf(e) : e.lang]])
     if (value) { const p = el('p'); p.append(el('span','label',label+': '), value); d.append(p); }
+  const worth = payLine(e); if (worth) d.append(worth);
   const won = achLine(e); if (won) d.append(won);
   if (!teacher && achIndex(e.title) >= 0 && e.date === iso(new Date())) { const b = scanButton(); b.addEventListener('click', () => d.close()); d.append(b); }
   if (e.link) { const l = el('a', 'link', 'Csatlakozás (Zoom)'); l.href = e.link; l.target = '_blank'; l.rel = 'noopener'; d.append(l); }
@@ -676,6 +677,7 @@ function item(e, cls) {
   if (materialsFor(e.title).length) body.append(materialButton(e.title));
   if (teacher && !e.allDay) body.append(qrButton(e));
   const cam = cameraIcon(e); if (cam) b.append(cam);
+  const worth = payLine(e); if (worth) { b.classList.add('haspay'); b.append(worth); }
   b.onclick = () => showDetail(e);
   return b;
 }

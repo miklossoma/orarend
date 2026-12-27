@@ -263,14 +263,25 @@ function walletState(who) {
   return { claimed: w.claimed || {}, held: w.held || {} };
 }
 function saveWallet(who, state) { const all = readJson(WALLET_STORE); all[who] = state; store.set(WALLET_STORE, JSON.stringify(all)); }
+// az óra díja az aktuális oktatónak (tizedtallérban); a tesztórák csak a próbaoktatónak fizetnek
+const lessonPay = e => e.demo && isTest(teacher.name) ? 5 : LESSON_PAY[achKey(isTest(teacher.name) ? e.title.replace(/^Teszt – /, '') : e.title)] || 0;
+// az óra mellett annyi tallér, amennyit ér (a fél tallér fél érme)
+function payLine(e) {
+  const pay = teacher ? lessonPay(e) : 0;
+  if (!pay) return null;
+  const line = el('span', 'payline');
+  for (let i = 0; i < Math.floor(pay / 10); i++) line.append(coin(11));
+  if (pay % 10) { const half = el('span', 'halfcoin'); half.append(coin(11)); line.append(half); }
+  line.setAttribute('role', 'img'); line.setAttribute('aria-label', `${thaler(pay)} arany tallér`); line.title = line.getAttribute('aria-label');
+  return line;
+}
 // a saját órarend már véget ért órái (a tesztórák nem számítanak); elmentjük, hogy a következő blokkban is megmaradjanak
 function recordHeld() {
   if (!teacher) return;
   const state = walletState(teacher.name), now = Date.now();
   let changed = false;
   for (const e of myEvents()) {
-    const title = isTest(teacher.name) ? e.title.replace(/^Teszt – /, '') : e.title;
-    const pay = LESSON_PAY[achKey(title)], key = `${e.date}|${e.start}|${e.title}`;
+    const pay = lessonPay(e), key = `${e.date}|${e.start}|${e.title}`;
     if (!pay || key in state.held || !(new Date(`${e.date}T${e.end}:00`).getTime() <= now)) continue;
     state.held[key] = pay; changed = true;
   }
