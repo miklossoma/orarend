@@ -148,6 +148,7 @@ function towerStatic() {
   paintStand(g);
   paintCandles(g);
   paintTable(g);
+  paintDoor(g);
   paintWeb(g, 0, 10, 1, 1, 42); paintWeb(g, 180, 10, -1, 1, 34); paintWeb(g, 126, 97, 1, 1, 9);
   return c;
 }
@@ -564,7 +565,7 @@ function shopScene() {
   canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', 'Középkori bolt fapolcokkal');
   const base = document.createElement('canvas'); base.width = TW; base.height = SHOP_H;
   const b = base.getContext('2d'), rnd = towerRandom(811), g = canvas.getContext('2d');
-  paintShopRoom(b, rnd); paintShopShelves(b, rnd);
+  paintShopRoom(b, rnd); paintShopShelves(b, rnd); paintWares(b);
   b.save(); b.translate(0, SHOP_DROP); paintShopProps(b, rnd); b.restore();
   paintWeb(b, 180, 11, -1, 1, 24);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, start = performance.now();
@@ -898,7 +899,7 @@ const ITEMS = {
   fejsze: { slot:'fegyver', type:'kard', dmg:2, name:'Fejsze', price:1.5, b:{ hp:1, armor:1 }, shape:'axe', color:'#a8aebe', light:'#e8ecf8', dark:'#5c6076' },
   rovidkard: { slot:'fegyver', type:'kard', dmg:2, name:'Rövid kard', price:1, b:{  }, shape:'short', color:'#d0d4e0', light:'#ffffff', dark:'#8a6a40' },
   darda: { slot:'fegyver', type:'kard', two:true, dmg:3, name:'Dárda', price:2, b:{ armor:1, str:1 }, shape:'spear', color:'#c8ccda', light:'#ffffff', dark:'#c0303a' },
-  szekerce: { slot:'fegyver', type:'kard', dmg:3, name:'Kétkezes szekerce', price:1.5, b:{ str:1 }, shape:'battleaxe', color:'#9aa0b4', light:'#dfe4f4', dark:'#4c5066' },
+  szekerce: { slot:'fegyver', type:'kard', two:true, dmg:3, name:'Kétkezes szekerce', price:1.5, b:{ str:1 }, shape:'battleaxe', color:'#9aa0b4', light:'#dfe4f4', dark:'#4c5066' },
   pajzs: { slot:'pajzs', name:'Címeres pajzs', price:1.5, b:{ armor:5 }, shape:'heraldic', color:'#2b4a8b', light:'#c8ccda', dark:'#ffd766' },
   keresztes: { slot:'pajzs', name:'Keresztes pajzs', price:1.5, b:{ hp:2, armor:4 }, shape:'cross', color:'#e8e4d8', light:'#9aa0b4', dark:'#c0283a' },
   pottyos: { slot:'pajzs', name:'Vörös pöttyös pajzs', price:1.5, b:{ mana:2, armor:2, int:1, str:1 }, shape:'dots', color:'#c8283a', light:'#ffffff', dark:'#7a1420' },
@@ -911,7 +912,7 @@ function heroOf(who) {
   saved.fegyver ||= saved.kard || saved.bot;   // a korábbi külön kard- és bothely
   for (const slot of Object.keys(SLOTS)) if (ITEMS[saved[slot]]?.slot === slotKind(slot)) gear[slot] = saved[slot];
   if (ITEMS[gear.fegyver]?.two) delete gear.pajzs;
-  return { owned: h.owned || [], gear, xp: h.xp || 0 };
+  return { owned: [...new Set([...(h.owned || []), ...bought(who).filter(id => ITEMS[id])])], gear, xp: heroXp(who) };
 }
 // felvétel: kétkezes fegyver mellől lekerül a pajzs, és mellé nem is vehető fel; a gyűrű a szabad helyre kerül
 const blocked = (gear, id) => ITEMS[id].slot === 'pajzs' && !!ITEMS[gear.fegyver]?.two;
@@ -922,17 +923,18 @@ function equip(gear, id) {
   gear[slot] = id;
   if (it.two) delete gear.pajzs;
 }
-function saveHero(who, hero) { const all = readJson(HERO_STORE); all[who] = hero; store.set(HERO_STORE, JSON.stringify(all)); }
+function saveHero(who, hero) { const all = readJson(HERO_STORE), kept = all[who] || {}; all[who] = { test: kept.test, owned: hero.owned.filter(id => !bought(who).includes(id)), gear: hero.gear }; store.set(HERO_STORE, JSON.stringify(all)); }
 function heroStats(who) {
   const hero = heroOf(who), level = LEVELS.filter(x => hero.xp >= x).length, up = level - 1;
-  const base = { hp: 20 + 5 * up, mana: 5 + 2 * up, armor: 1, int: 1 + up, str: 1 + up }, bonus = {};
+  const points = heroPoints(who), free = Math.max(0, 2 * up - points.str - points.int);
+  const base = { hp: 20 + 5 * up, mana: 5 + 2 * up, armor: 1, int: 1 + points.int, str: 1 + points.str }, bonus = {};
   for (const id of Object.values(hero.gear)) for (const [k, v] of Object.entries(ITEMS[id]?.b || {})) bonus[k] = (bonus[k] || 0) + v;
   const total = {};
   for (const k of Object.keys(base)) total[k] = Math.max(k === 'hp' ? 1 : 0, base[k] + (bonus[k] || 0));
   // egy ütés sebzése: kardnál (és puszta kézzel) az erő, varázsbotnál az intelligencia adódik a fegyverhez
   const weapon = ITEMS[hero.gear.fegyver];
   total.dmg = (weapon?.dmg || 0) + (weapon?.type === 'bot' ? total.int : total.str);
-  return { hero, level, base, bonus, total };
+  return { hero, level, base, bonus, total, free };
 }
 const signed = v => v > 0 ? `+${v}` : `−${-v}`;
 const itemText = it => [...(it.dmg ? [`sebzés ${it.dmg}`] : []), ...Object.entries(it.b).map(([k, v]) => `${signed(v)} ${STATS[k].toLowerCase()}`)].join(', ');
@@ -1031,7 +1033,10 @@ function heroLinks(who, chosen) {
   chest.type = 'button'; chest.className = 'chesthit'; chest.setAttribute('aria-label', 'Láda megnyitása');
   painting.onclick = () => openHero(who, chosen(), painting, draw);
   chest.onclick = () => openChest(who, painting, draw);
-  return [painting, chest];
+  const door = document.createElement('button');
+  door.type = 'button'; door.className = 'doorhit'; door.setAttribute('aria-label', 'Ajtó: harc');
+  door.onclick = () => openBattle(who, chosen());
+  return [painting, chest, door];
 }
 // a láda tartalma: ami megvan, de nincs rajtad; koppintásra felveszed
 function chestBox(who, change) {
@@ -1091,7 +1096,7 @@ function openHero(who, kind, painting, redraw) {
     return b;
   };
   const fill_ = () => {
-    const { hero, level, bonus, total } = heroStats(who);
+    const { hero, level, bonus, total, free } = heroStats(who);
     const next = LEVELS[level], xp = el('div', 'xp'), fill = el('span');
     fill.style.width = `${next ? Math.round((hero.xp - LEVELS[level - 1]) / (next - LEVELS[level - 1]) * 100) : 100}%`;
     xp.append(fill, el('b', '', next ? `${hero.xp} / ${next} XP` : `${hero.xp} XP · legmagasabb szint`));
@@ -1102,6 +1107,15 @@ function openHero(who, kind, painting, redraw) {
       stats.append(el('dt', '', label), dd);
     }
     stats.append(el('dt', '', 'Sebzés'), el('dd', '', String(total.dmg)));
+    const spend = el('div', 'points');
+    if (free) {
+      spend.append(el('p', '', `Elosztható pont: ${free}`));
+      for (const [code, label] of [[1, '+1 erő'], [2, '+1 intelligencia']]) {
+        const b = el('button', 'primary', label); b.type = 'button';
+        b.onclick = () => { if (!confirm(`${label}? Később nem módosítható.`)) return; const p = heroPoints(who); record(who, `pont|${p.str + p.int + 1}`, code); sheet.draw(); redraw(); };
+        spend.append(b);
+      }
+    }
     const doll = el('div', 'doll'), ns = 'http://www.w3.org/2000/svg', lines = document.createElementNS(ns, 'svg');
     lines.setAttribute('viewBox', '0 0 300 340'); lines.setAttribute('aria-hidden', 'true');
     for (const [x, y, px, py] of Object.values(SPOTS)) {
@@ -1111,7 +1125,7 @@ function openHero(who, kind, painting, redraw) {
       lines.append(line_, end);
     }
     doll.append(portrait, lines, ...Object.keys(SLOTS).map(slotButton));
-    return [el('h2', '', 'Karakterlap'), el('p', 'heroname', `${who} · ${WIZARDS[kind].label} · ${level}. szint`), xp, stats,
+    return [el('h2', '', 'Karakterlap'), el('p', 'heroname', `${who} · ${WIZARDS[kind].label} · ${level}. szint`), xp, stats, spend,
       el('h3', '', 'Felszerelés'), doll, el('h3', '', 'Láda'), chestBox(who, change)];
   };
   sheet = heroDialog(painting, fill_);

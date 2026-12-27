@@ -218,7 +218,9 @@ function drawAchPage() {
   if ($('list').querySelector('canvas.tower')) return;
   const back = el('button', 'achback', '‹ Vissza');
   back.onclick = () => openAchPage('');
-  $('list').replaceChildren(back, achPage === 'avatar' ? avatarPage(teacher.name) : shopScene());
+  $('list').replaceChildren(back, achPage === 'avatar' ? avatarPage(teacher.name) : shopPage(teacher.name));
+  // a más eszközön vett tárgyak és győzelmek
+  syncWallet(teacher.name).then(changed => { if (changed && achPage && !document.querySelector('dialog[open]')) document.querySelectorAll('.purse').forEach(p => p.update()); });
 }
 
 // ---------- próbaoktató: kitalált adatokkal, csak ezen az eszközön; TEST_UNTIL után magától eltűnik ----------
@@ -242,8 +244,17 @@ function resetTest() {
   const seen = readJson(SEEN_STORE); delete seen[TEST_TEACHER]; store.set(SEEN_STORE, JSON.stringify(seen));
   giveTestItems();
 }
-// a próbaoktató ládájában minden tárgy benne van
-const giveTestItems = () => saveHero(TEST_TEACHER, { owned: Object.keys(ITEMS), gear: { kopeny: 'biborK', fegyver: 'holdbot' }, xp: 0 });
+// a próbaoktató ládájában majdnem minden benne van (helyenként a legdrágább még megvehető), van bájitala és vásárolni való pénze
+function giveTestItems() {
+  const unsold = new Set(Object.values(ITEMS).map(it => it.slot).map(slot => Object.keys(ITEMS).filter(id => ITEMS[id].slot === slot).sort((a, b) => ITEMS[b].price - ITEMS[a].price)[0]));
+  const state = walletState(TEST_TEACHER), today = iso(new Date());
+  state.held[`${today}|00:00|Próba kezdőpénz`] = 1000;
+  Object.keys(POTIONS).filter(id => POTIONS[id].size < 2).forEach(id => { for (let i = 0; i < 3; i++) state.held[`vet|${today}|00:00|${id}|proba${i}`] = 0; });
+  saveWallet(TEST_TEACHER, state);
+  const all = readJson(HERO_STORE);
+  all[TEST_TEACHER] = { test: 2, owned: Object.keys(ITEMS).filter(id => !unsold.has(id)), gear: { kopeny: 'biborK', fegyver: 'holdbot' } };
+  store.set(HERO_STORE, JSON.stringify(all));
+}
 // lejárat után minden helyi adata törlődik
 function purgeTest() {
   if (testAlive()) return;
@@ -282,7 +293,7 @@ function payLine(e) {
 function recordHeld() {
   if (!teacher) return;
   // aki már a láda elkészülte előtt T. Tesztként volt belépve, az is megkapja a próbatárgyakat
-  if (isTest(teacher.name) && Object.keys(ITEMS).some(id => !heroOf(teacher.name).owned.includes(id))) giveTestItems();
+  if (isTest(teacher.name) && readJson(HERO_STORE)[TEST_TEACHER]?.test !== 2) resetTest();
   const state = walletState(teacher.name), now = Date.now();
   let changed = false;
   for (const e of myEvents()) {
@@ -419,13 +430,17 @@ function shinyCoin(size) {
 // minden mozgás: { date, start, amount (bevétel +, kiadás −, tizedtallér), text, note } – a vásárlások is ide kerülnek majd
 function walletMoves(who) {
   const { claimed, held } = walletState(who);
-  const lessons = Object.entries(held).map(([key, amount]) => {
+  const lessons = Object.entries(held).filter(([key]) => !isLedger(key)).map(([key, amount]) => {
     const [date, start, ...title] = key.split('|');
     return { date, start, amount, text: title.join('|'), note: 'megtartott óra' };
   });
   // achievmentfajtánként egy sor
   const awards = Object.entries(claimed).filter(([name]) => ACH_PAY[name]).map(([name, { n, at }]) => ({ date: at.slice(0, 10), start: at.slice(11), amount: n * ACH_PAY[name], text: name, note: `beváltva ${n}×` }));
-  return [...lessons, ...awards].sort((a, b) => `${b.date} ${b.start}`.localeCompare(`${a.date} ${a.start}`));
+  const spent = Object.entries(held).filter(([key, amount]) => key.startsWith('vet|') && amount > 0).map(([key, amount]) => {
+    const [, date, start, id] = key.split('|');
+    return { date, start, amount: -amount, text: (ITEMS[id] || POTIONS[id])?.name || id, note: 'vásárlás a Shopban' };
+  });
+  return [...lessons, ...awards, ...spent].sort((a, b) => `${b.date} ${b.start}`.localeCompare(`${a.date} ${a.start}`));
 }
 const walletSum = moves => moves.reduce((s, m) => s + m.amount, 0);
 function purseButton(who, empty) {
@@ -503,7 +518,7 @@ function openWallet(who) {
   close.onclick = () => d.close();
   d.onclick = ev => { if (ev.target === d) d.close(); };
   d.onclose = () => d.remove();
-  d.append(el('h2', '', 'Pénztárca'), total, el('p', 'empty', 'Megtartott órákért és beváltott elismerésekért.'), el('h3', '', 'Pénzmozgások'), search, list, close);
+  d.append(el('h2', '', 'Pénztárca'), total, el('p', 'empty', 'Megtartott órákért és beváltott elismerésekért jár; a Shopban költheted el.'), el('h3', '', 'Pénzmozgások'), search, list, close);
   d.style.backgroundImage = `url(${walletWall()})`;
   d.style.borderImageSource = `url(${walletFrame()})`;
   document.body.append(d);

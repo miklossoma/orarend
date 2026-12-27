@@ -1,0 +1,519 @@
+// Harc és bolt: főkönyv (vásárlás, bájital, győzelem, pontok), szörnyek, harcmezők.
+// A főkönyv a pénztárca "held" bejegyzései közé kerül, így a meglévő Google-szkripttel eszközök között is összevezetődik.
+
+// ---------- főkönyv: 'vet|dátum|óra:perc|tárgy|egyedi' = ár · 'ital|bájital|egyedi' = 1 · 'harc|dátum|szörny|egyedi' = XP · 'pont|n' = 1 erő, 2 intelligencia ----------
+const LEDGER = ['vet|', 'ital|', 'harc|', 'pont|'];
+const isLedger = key => LEDGER.some(p => key.startsWith(p));
+const uid = () => Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
+const ledger = (who, kind) => Object.entries(walletState(who).held).filter(([k]) => k.startsWith(kind + '|')).map(([k, v]) => [k.split('|'), v]);
+function record(who, key, value) {
+  const state = walletState(who); state.held[key] = value; saveWallet(who, state); syncSoon(who);
+}
+const balance = who => walletSum(walletMoves(who));
+const bought = who => ledger(who, 'vet').map(([p]) => p[3]);
+const heroXp = who => ledger(who, 'harc').reduce((s, [, v]) => s + v, 0);
+const heroPoints = who => ledger(who, 'pont').reduce((p, [, v]) => { p[v === 2 ? 'int' : 'str']++; return p; }, { str: 0, int: 0 });
+const potionCount = (who, id) => bought(who).filter(x => x === id).length - ledger(who, 'ital').filter(([p]) => p[1] === id).length;
+const wonToday = who => ledger(who, 'harc').some(([p]) => p[1] === iso(new Date()));
+const beaten = who => new Set(ledger(who, 'harc').map(([p]) => p[2]));
+function buy(who, id, price) {
+  if (balance(who) < price) return false;
+  const now = new Date();
+  record(who, `vet|${iso(now)}|${now.toTimeString().slice(0, 5)}|${id}|${uid()}`, price);
+  return true;
+}
+
+// ---------- bájitalok (ár tizedtallérban) ----------
+const POTION_KINDS = {
+  hp:    { name: 'Életerő', color: '#e8364a', text: v => `${v} életerőt tölt vissza` },
+  mana:  { name: 'Manna', color: '#3a8cf0', text: v => `${v} mannát tölt vissza` },
+  str:   { name: 'Erő', color: '#f08a1c', text: v => `+${v} erő a csata végéig` },
+  int:   { name: 'Intelligencia', color: '#9a4ce0', text: v => `+${v} intelligencia a csata végéig` },
+  armor: { name: 'Páncél', color: '#8a9ab0', text: v => `+${v} páncélzat a csata végéig` },
+};
+const POTIONS = {};
+for (const [kind, values, prices] of [
+  ['hp', [10, 25, 50], [3, 6, 10]], ['mana', [5, 12, 25], [3, 5, 9]],
+  ['str', [2, 4, 7], [4, 8, 13]], ['int', [2, 4, 7], [4, 8, 13]], ['armor', [3, 6, 10], [4, 8, 13]],
+]) values.forEach((v, i) => { POTIONS[`bj_${kind}${i + 1}`] = { kind, size: i, value: v, price: prices[i], name: `${['Kis', 'Közepes', 'Nagy'][i]} ${POTION_KINDS[kind].name.toLowerCase()} bájital` }; });
+
+// 18×18-as üvegcse: a méret a palack formáját, a fajta a folyadék színét adja
+function paintPotion(g, id) {
+  const p = POTIONS[id], c = POTION_KINDS[p.kind].color, r = [4, 5, 6][p.size], cy = 16 - r;
+  box(g, 7, cy - r - 3, 4, 5, '#bfe4ff'); box(g, 7, cy - r - 4, 4, 2, '#a8743c'); box(g, 6, cy - r - 2, 6, 1, '#dff4ff');
+  disc(g, 9, cy, r, '#bfe4ff'); disc(g, 9, cy, r - 1, c);
+  box(g, 9 - r + 2, cy - r + 2, 2, 2, '#ffffff'); dot(g, 9 + 1, cy + 1, '#ffffff99'); dot(g, 9 - 1, cy + r - 2, '#ffffff66');
+  for (let i = 0; i <= p.size; i++) dot(g, 15 - i * 2, 1, '#ffd766');   // erősség: 1–3 pötty
+}
+function potionIcon(id, size = 40) {
+  const c = document.createElement('canvas'); c.width = c.height = 18; c.style.width = c.style.height = `${size}px`; c.className = 'itemicon';
+  paintPotion(c.getContext('2d'), id);
+  return c;
+}
+
+// ---------- szörnyek, a legyőzés sorrendjében ----------
+const MONSTERS = [
+  { id: 'mssa', name: 'MSSA', full: 'meticillin-szenzitív Staphylococcus aureus', hp: 6, atk: 4, xp: 10 },
+  { id: 'mrsa', name: 'MRSA', full: 'meticillin-rezisztens Staphylococcus aureus', hp: 14, atk: 6, xp: 20 },
+  { id: 'blast', name: 'Leukaemiás blastok', short: 'Blastok', full: 'éretlen, kóros fehérvérsejtek', hp: 24, atk: 9, xp: 35 },
+  { id: 'covid', name: 'COVID-19 vírus', short: 'COVID-19', full: 'SARS-CoV-2', hp: 45, atk: 17, xp: 50 },
+  { id: 'pancreas', name: 'Pancreasrák', short: 'Rák', full: 'a hasnyálmirigy daganata', hp: 80, atk: 26, xp: 80 },
+  { id: 'cre', name: 'CRE', full: 'karbapenem-rezisztens Enterobacterales – a végső ellenség', hp: 150, atk: 40, xp: 150 },
+];
+// egy szőlőfürt-szerű coccus: korong fénnyel, szemmel
+function coccus(g, x, y, r, color, light, dark) { disc(g, x, y, r, dark); disc(g, x, y, r - 1, color); box(g, x - r + 3, y - r + 2, 3, 2, light); }
+function eyes(g, x, y, gap, t, iris = '#c0182a') {
+  const blink = t % 3.7 < .15;
+  for (const s of [-1, 1]) {
+    const ex = x + s * gap - 2;
+    if (blink) box(g, ex, y + 2, 5, 1, '#1a0a10');
+    else { box(g, ex, y, 5, 4, '#ffffff'); box(g, ex + 1 - s, y + 1, 3, 3, iris); dot(g, ex + 2 - s, y + 2, '#000000'); }
+    line(g, x + s * (gap + 3), y - 4, x + s * (gap - 3), y - 1, '#1a0a10'); line(g, x + s * (gap + 3), y - 3, x + s * (gap - 3), y, '#1a0a10');
+  }
+}
+function grin(g, x, y, w, open) {
+  box(g, x - w, y, w * 2 + 1, 2 + open, '#2a0810');
+  for (let i = -w + 1; i < w; i += 3) { box(g, x + i, y, 2, 2, '#fff3e0'); if (open) box(g, x + i + 1, y + open + 1, 1, 1, '#fff3e0'); }
+}
+// Staphylococcus: szőlőfürtben álló, egyforma méretű gömbök, az arc az elülsőn
+function cluster(g, t, up, color, light, dark) {
+  [[32, 22], [21, 31], [43, 31], [13, 45], [51, 45], [32, 35], [32, 48]].forEach(([x, y], i) => coccus(g, x, y + up + (i < 6 ? Math.round(Math.sin(t * 3 + i * 1.3)) : 0), 11, color, light, dark));
+}
+// a szörny a saját 64×76-os vásznán, a talpa (32, 74); act: 0..1 támadás közben
+const MONSTER_ART = {
+  mssa(g, t, act) {
+    const up = Math.round(Math.sin(t * 3) * 1.5);
+    for (const d of [-1, 1]) { line(g, 32 + d * 7, 58, 32 + d * 12, 73, '#8a6410'); box(g, 32 + d * 12 - 2, 72, 6, 2, '#8a6410'); }
+    cluster(g, t, up, '#e8b42c', '#fff0a0', '#8a6410');
+    eyes(g, 32, 41 + up, 6, t); grin(g, 32, 52 + up, 7, act > 0 ? 3 : 0);
+  },
+  mrsa(g, t, act) {
+    const up = Math.round(Math.sin(t * 3.4) * 1.5);
+    for (const d of [-1, 1]) { line(g, 32 + d * 7, 58, 32 + d * 12, 73, '#6e1020'); box(g, 32 + d * 12 - 2, 72, 6, 2, '#6e1020'); }
+    cluster(g, t, up, '#c8303c', '#ff9a8a', '#6e1020');
+    // páncélsisak és tüskék a felső gömbön, kis pajzs: a rezisztencia
+    box(g, 22, 12 + up, 21, 5, '#6a6e82'); box(g, 24, 10 + up, 17, 2, '#aab0c4'); for (const x of [23, 31, 39]) { box(g, x, 5 + up, 3, 5, '#aab0c4'); dot(g, x + 1, 3 + up, '#e8ecf8'); }
+    eyes(g, 32, 41 + up, 6, t, '#ffd23c'); grin(g, 32, 52 + up, 8, act > 0 ? 4 : 1);
+    const y = 48 + up; for (let i = 0; i < 15; i++) { const w = i < 9 ? 7 : 7 - (i - 8); box(g, 10 - w, y + i, w * 2, 1, '#8a8ea0'); } box(g, 9, y + 2, 2, 10, '#c8303c'); box(g, 5, y + 5, 10, 2, '#c8303c');
+  },
+  blast(g, t, act) {
+    const up = Math.round(Math.sin(t * 2) * 2);
+    for (let a = 0; a < 24; a++) {   // hullámzó sejthártya
+      const an = a / 24 * Math.PI * 2, r = 24 + Math.sin(t * 3 + a * 1.7) * 2.5;
+      disc(g, Math.round(32 + Math.cos(an) * r * .82), Math.round(44 + up + Math.sin(an) * r * .82), 6, '#8a6ab0');
+    }
+    disc(g, 32, 44 + up, 23, '#d8c4f0'); disc(g, 33, 42 + up, 18, '#6a3a9a'); disc(g, 33, 42 + up, 16, '#7a48b0');
+    for (const [x, y, r] of [[24, 33, 3], [43, 36, 3], [38, 54, 2]]) disc(g, x, y + up, r, '#4a2470');   // magvacskák
+    eyes(g, 32, 37 + up, 7, t, '#7aff6a'); grin(g, 32, 50 + up, 7, act > 0 ? 5 : 1);
+    for (const [x, y, k] of [[6, 66, 0], [57, 68, 2], [58, 14, 4]]) { const yy = y + Math.round(Math.sin(t * 2.5 + k) * 2); disc(g, x, yy, 5, '#d8c4f0'); disc(g, x, yy, 3, '#7a48b0'); dot(g, x - 1, yy, '#fff'); dot(g, x + 1, yy, '#fff'); }
+  },
+  covid(g, t, act) {
+    const up = Math.round(Math.sin(t * 2.6) * 3), cy = 40 + up;
+    for (let a = 0; a < 12; a++) {   // tüskefehérjék, lassan forognak
+      const an = a / 12 * Math.PI * 2 + t * .5, x = 32 + Math.cos(an) * 26, y = cy + Math.sin(an) * 26;
+      line(g, 32 + Math.cos(an) * 18, cy + Math.sin(an) * 18, x, y, '#c8ccd8'); disc(g, Math.round(x), Math.round(y), 4 + (act > 0 ? 1 : 0), '#c8283a'); dot(g, Math.round(x) - 1, Math.round(y) - 1, '#ff9a9a');
+    }
+    disc(g, 32, cy, 20, '#4a5066'); disc(g, 32, cy, 18, '#8a94a8'); disc(g, 27, cy - 6, 6, '#a8b0c4');
+    for (const [x, y] of [[22, 8], [42, 6], [46, -8], [20, -7], [35, 14]]) disc(g, x, cy + y, 2, '#c85a3a');
+    eyes(g, 32, cy - 7, 7, t); grin(g, 32, cy + 6, 8, act > 0 ? 5 : 1);
+    for (let i = 0; i < 5; i++) { const p = (t * .6 + i / 5) % 1; dot(g, 32 + Math.round(Math.sin(i * 2.4) * 16), 66 + Math.round(p * 10), `rgba(200,220,255,${1 - p})`); }
+  },
+  pancreas(g, t, act) {
+    const up = Math.round(Math.sin(t * 1.8));
+    // hasnyálmirigy-forma: fej, test, farok, rajta göbös daganat
+    for (const [x, y, r] of [[18, 52, 16], [32, 50, 14], [44, 45, 11], [54, 39, 8], [60, 34, 4]]) disc(g, x, y + up, r, '#7a4a20');
+    for (const [x, y, r] of [[18, 52, 14], [32, 50, 12], [44, 45, 9], [54, 39, 6], [60, 34, 2]]) disc(g, x, y + up, r, '#d8a860');
+    for (let i = 0; i < 22; i++) dot(g, 10 + (i * 17) % 46, 42 + (i * 11) % 22 + up, '#a8782c');
+    const throb = Math.round(Math.sin(t * 4));
+    for (const [x, y, r] of [[22, 32, 13], [34, 38, 9], [13, 42, 7], [30, 22, 7]]) { disc(g, x, y + up, r + throb, '#3a1030'); disc(g, x, y + up, r - 2 + throb, '#7a2458'); dot(g, x - 3, y - 3 + up, '#c8608a'); }
+    for (const [x0, y0, x1, y1] of [[14, 56, 3, 72], [28, 58, 24, 74], [42, 52, 46, 73], [12, 34, 2, 20], [36, 26, 47, 12]]) { const w = Math.round(Math.sin(t * 2 + x1) * 3 + (act > 0 ? 4 : 0)); line(g, x0, y0 + up, x1 - w, y1, '#4a1438'); line(g, x0 + 1, y0 + up, x1 + 1 - w, y1, '#7a2458'); disc(g, x1 - w, y1, 2, '#3a1030'); }
+    eyes(g, 24, 29 + up, 6, t, '#ffd23c'); grin(g, 24, 43 + up, 8, act > 0 ? 6 : 2);
+  },
+  cre(g, t, act) {
+    const up = Math.round(Math.sin(t * 2.2) * 1.5);
+    for (let s = -1; s <= 1; s += 2) for (let k = 0; k < 3; k++) {   // ostorok
+      let px = 32 + s * 15, py = 28 + k * 14 + up;
+      for (let i = 1; i <= 16; i++) { const x = 32 + s * (15 + i), y = 28 + k * 14 + up + Math.round(Math.sin(t * 6 + i * .6 + k) * (i / 4)) + Math.round(i * (k - 1) * .5); line(g, px, py, x, y, '#7ad86a'); px = x; py = y; }
+    }
+    // pálca alakú test
+    for (let y = 14; y <= 70; y++) { const d = y < 30 ? 30 - y : y > 54 ? y - 54 : 0, w = Math.round(Math.sqrt(Math.max(0, 256 - d * d))) + 1; box(g, 32 - w, y + up, w * 2 + 1, 1, '#14361c'); if (w > 2) box(g, 32 - w + 2, y + up, w * 2 - 3, 1, '#2f7a3a'); }
+    box(g, 20, 24 + up, 3, 34, '#62b05a'); for (const [x, y] of [[38, 62], [27, 66], [42, 24], [25, 20]]) disc(g, x, y + up, 2, '#1c5226');
+    // vért és korona
+    box(g, 17, 54 + up, 31, 10, '#4c5066'); box(g, 17, 54 + up, 31, 2, '#aab0c4'); box(g, 30, 56 + up, 5, 8, '#c8303c'); box(g, 28, 58 + up, 9, 3, '#c8303c');
+    box(g, 22, 10 + up, 21, 6, '#ffd766'); for (const x of [22, 27, 32, 37, 42]) box(g, x - (x === 42 ? 1 : 0), x === 32 ? 1 + up : 5 + up, 2, x === 32 ? 9 : 5, '#ffd766'); dot(g, 32, 13 + up, '#e8495a'); dot(g, 26, 13 + up, '#4fb8ff'); dot(g, 38, 13 + up, '#4fb8ff');
+    glow(g, 32, 34 + up, 18, '#ff3a3a', .25 + Math.sin(t * 5) * .1);
+    eyes(g, 32, 29 + up, 7, t, '#ff2a2a'); grin(g, 32, 43 + up, 10, act > 0 ? 7 : 2);
+  },
+};
+function monsterSprite(id, t, act = 0, into) {
+  const c = into || document.createElement('canvas');
+  if (!into) { c.width = 64; c.height = 76; }
+  const g = c.getContext('2d'); g.clearRect(0, 0, 64, 76); MONSTER_ART[id](g, t, act);
+  return c;
+}
+
+// ---------- harcmezők: fektetett kép, félig felülnézetben; fent keskeny látóhatár, alatta a talaj ----------
+// W × FH méretű (a szélesség a kijelző arányához igazodik); a közepe szabad, a díszek a széleken állnak
+const FH = 220, HORIZON = 46;
+const oval = (g, x, y, rx, ry, c) => { for (let dy = -ry; dy <= ry; dy++) { const w = Math.round(rx * Math.sqrt(1 - (dy / (ry + .4)) ** 2)); box(g, x - w, y + dy, w * 2 + 1, 1, c); } };
+const speckle = (g, rnd, W, colors, n) => { for (let i = 0; i < n; i++) box(g, rnd() * W, HORIZON + rnd() * (FH - HORIZON), 1 + rnd() * 2, 1, colors[Math.floor(rnd() * colors.length)]); };
+const patches = (g, rnd, W, color, n) => { for (let i = 0; i < n; i++) oval(g, Math.round(rnd() * W), Math.round(HORIZON + 8 + rnd() * (FH - HORIZON - 8)), 10 + Math.round(rnd() * 26), 3 + Math.round(rnd() * 7), color); };
+const hills = (g, rnd, W, base, amp, color) => { let h = base; for (let x = 0; x < W; x += 3) { h = Math.max(base - amp, Math.min(base + amp, h + (rnd() - .5) * 6)); box(g, x, h, 3, HORIZON + 4 - h, color); } };
+const shade = (g, x, y, rx) => oval(g, x, y, rx, Math.max(2, Math.round(rx / 3)), 'rgba(0,0,0,.25)');
+const pine = (g, x, y, h, c, snow) => { shade(g, x + 3, y, Math.round(h * .34)); box(g, x - 2, y - 5, 4, 5, '#3a2414'); for (let i = 0; i < h; i++) { const w = Math.round((i % 9 + i * .7) * .42); box(g, x - w, y - 4 - h + i, w * 2 + 1, 1, c); if (snow && i % 9 < 2) box(g, x - w, y - 4 - h + i, w * 2 + 1, 1, '#eef4ff'); } };
+const rock = (g, x, y, r, c, top) => { shade(g, x + 2, y + 2, r + 2); oval(g, x, y - Math.round(r / 2), r, Math.round(r * .7), c); oval(g, x - 1, y - r, Math.round(r * .6), Math.round(r * .3), top); };
+// díszek helye: a felső és alsó sávban, illetve a két szélen; hátulról előre rajzolva
+function scatter(rnd, W, n) {
+  return Array.from({ length: n }, (_, i) => {
+    const side = i % 4;
+    const x = side === 0 ? rnd() * 34 : side === 1 ? W - rnd() * 34 : rnd() * W;
+    const y = side === 2 ? HORIZON + 6 + rnd() * 24 : side === 3 ? FH - rnd() * 14 : HORIZON + 10 + rnd() * (FH - HORIZON - 14);
+    return [Math.round(x), Math.round(y)];
+  }).sort((a, b) => a[1] - b[1]);
+}
+const FIELDS = {
+  mocsar: { name: 'Mocsár',
+    still(g, rnd, W) {
+      box(g, 0, 0, W, HORIZON, '#22322e'); disc(g, W - 70, 16, 9, '#c8dca0'); hills(g, rnd, W, 32, 8, '#162420');
+      box(g, 0, HORIZON, W, FH - HORIZON, '#3a4426'); patches(g, rnd, W, '#43502a', 30); patches(g, rnd, W, '#313a20', 22); speckle(g, rnd, W, ['#4c5a30', '#2a321c', '#62703a'], 900);
+      for (const [x, y] of scatter(rnd, W, 14)) { const rx = 14 + Math.round(rnd() * 20); oval(g, x, y, rx + 2, Math.round(rx / 3) + 2, '#232c18'); oval(g, x, y, rx, Math.round(rx / 3), '#1e3a34'); box(g, x - rx / 2, y - 2, rx / 2, 1, '#4e8a72'); oval(g, x + rx / 3, y + 1, 4, 2, '#5a8a3c'); dot(g, x + rx / 3, y, '#e8a0c0'); }
+      for (const [x, y] of scatter(rnd, W, 34)) for (let i = 0; i < 5; i++) { const top = y - 7 - rnd() * 8; line(g, x + i * 2, y, x + i * 2 + rnd() * 4 - 2, top, '#6a8a3c'); if (i === 2) box(g, x + i * 2 - 1, top - 3, 2, 4, '#6a4024'); }
+      for (const [x, y] of scatter(rnd, W, 9)) { const h = 30 + Math.round(rnd() * 22); shade(g, x + 3, y, 9); box(g, x - 2, y - h, 5, h, '#141c14'); line(g, x, y - h * .7, x - 12, y - h, '#141c14'); line(g, x, y - h * .8, x + 13, y - h - 8, '#141c14'); line(g, x - 3, y, x - 8, y + 3, '#141c14'); line(g, x + 3, y, x + 9, y + 2, '#141c14'); }
+    },
+    live(g, t, W) {
+      for (let i = 0; i < 14; i++) { const p = (t * .3 + i * .37) % 1; disc(g, (i * 97 + 20) % W, Math.round(HORIZON + 20 + (i * 53) % (FH - HORIZON - 30) - p * 5), p > .8 ? 2 : 1, 'rgba(138,216,176,.7)'); }
+      for (let i = 0; i < 6; i++) { g.fillStyle = 'rgba(190,220,190,.09)'; g.fillRect((i * 91 + t * 6) % (W + 100) - 90, HORIZON - 6 + i * 29, 90, 7); }
+      for (let i = 0; i < 16; i++) if (Math.sin(t * 2 + i * 1.9) > 0) dot(g, (i * 41) % W + Math.sin(t + i) * 5, 40 + (i * 23) % 150 + Math.cos(t * .8 + i) * 4, '#e8ff8a');
+    } },
+  havas: { name: 'Havas táj',
+    still(g, rnd, W) {
+      box(g, 0, 0, W, HORIZON, '#7a9ac4');
+      for (let x = 30; x < W + 40; x += 70 + rnd() * 30) { const h = 26 + rnd() * 16; for (let i = 0; i < h; i++) box(g, x - i * 1.1, HORIZON - h + i, i * 2.2, 1, i < h * .36 ? '#f4f8ff' : '#6a7aa0'); }
+      box(g, 0, HORIZON, W, FH - HORIZON, '#e4ecf8'); patches(g, rnd, W, '#eef4ff', 28); patches(g, rnd, W, '#d4e0f0', 20); speckle(g, rnd, W, ['#ffffff', '#c4d4e8', '#d4e0f0'], 700);
+      for (const [x, y] of scatter(rnd, W, 4)) { oval(g, x, y, 30, 10, '#b8d0ec'); oval(g, x, y, 26, 8, '#9cc0e8'); line(g, x - 14, y + 2, x - 4, y - 3, '#e8f4ff'); line(g, x + 2, y + 4, x + 12, y - 1, '#e8f4ff'); }
+      for (let i = 0; i < 12; i++) { const x = W * .3 + i * 13, y = FH - 30 + (i % 2) * 5 - i * 2; oval(g, Math.round(x), Math.round(y), 2, 1, '#b8c8e0'); }
+      for (const [x, y] of scatter(rnd, W, 30)) rnd() < .72 ? pine(g, x, y, 22 + Math.round(rnd() * 22), '#1e4a3a', true) : rock(g, x, y, 5 + Math.round(rnd() * 4), '#8a94a8', '#ffffff');
+    },
+    live(g, t, W) { for (let i = 0; i < 130; i++) { const y = (t * (12 + i % 4 * 5) + i * 37) % FH, x = (i * 53 + Math.sin(t + i) * 6 + t * 4) % W; box(g, x, y, i % 7 ? 1 : 2, i % 7 ? 1 : 2, '#ffffff'); } } },
+  sivatag: { name: 'Sivatag',
+    still(g, rnd, W) {
+      box(g, 0, 0, W, HORIZON, '#f0a45a'); box(g, 0, 24, W, HORIZON - 24, '#f8c87a'); disc(g, 60, 18, 10, '#ffffe0');
+      for (const [px, h] of [[W * .68, 30], [W * .78, 20]]) for (let i = 0; i < h; i++) box(g, px - i, HORIZON - h + i, i * 2, 1, i % 5 ? '#c8904a' : '#a8743c');
+      hills(g, rnd, W, 42, 4, '#d8a056');
+      box(g, 0, HORIZON, W, FH - HORIZON, '#e4b468'); patches(g, rnd, W, '#eac078', 26); speckle(g, rnd, W, ['#f4cc84', '#c8944c', '#d8a45c'], 800);
+      for (let y = HORIZON + 14; y < FH; y += 17) for (let x = rnd() * 40; x < W; x += 50 + rnd() * 40) { for (let i = 0; i < 26; i++) dot(g, x + i, y - Math.sin(i / 25 * Math.PI) * 4, '#c8944c'); }
+      for (const [x, y] of scatter(rnd, W, 22)) {
+        const kind = rnd();
+        if (kind < .5) { const h = 18 + Math.round(rnd() * 22); shade(g, x + 4, y, 9); box(g, x - 3, y - h, 7, h, '#3a7a3a'); box(g, x - 10, y - h * .7, 4, 8, '#3a7a3a'); box(g, x - 10, y - h * .7 + 6, 8, 4, '#3a7a3a'); box(g, x + 7, y - h * .85, 4, 9, '#3a7a3a'); box(g, x + 3, y - h * .85 + 7, 8, 4, '#3a7a3a'); box(g, x - 1, y - h + 2, 1, h - 3, '#62a852'); }
+        else if (kind < .85) rock(g, x, y, 5 + Math.round(rnd() * 7), '#a8743c', '#d8a860');
+        else { shade(g, x, y + 2, 8); disc(g, x, y - 3, 4, '#f4ecd8'); box(g, x - 3, y, 7, 3, '#f4ecd8'); dot(g, x - 2, y - 3, '#3a2a20'); dot(g, x + 2, y - 3, '#3a2a20'); line(g, x + 8, y, x + 18, y + 3, '#f4ecd8'); }
+      }
+    },
+    live(g, t, W) {
+      for (let i = 0; i < 40; i++) box(g, (i * 71 + t * (30 + i % 3 * 14)) % (W + 20) - 10, HORIZON + (i * 17) % (FH - HORIZON), 3, 1, 'rgba(255,240,200,.55)');
+      const x = (t * 18) % (W + 60) - 30, y = FH - 18 - Math.abs(Math.sin(t * 3)) * 8; for (let i = 0; i < 10; i++) line(g, x, y, x + Math.cos(i + t * 4) * 6, y + Math.sin(i + t * 4) * 6, '#8a6230');   // ördögszekér
+    } },
+  erdo: { name: 'Sűrű erdő',
+    still(g, rnd, W) {
+      box(g, 0, 0, W, HORIZON, '#0c1a14'); for (let x = 2; x < W; x += 9) pine(g, x + rnd() * 5, HORIZON + 2, 24 + rnd() * 18, '#123a26');
+      box(g, 0, HORIZON, W, FH - HORIZON, '#2a4a24'); patches(g, rnd, W, '#33582a', 26); patches(g, rnd, W, '#223c1e', 22); patches(g, rnd, W, '#4a3a20', 6); speckle(g, rnd, W, ['#3c6a30', '#1c321a', '#5a8a3a', '#6e4a24'], 1100);
+      for (const [x, y] of scatter(rnd, W, 46)) {
+        const kind = rnd();
+        if (kind < .4) pine(g, x, y, 28 + Math.round(rnd() * 26), '#17422a');
+        else if (kind < .62) { shade(g, x + 4, y, 16); box(g, x - 3, y - 16, 7, 16, '#3a2414'); for (const [dx, dy, r] of [[-9, -22, 9], [9, -23, 9], [0, -31, 11], [0, -20, 10]]) disc(g, x + dx, y + dy, r, '#1c4a2a'); for (const [dx, dy] of [[-6, -30], [6, -26], [-10, -20], [2, -36]]) disc(g, x + dx, y + dy, 3, '#2a6436'); }
+        else if (kind < .82) { oval(g, x, y - 3, 9, 5, '#2a6436'); oval(g, x - 3, y - 5, 4, 2, '#4a8a44'); dot(g, x + 3, y - 4, '#c8303c'); }
+        else if (kind < .92) { box(g, x, y - 4, 2, 4, '#efe3c2'); box(g, x - 2, y - 6, 6, 3, '#c8303c'); dot(g, x, y - 6, '#fff'); }
+        else { shade(g, x, y + 2, 16); box(g, x - 14, y - 6, 28, 7, '#4a2e18'); box(g, x - 14, y - 6, 28, 2, '#6e4a28'); oval(g, x + 14, y - 3, 2, 3, '#c8a06a'); }
+      }
+    },
+    live(g, t, W) {
+      for (let i = 0; i < 4; i++) { const x = W * (.2 + i * .2); g.fillStyle = `rgba(220,255,170,${.04 + .025 * Math.sin(t + i * 2)})`; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 16, 0); g.lineTo(x - 40, FH); g.lineTo(x - 72, FH); g.closePath(); g.fill(); }
+      for (let i = 0; i < 18; i++) { const p = (t * .09 + i * .31) % 1; box(g, (i * 67 + Math.sin(t * 1.5 + i) * 10) % W, p * FH, 2, 2, i % 2 ? '#8ab84a' : '#c8a03c'); }
+    } },
+};
+
+// ---------- a harc ajtaja a toronyban ----------
+const SIGN = { H: ['1.1', '1.1', '111', '1.1', '1.1'], A: ['010', '101', '111', '101', '101'], R: ['110', '101', '110', '101', '101'], C: ['011', '100', '100', '100', '011'] };
+function paintDoor(g) {
+  const x = 90, top = 146;
+  disc(g, x, top + 14, 17, '#6a6276'); box(g, x - 17, top + 14, 35, FLOOR - top - 14, '#6a6276');
+  disc(g, x, top + 14, 14, '#2a1408'); disc(g, x, top + 14, 13, '#6b3f22'); box(g, x - 14, top + 14, 29, FLOOR - top - 14, '#2a1408'); box(g, x - 13, top + 14, 27, FLOOR - top - 14, '#6b3f22');
+  for (const dx of [-8, -2, 4, 10]) box(g, x + dx, top + 4, 1, FLOOR - top - 4, '#3f2412');
+  for (const y of [top + 16, FLOOR - 9]) { box(g, x - 13, y, 27, 3, '#3a3644'); for (const dx of [-11, -4, 3, 10]) dot(g, x + dx, y + 1, '#aaa6b8'); }
+  disc(g, x + 8, top + 32, 2, '#ffd766'); dot(g, x + 8, top + 32, '#6b3f22');
+  // felirat táblán
+  box(g, x - 13, top - 13, 27, 11, '#2a1408'); box(g, x - 12, top - 12, 25, 9, '#e6d3a3');
+  [...'HARC'].forEach((ch, i) => SIGN[ch].forEach((row, y) => [...row].forEach((bit, dx) => { if (bit === '1') dot(g, x - 10 + i * 5 + dx, top - 10 + y, '#8a1420'); })));
+}
+
+// ---------- a harc menete ----------
+// a hős egy ütése: kardnál az erő, varázsbotnál az intelligencia adódik hozzá; botnál egy ütés 1 manna, manna nélkül csak a bot sebez
+function heroBlow(f) {
+  const bot = f.weapon?.type === 'bot', base = f.weapon?.dmg || 0;
+  if (!bot) return base + f.str;
+  if (f.mana < 1) return base;
+  f.mana--; return base + f.int;
+}
+const monsterBlow = (f, m) => Math.max(1, m.atk - f.armor);
+function drink(f, id) {
+  const p = POTIONS[id];
+  if (p.kind === 'hp') f.hp = Math.min(f.maxHp, f.hp + p.value);
+  else if (p.kind === 'mana') f.mana = Math.min(f.maxMana, f.mana + p.value);
+  else { const extra = Math.max(0, p.value - (f.boost[p.kind] || 0)); f.boost[p.kind] = Math.max(p.value, f.boost[p.kind] || 0); f[p.kind] += extra; }   // azonos fajtából a nagyobb számít
+}
+const BELT = 4;
+function openBattle(who, kind) {
+  const d = el('dialog', 'herosheet battle'), body = el('div'), test = isTest(who);
+  d.style.borderImageSource = `url(${walletFrame()})`;
+  let alive = true, chosen = null, belt = [];
+  const button = (cls, text, on) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = on; return b; };
+  d.append(body);
+  d.onclose = () => { alive = false; d.remove(); };
+
+  function choose() {
+    const done = beaten(who), locked = !test && wonToday(who);
+    const list = el('div', 'foes');
+    MONSTERS.forEach((m, i) => {
+      const open = test || i === 0 || done.has(MONSTERS[i - 1].id);
+      const b = button('foe' + (chosen === m ? ' on' : ''), '', () => { chosen = m; choose(); });
+      const info = el('span');
+      info.append(el('strong', '', open ? m.name : '???'), el('small', '', open ? `életerő ${m.hp} · támadás ${m.atk} · ${m.xp} XP${done.has(m.id) ? ' · ✓ legyőzve' : ''}` : 'előbb győzd le az előzőt'));
+      const pic = monsterSprite(m.id, 1); pic.className = 'foeart' + (open ? '' : ' hidden');
+      b.append(pic, info); b.disabled = !open;
+      list.append(b);
+    });
+    const have = Object.keys(POTIONS).filter(id => potionCount(who, id) > 0);
+    const bag = el('div', 'loot');
+    bag.append(...have.map(id => {
+      const left = potionCount(who, id) - belt.filter(x => x === id).length;
+      const b = button('loot-item', '', () => { belt.push(id); choose(); });
+      b.append(potionIcon(id, 36), el('strong', '', `${left}×`), el('small', '', POTIONS[id].name));
+      b.disabled = !left || belt.length >= BELT;
+      return b;
+    }));
+    if (!have.length) bag.append(el('p', '', 'Nincs bájitalod. A Shopban vehetsz.'));
+    const slots = el('div', 'belt');
+    for (let i = 0; i < BELT; i++) {
+      const b = button('slot', '', () => { belt.splice(i, 1); choose(); });
+      if (belt[i]) { b.classList.add('full'); b.append(potionIcon(belt[i], 34)); b.title = `${POTIONS[belt[i]].name} – kivétel`; } else b.disabled = true;
+      slots.append(b);
+    }
+    const go = button('primary', locked ? 'Mára megvolt a győzelmed' : chosen ? `Harc: ${chosen.name}` : 'Válassz ellenfelet', fight);
+    go.disabled = locked || !chosen;
+    const top = d.scrollTop;
+    body.replaceChildren(el('h2', '', 'Harc'), el('p', 'heroname', test ? 'Próbaoktató: bármelyik ellenfél, korlátlanul.' : 'Naponta egy győzelem számít.'), list,
+      el('h3', '', `Az öv (${belt.length}/${BELT} bájital)`), slots, bag, go, button('primary', 'Bezárás', () => d.close()));
+    d.scrollTop = top;
+  }
+
+  function fight() {
+    const m = chosen, { total, hero } = heroStats(who);
+    const f = { hp: total.hp, maxHp: total.hp, mana: total.mana, maxMana: total.mana, str: total.str, int: total.int, armor: total.armor, weapon: ITEMS[hero.gear.fegyver], boost: {} };
+    let foe = m.hp, carried = [...belt], over = false, paused = false;
+    const field = Object.values(FIELDS)[Math.floor(Math.random() * 4)];
+    // teljes képernyős, fektetett nézet: álló telefonon a kép elfordul, hogy a készüléket oldalra lehessen dönteni
+    const stage = el('div', 'stage'), canvas = el('canvas', 'arena'), hud = el('div', 'hud');
+    const long = Math.max(innerWidth, innerHeight), short = Math.min(innerWidth, innerHeight);
+    const W = Math.round(FH * Math.max(1.5, Math.min(2.3, long / short)));
+    canvas.width = W; canvas.height = FH;
+    const log = el('p', 'battlelog', `${m.name} – ${m.full}`), tray = el('div', 'belt'), after = el('div', 'after'), top = el('div', 'controls');
+    const bar = (label, cls) => { const b = el('div', 'xp ' + cls), fill = el('span'), text = el('b'); b.append(fill, text); b.set = (v, max) => { fill.style.width = `${Math.max(0, v / max * 100)}%`; text.textContent = `${label} ${Math.max(0, v)} / ${max}`; }; return b; };
+    const myHp = bar('Életerő', 'hp'), myMana = bar('Manna', 'mana'), foeHp = bar(m.short || m.name, 'hp foehp');
+    const mine = el('div', 'side'), theirs = el('div', 'side right'), power = el('small');
+    mine.append(myHp, myMana, power); theirs.append(foeHp, el('small', '', `${field.name} · támadás ${m.atk}`));
+    const update = () => {
+      myHp.set(f.hp, f.maxHp); myMana.set(f.mana, f.maxMana); foeHp.set(foe, m.hp);
+      const bot = f.weapon?.type === 'bot', dmg = (f.weapon?.dmg || 0) + (bot ? (f.mana ? f.int : 0) : f.str);
+      power.textContent = `sebzés ${dmg} · páncélzat ${f.armor}`;
+    };
+    const drawTray = () => {
+      tray.replaceChildren(...carried.map((id, i) => {
+        const b = button('slot full', '', () => {
+          if (over) return;
+          carried.splice(i, 1); drink(f, id); record(who, `ital|${id}|${uid()}`, 1);
+          log.textContent = `${POTIONS[id].name}: ${POTION_KINDS[POTIONS[id].kind].text(POTIONS[id].value)}.`;
+          aura = { at: clock, color: POTION_KINDS[POTIONS[id].kind].color }; update(); drawTray();
+        });
+        b.append(potionIcon(id, 30)); b.title = POTIONS[id].name; b.setAttribute('aria-label', `${POTIONS[id].name} megivása`);
+        return b;
+      }));
+    };
+    const pause = button('primary', 'Szünet', () => { paused = !paused; pause.textContent = paused ? 'Folytatás' : 'Szünet'; });
+    top.append(pause, button('primary', 'Megfutamodás', () => d.close()));
+    const head = el('div', 'bars'), foot = el('div', 'foot');
+    head.append(mine, top, theirs); foot.append(log, tray, after); hud.append(head, foot);
+    stage.append(canvas, hud);
+    d.classList.add('arenaview'); d.style.borderImageSource = 'none';
+    body.replaceChildren(stage);
+    d.scrollTop = 0;
+    update(); drawTray();
+
+    // rajz: a harcmező egyszer készül el, a mozgó részek és az alakok képkockánként
+    const back = document.createElement('canvas'); back.width = W; back.height = FH;
+    field.still(back.getContext('2d'), towerRandom(Math.floor(Math.random() * 9000) + 1), W);
+    const g = canvas.getContext('2d');
+    const sheet = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+    const mySprite = sheet(48, 72), foeSprite = sheet(64, 76);
+    // az alakok helye a talajon (talppont); később több is elfér egymás mellett és mögött
+    const HOME = { hero: { x: Math.round(W * .22), y: 142 }, foe: { x: Math.round(W * .78), y: 134 } };
+    let clock = 0, last = null, turn = 0, next = 1.2, act = null, fallen = 0, aura = null;
+    const pops = [], sparks = [];
+    const TURN = 1.7, HIT = .7;   // egy támadás hossza és a találat pillanata
+    const start = () => {
+      const side = turn++ % 2 === 0 ? 'hero' : 'foe', magic = side === 'hero' && f.weapon?.type === 'bot' && f.mana > 0;
+      act = { side, magic, at: clock, hit: false };
+    };
+    const land = () => {
+      act.hit = true;
+      const target = act.side === 'hero' ? 'foe' : 'hero', at = HOME[target];
+      let dmg;
+      if (act.side === 'hero') { dmg = heroBlow(f); foe -= dmg; log.textContent = `Eltaláltad: ${dmg} sebzés.`; }
+      else { dmg = monsterBlow(f, m); f.hp -= dmg; log.textContent = `${m.name} támad: ${dmg} sebzés.`; }
+      pops.push({ x: at.x, y: at.y - 70, text: `−${dmg}`, color: target === 'foe' ? '#ffd766' : '#ff6a6a', at: clock });
+      const color = act.magic ? f.weapon.color : target === 'foe' ? '#ffffff' : '#ff8a6a';
+      for (let i = 0; i < 12; i++) sparks.push({ x: at.x, y: at.y - 34, vx: Math.cos(i * .52) * (30 + i % 3 * 14), vy: Math.sin(i * .52) * (30 + i % 3 * 14), color, at: clock });
+      update();
+      if (foe <= 0 || f.hp <= 0) end(foe <= 0);
+    };
+    const end = win => {
+      over = true; fallen = clock + .15; tray.replaceChildren();
+      if (win) record(who, `harc|${iso(new Date())}|${m.id}|${uid()}`, m.xp);
+      const level = heroStats(who).level, up = level > LEVELS.filter(x => hero.xp >= x).length;
+      log.textContent = win ? `Győzelem! +${m.xp} XP${up ? ` · ${level}. szint! Oszd el a 2 pontodat a karakterlapon.` : ''}` : `Elestél. ${m.name} maradék életereje: ${foe}.`;
+      log.classList.add(win ? 'win' : 'lose');
+      belt = []; top.replaceChildren();
+      const leave = () => { d.classList.remove('arenaview'); d.style.borderImageSource = `url(${walletFrame()})`; };
+      after.replaceChildren(button('primary', 'Vissza az ellenfelekhez', () => { leave(); choose(); }), button('primary', 'Bezárás', () => d.close()));
+    };
+    // egy alak helyzete: közelharcban odaszalad, üt, visszasétál
+    const pose = side => {
+      const home = HOME[side], p = { x: home.x, y: home.y, hop: 0, strike: 0, hurt: 0 };
+      if (!act) return p;
+      const age = clock - act.at;
+      if (act.side === side) {
+        if (act.magic) { p.strike = age < HIT ? Math.sin(age / HIT * Math.PI) : 0; p.hop = age < HIT ? p.strike * 4 : 0; return p; }
+        const other = HOME[side === 'hero' ? 'foe' : 'hero'], near = other.x + (side === 'hero' ? -46 : 46);
+        const go = age < .55 ? age / .55 : age < .9 ? 1 : Math.max(0, 1 - (age - .9) / .6), ease = go * go * (3 - 2 * go);
+        p.x = home.x + (near - home.x) * ease; p.y = home.y + (other.y - home.y) * ease;
+        p.hop = go > 0 && go < 1 ? Math.abs(Math.sin(age * 17)) * 5 : 0;
+        p.strike = age > .55 && age < .9 ? Math.sin((age - .55) / .35 * Math.PI) : 0;
+        p.x += (side === 'hero' ? 10 : -10) * p.strike;
+      } else if (act.hit) {
+        const since = age - (act.magic ? HIT : .72);
+        if (since >= 0 && since < .35) { p.hurt = 1 - since / .35; p.x += (side === 'hero' ? -8 : 8) * p.hurt; }
+      }
+      return p;
+    };
+    const shadow = (x, y, w) => { for (let dy = -4; dy <= 4; dy++) { const half = Math.sqrt(1 - (dy / 5) ** 2) * w; box(g, x - half, y + dy, half * 2, 1, 'rgba(0,0,0,.28)'); } };
+    const unit = side => {
+      const p = pose(side), mineSide = side === 'hero', win = over && foe <= 0, lost = over && !win;
+      const gone = over ? Math.min(1, Math.max(0, clock - fallen) / .9) : 0, dies = mineSide ? lost : win;
+      const sprite = mineSide ? mySprite : foeSprite, sw = sprite.width, sh = sprite.height, feet = mineSide ? 70 : 74;
+      if (mineSide) { const c = sprite.getContext('2d'); c.clearRect(0, 0, sw, sh); drawWizard(c, kind, clock, hero.gear); }
+      else monsterSprite(m.id, clock, p.strike, sprite);
+      let hop = p.hop;
+      if (mineSide && win) hop = Math.abs(Math.sin(clock * 6)) * 9 * (gone > 0 ? 1 : 0);   // örömugrás
+      shadow(p.x, p.y, (mineSide ? 16 : 22) * (dies ? 1 - gone : 1) * (1 - hop / 40));
+      g.save();
+      g.translate(Math.round(p.x), Math.round(p.y - hop));
+      if (p.hurt && Math.floor(clock * 22) % 2) g.globalAlpha = .4;
+      if (dies && mineSide) { g.rotate(-Math.PI / 2 * gone); g.globalAlpha = 1 - gone * .35; }
+      else if (dies) { g.scale(1 + gone * .6, Math.max(.04, 1 - gone)); g.globalAlpha = 1 - gone * .85; }
+      else if (p.strike) g.rotate((mineSide ? 1 : -1) * p.strike * .16);
+      else g.scale(1 + Math.sin(clock * 2.4 + (mineSide ? 0 : 2)) * .012, 1 - Math.sin(clock * 2.4 + (mineSide ? 0 : 2)) * .012);
+      g.drawImage(sprite, -sw / 2, -feet);
+      g.restore();
+      return p;
+    };
+    const frame = ms => {
+      if (!alive || !canvas.isConnected) return;
+      requestAnimationFrame(frame);
+      const dt = last === null ? 0 : Math.min(.1, (ms - last) / 1000); last = ms;
+      if (!paused) {
+        clock += dt;
+        if (!over && clock >= next) { next = clock + TURN; start(); }
+        if (!over && act && !act.hit && clock - act.at >= (act.magic ? HIT : .72)) land();
+      }
+      g.imageSmoothingEnabled = false;
+      g.clearRect(0, 0, W, FH); g.drawImage(back, 0, 0);
+      const order = ['hero', 'foe'].sort((a, b) => pose(a).y - pose(b).y), where = {};
+      for (const side of order) where[side] = unit(side);   // a hátrébb álló kerül előbb a képre
+      field.live(g, clock, W);
+      const age = act ? clock - act.at : 9;
+      if (act?.magic && age < HIT) {   // a varázsbot lövedéke
+        const k = age / HIT, x = HOME.hero.x + 20 + k * (HOME.foe.x - HOME.hero.x - 20), y = HOME.hero.y - 36 + k * (HOME.foe.y - HOME.hero.y) - Math.sin(k * Math.PI) * 22, c = f.weapon.color;
+        glow(g, x, y, 18, c, .75); disc(g, Math.round(x), Math.round(y), 5, c); disc(g, Math.round(x), Math.round(y), 2, '#ffffff'); for (let i = 1; i < 7; i++) box(g, x - i * 7, y + Math.sin(i + clock * 20) * 4 + i, 2, 2, f.weapon.light);
+      }
+      if (act && !act.magic && age > .62 && age < .95) {   // suhintás íve
+        const t2 = HOME[act.side === 'hero' ? 'foe' : 'hero'], dir = act.side === 'hero' ? 1 : -1, k = (age - .62) / .33;
+        for (let a = -1.2; a < -1.2 + k * 2.6; a += .08) { const x = t2.x - dir * 8 + Math.cos(a) * 24 * dir, y = t2.y - 34 + Math.sin(a) * 24; box(g, x, y, 3, 2, '#ffffff'); box(g, x - dir * 3, y, 2, 2, '#fff3a0'); }
+      }
+      if (aura && clock - aura.at < 1.1) {   // a bájital csillogása a hős körül
+        const k = (clock - aura.at) / 1.1, p = where.hero;
+        for (let i = 0; i < 14; i++) { const x = p.x + Math.cos(i * 1.7 + clock * 3) * 20, y = p.y - ((i * 7 + k * 80) % 70); box(g, x, y, 3, 3, aura.color); dot(g, x + 1, y + 1, '#ffffff'); }
+      }
+      for (const s of sparks) { const a = clock - s.at; if (a >= 0 && a < .45) box(g, s.x + s.vx * a, s.y + s.vy * a + 60 * a * a, 3, 3, s.color); }
+      g.font = 'bold 16px monospace'; g.textAlign = 'center';
+      for (const p of pops) { const a = clock - p.at; if (a < 0 || a > 1.1) continue; g.fillStyle = '#14080c'; g.fillText(p.text, p.x + 1, p.y - a * 24 + 1); g.fillStyle = p.color; g.fillText(p.text, p.x, p.y - a * 24); }
+    };
+    requestAnimationFrame(frame);
+  }
+
+  document.body.append(d);
+  choose();
+  d.showModal(); d.scrollTop = 0;
+}
+
+// ---------- a bolt pultja: bájitalok és felszerelés ----------
+function paintWares(g) {   // áruk a polcokon (dísz)
+  const put = (id, x, y) => { g.save(); g.translate(x, y - 17); paintPotion(g, id); g.restore(); };
+  const ids = Object.keys(POTIONS);
+  [[10, 66], [28, 66], [46, 66], [119, 73], [134, 73], [149, 73], [120, 104], [138, 104], [152, 104], [94, 147], [112, 147], [14, 167], [32, 167], [50, 167], [140, 167]].forEach(([x, y], i) => put(ids[i], x, y));
+}
+function openShop(who, tab, onBuy) {
+  const d = el('dialog', 'herosheet'), body = el('div');
+  d.style.borderImageSource = `url(${walletFrame()})`;
+  const button = (cls, text, on) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = on; return b; };
+  d.append(body);
+  d.onclose = () => d.remove();
+  d.onclick = ev => { if (ev.target === d) d.close(); };
+  const ware = (icon, name, text, price, owned, onDone) => {
+    const poor = balance(who) < price;
+    const b = button('loot-item', '', () => {
+      if (!confirm(`${name} – ${thaler(price)} arany tallér. Megveszed?`)) return;
+      if (buy(who, onDone, price)) { draw(); onBuy(); }
+    });
+    b.append(icon, el('strong', '', name), el('small', '', text), el('b', 'price' + (poor && !owned ? ' poor' : ''), owned === true ? 'Megvan' : `${thaler(price)} tallér`));
+    if (typeof owned === 'number' && owned) b.append(el('small', 'why', `nálad: ${owned}`));
+    b.disabled = owned === true || poor;
+    return b;
+  };
+  const draw = () => {
+    const top = d.scrollTop, parts = [el('h2', '', tab === 'potions' ? 'Bájitalok' : 'Felszerelés'), el('p', 'heroname', `Pénztárcád: ${thaler(balance(who))} arany tallér`)];
+    const grid = list => { const g = el('div', 'loot'); g.append(...list); return g; };
+    if (tab === 'potions') {
+      for (const [kind, k] of Object.entries(POTION_KINDS)) parts.push(el('h3', '', k.name), grid(Object.entries(POTIONS).filter(([, p]) => p.kind === kind)
+        .map(([id, p]) => ware(potionIcon(id), p.name, k.text(p.value), p.price, potionCount(who, id), id))));
+    } else {
+      const owned = new Set(heroOf(who).owned);
+      for (const [slot, label] of Object.entries(SLOTS)) {
+        if (slot === 'gyuru2') continue;
+        parts.push(el('h3', '', label), grid(Object.entries(ITEMS).filter(([, it]) => it.slot === slotKind(slot))
+          .map(([id, it]) => ware(itemIcon(id, 40), it.name, itemText(it) + (it.two ? ' · kétkezes' : ''), Math.round(it.price * 10), owned.has(id), id))));
+      }
+    }
+    parts.push(button('primary', 'Bezárás', () => d.close()));
+    body.replaceChildren(...parts);
+    d.scrollTop = top;
+  };
+  document.body.append(d);
+  draw();
+  d.showModal(); d.scrollTop = 0;
+}
+function shopPage(who) {
+  const scene = shopScene(), counter = el('div', 'shopbar'), purse = purseButton(who);
+  const open = (tab, label) => { const b = el('button', 'sign', label); b.type = 'button'; b.onclick = () => openShop(who, tab, purse.update); return b; };
+  counter.append(purse, open('potions', 'Bájitalok'), open('items', 'Felszerelés'));
+  scene.prepend(counter);
+  return scene;
+}
