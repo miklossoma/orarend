@@ -25,8 +25,8 @@ small{color:var(--mute);font-size:.74rem}.cell small{font-size:.68rem}
 .row,.cell{border-top:0;border-right:0;border-bottom:0;border-radius:6px;cursor:pointer}
 .show{align-self:flex-start;margin-top:4px;padding:2px 10px;font-size:.72rem;font-weight:700;background:var(--blue);color:var(--gold);border:1px solid var(--gold)}
 #map svg{display:block;width:100%;height:auto;max-height:62vh;margin-top:8px}
-#map .dim{opacity:.25}#map .hit{stroke:#111;stroke-width:4}
-#map .pin{fill:#fff;stroke:#111;stroke-width:5}
+#map .dim{opacity:.35}#map .hit{stroke:#ffd23c;stroke-width:8}
+#map .pin{fill:#ffd23c;stroke:#22160d;stroke-width:5}
 .material{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:10px 0;border-bottom:1px solid #8884}
 .material video,.material audio,.material img{width:100%;max-height:50vh}.material pre{white-space:pre-wrap;max-height:40vh;overflow:auto;width:100%;font:inherit}
 .pdf{width:100%;max-height:60vh;overflow:auto;background:#8883;padding:4px}.pdf canvas{display:block;width:100%;aspect-ratio:1/1.4;margin-bottom:6px;background:#fff}

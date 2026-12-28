@@ -32,6 +32,13 @@ const locate = place => ROOMS.find(([re]) => re.test(place.trim()))?.[1];
 async function showMap(place) {
   const room = locate(place), d = $('map');
   const svg = new DOMParser().parseFromString(await (await fetch('map.svg')).text(), 'image/svg+xml').documentElement;
+  if (new Date().getDay() === 5) svg.classList.add('friday');   // pénteken a kémény konfettit ereget
+  // évszak a dátum szerint; télen és ősszel néha esik (minden megnyitáskor új az időjárás)
+  const season = ['winter','winter','spring','spring','spring','summer','summer','summer','autumn','autumn','autumn','winter'][new Date().getMonth()], luck = Math.random();
+  svg.classList.add('m-' + season);
+  svg.style.setProperty('--amb', (1 + Math.random() * 5).toFixed(1) + 's');   // ennyi idő múlva jön a mentő, aztán 40 mp-enként
+  if (season === 'winter' && luck < .65) svg.classList.add(luck < .45 ? 'm-snowing' : 'm-raining');
+  if (season === 'autumn' && luck < .6) svg.classList.add('m-raining');
   svg.querySelectorAll('[data-b]').forEach(n => n.classList.add(n.dataset.b === room.b ? 'hit' : 'dim'));
   if (room.pin) {
     const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
