@@ -297,7 +297,11 @@ function parseRota(sheets, hidden = []) {
     // hetek szétosztása hónapokra (egy hét mindkét hónapban látszik, ha átnyúlik)
     const inMonth = {};
     dates.forEach((d, k) => {
-      for (const x of [d, toDate(new Date(Date.parse(d) + 4 * 864e5))]) (inMonth[x.slice(0, 7)] ||= new Set()).add(k);
+      for (const x of [d, toDate(new Date(Date.parse(d) + 4 * 864e5))]) {
+        const m = x.slice(0, 7);
+        inMonth[m] = inMonth[m] || new Set();   // az Apps Script nem ismeri a ||= jelet
+        inMonth[m].add(k);
+      }
     });
     for (const [month, weeks] of Object.entries(inMonth)) {
       const pick = list => list.filter(x => weeks.has(x[0])).map(([k, t]) => [cols[k].label, t]);
