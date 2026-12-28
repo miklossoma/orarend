@@ -327,6 +327,8 @@ dialog.herosheet.ask{width:min(320px,88vw);text-align:center}
 
 .examcard{display:flex;flex-direction:column;gap:2px;background:var(--card);border-left:4px solid var(--gold);border-radius:10px;padding:10px 12px;margin-bottom:8px}
 .examcard small{opacity:.75}
+.examcard{position:relative}.examcard .payline{position:absolute;top:8px;right:8px}.examcard b{padding-right:40px}
+.practical{align-self:flex-start;background:var(--gold);color:var(--blue);font-size:.75rem;font-weight:700;border-radius:6px;padding:2px 8px;margin-top:2px}
 .examcard.new{border-left-color:#c0392b;box-shadow:0 0 0 2px #c0392b66}
 .examcard.gone{border-left-color:#c0392b;opacity:.7}.examcard.gone b,.examcard.gone strong{text-decoration:line-through}
 .examcard em{font-style:normal;font-weight:700;font-size:.75rem;color:#c0392b}

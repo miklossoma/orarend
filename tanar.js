@@ -280,8 +280,8 @@ function saveWallet(who, state) { const all = readJson(WALLET_STORE); all[who] =
 // az óra díja az aktuális oktatónak (tizedtallérban); a tesztórák csak a próbaoktatónak fizetnek
 const lessonPay = e => e.demo && isTest(teacher.name) ? 5 : LESSON_PAY[achKey(isTest(teacher.name) ? e.title.replace(/^Teszt – /, '') : e.title)] || 0;
 // az óra mellett annyi tallér, amennyit ér (a fél tallér fél érme)
-function payLine(e) {
-  const pay = teacher ? lessonPay(e) : 0;
+const payLine = e => coinLine(teacher ? lessonPay(e) : 0);
+function coinLine(pay) {
   if (!pay) return null;
   const line = el('span', 'payline');
   for (let i = 0; i < Math.floor(pay / 10); i++) line.append(coin(11));
@@ -432,7 +432,7 @@ function walletMoves(who) {
   const { claimed, held } = walletState(who);
   const lessons = Object.entries(held).filter(([key]) => !isLedger(key)).map(([key, amount]) => {
     const [date, start, ...title] = key.split('|');
-    return { date, start, amount, text: title.join('|'), note: 'megtartott óra' };
+    return { date, start, amount, text: title.join('|'), note: title[0].startsWith('Vizsga: ') ? 'vizsgáztatás' : 'megtartott óra' };
   });
   // achievmentfajtánként egy sor
   const awards = Object.entries(claimed).filter(([name]) => ACH_PAY[name]).map(([name, { n, at }]) => ({ date: at.slice(0, 10), start: at.slice(11), amount: n * ACH_PAY[name], text: name, note: `beváltva ${n}×` }));
@@ -518,7 +518,7 @@ function openWallet(who) {
   close.onclick = () => d.close();
   d.onclick = ev => { if (ev.target === d) d.close(); };
   d.onclose = () => d.remove();
-  d.append(el('h2', '', 'Pénztárca'), total, el('p', 'empty', 'Megtartott órákért és beváltott elismerésekért jár; a Shopban költheted el.'), el('h3', '', 'Pénzmozgások'), search, list, close);
+  d.append(el('h2', '', 'Pénztárca'), total, el('p', 'empty', 'Megtartott órákért, vizsgáztatásért és beváltott elismerésekért jár; a Shopban költheted el.'), el('h3', '', 'Pénzmozgások'), search, list, close);
   d.style.backgroundImage = `url(${walletWall()})`;
   d.style.borderImageSource = `url(${walletFrame()})`;
   document.body.append(d);

@@ -65,13 +65,45 @@ function findExams(sheets, name, today) {
   return found.sort((a, b) => order(a).localeCompare(order(b)));
 }
 
+// ---------- arany tallér ----------
+const examFinal = e => plain(e.title).includes('szigorlat');
+const examPractical = e => examFinal(e) && plain(e.role).startsWith('gyak');
+// a díj tizedtallérban; a nyelvet a vizsga neve adja meg (angol vagy német, különben magyar)
+function examPay(e) {
+  const foreign = /angol|nemet|english|german/.test(plain(e.title));
+  if (examPractical(e)) return 5;
+  if (examFinal(e)) return foreign ? 30 : 20;
+  return plain(e.title).includes('blokk') ? (foreign ? 15 : 10) : 0;
+}
+
+// a már elkezdődött vizsgák díja a pénztárcába kerül (időpont nélküli vizsgánál a nap elteltével)
+function recordExams() {
+  const sheets = savedExams();
+  if (!teacher || !sheets) return;
+  const today = iso(new Date()), state = walletState(teacher.name);
+  let changed = false;
+  for (const e of findExams(sheets, teacher.name, today)) {
+    const pay = examPay(e), key = `${e.date}|${e.time}|Vizsga: ${e.title.slice(0, 100)}${examPractical(e) ? ' (gyakorlati)' : ''}`;
+    const due = new Date(`${e.date}T${e.time ? e.time.padStart(5, '0') : '23:59'}:00`).getTime();
+    if (!pay || key in state.held || !(due <= Date.now())) continue;
+    state.held[key] = pay; changed = true;
+  }
+  if (!changed) return;
+  saveWallet(teacher.name, state);
+  syncSoon(teacher.name);
+  document.querySelectorAll('.purse').forEach(p => p.update());
+}
+
 // ---------- megjelenítés ----------
 function examCard(e, mark) {
   const card = el('div', 'examcard' + (mark ? ' ' + mark : ''));
   if (mark) card.append(el('em', '', mark === 'gone' ? 'Törölve vagy megváltozott' : 'Új vagy módosult'));
   card.append(el('b', '', fmt(e.date, { month: 'long', day: 'numeric', weekday: 'long' }) + (e.time ? ` · ${e.time}` : '')), el('strong', '', e.title),
-    el('small', '', [e.group, e.role && `beosztás: ${e.role}`].filter(Boolean).join(' · ')));
-  if (e.others.length) card.append(el('small', '', 'Együtt: ' + e.others.join(', ')));
+    el('small', '', [e.group, e.role && !examPractical(e) && `beosztás: ${e.role}`].filter(Boolean).join(' · ')));
+  if (examPractical(e)) card.append(el('span', 'practical', 'Gyakorlati vizsga'));
+  if (examFinal(e) && e.others.length) card.append(el('small', '', 'Együtt: ' + e.others.join(', ')));
+  const coins = mark !== 'gone' && coinLine(examPay(e));
+  if (coins) card.append(coins);
   return card;
 }
 
@@ -146,6 +178,7 @@ async function refreshExams() {
       if (!out.ok) throw new Error(out.error);
       if (!teacher) return;   // közben kijelentkezett: semmit nem mentünk
       store.set(EXAMS, JSON.stringify(out.sheets));
+      recordExams();
       exams.state = '';
     }
   } catch { exams.state = 'error'; }
@@ -158,6 +191,7 @@ async function refreshExams() {
 // nyitva hagyott appban 5 percenként, visszatéréskor is frissít (a refreshExams maga figyeli az 5 percet)
 function examsTick() {
   if (!teacher || document.hidden || !$('lock').hidden || !$('picker').hidden) return;
+  recordExams();
   refreshExams();
 }
 setInterval(examsTick, 30000);
