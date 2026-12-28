@@ -83,6 +83,21 @@ function readBlock(rows, headRow) {
   return { events, errors, groups: SUBGROUPS, single: true, block: name ? 'Blokk ' + name[1] : '' };
 }
 
+// A Google Táblázatból jövő sorok: a dátumcellák { d: 'éééé-hh-nn' } alakban érkeznek
+function sheetTimetable(rows) {
+  const low = c => String(c ?? '').trim().toLocaleLowerCase('hu');
+  const cells = rows.map(r => r.map(c => c?.d ? new Date(c.d + 'T00:00:00Z') : c));
+  const headRow = cells.findIndex(r => low(r[1]) === 'mikor?' && low(r[2]) === 'mi?');
+  return headRow >= 0 ? readBlock(cells, headRow) : null;
+}
+
+// Az órarend-szolgáltatás lekérdezése; a jelszó maga nem megy el, csak a belőle számolt ellenőrző érték
+async function fetchSheetRows(api, password) {
+  const proof = await hmacSign(password.normalize(), 'orarend-tabla');
+  const res = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ a: 'timetable', proof }) });
+  return res.json();
+}
+
 // A "Kivel?" cella nevei külön-külön: "A. Béla/C. Dóra", "E. Ferenc (G. Hanna), I. János"
 const teacherNames = list => [...new Set(list.join('/').split(/[\/,;()]/)
   .map(n => n.trim().replace(/\s+/g, ' ').replace(/\.+$/, '').replace(/^(\p{Lu}|Cs|Gy|Ly|Ny|Sz|Ty|Zs) /u, '$1. ')).filter(Boolean))];

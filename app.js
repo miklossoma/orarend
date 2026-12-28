@@ -821,6 +821,7 @@ function render() {
   $('groupsBtn').textContent = teacher ? 'Váltás' : 'Csoportom';
   showBadge();
   if (teacher) { examsNotice(); setTimeout(examsTick); }
+  setTimeout(refreshTimetable);
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.view === view));
   const n = unread().length;
   document.querySelector('[data-view=messages]').dataset.count = n || '';
@@ -1163,14 +1164,49 @@ async function unlock(buf) {
   }
 }
 
+// ---------- Órarend a Google Táblázatból ----------
+// Az utoljára letöltött változat a készüléken marad (net nélkül is az látszik). Az orarend.enc a tartalék.
+const SHEET_TT = 'orarend.sheet';
+let sheetAsked = 0;
+const withTests = events => [...testLessons(), ...events].sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
+const passTag = async () => hmacSign(store.get(PW).normalize(), 'orarend-gyorstar');
+async function savedSheet() {
+  try {
+    const saved = JSON.parse(store.get(SHEET_TT));
+    if (saved.tag !== await passTag()) return null;
+    const parsed = sheetTimetable(saved.rows);
+    return parsed?.events.length ? parsed : null;
+  } catch { return null; }
+}
+async function refreshTimetable() {
+  if (!data || document.hidden || !$('lock').hidden || Date.now() - sheetAsked < 5 * 60000) return;
+  sheetAsked = Date.now();
+  try {
+    const conf = await fetch('orarend.json', { cache: 'no-cache' });
+    const api = conf.ok ? (await conf.json()).api : '';
+    if (!/^https:\/\/script\.google\.com\//.test(api)) return;   // nincs beállítva
+    const out = await fetchSheetRows(api, store.get(PW));
+    const fresh = out.ok && sheetTimetable(out.rows);
+    if (!fresh?.events.length) return;   // hibás vagy üres tábla: marad az eddigi
+    store.set(SHEET_TT, JSON.stringify({ tag: await passTag(), rows: out.rows }));
+    const events = withTests(fresh.events), bare = list => JSON.stringify(list.map(({ row, ...e }) => e));
+    if (bare(events) === bare(data.events)) return;
+    data = { ...fresh, events };
+    render();
+    toast('Az órarend frissült.');
+  } catch {}
+}
+setInterval(refreshTimetable, 60000);
+
 let loading;
 function load() {
   return loading ||= (async () => {
     const res = await fetch('orarend.enc', { cache: 'no-cache' });
     if (!res.ok) throw new Error('Az órarend fájl nem található.');
-    data = await readTimetable(await unlock(await res.arrayBuffer()));
+    const file = await unlock(await res.arrayBuffer());
+    data = await savedSheet() || await readTimetable(file);
     if (!data.events.length) throw new Error(data.errors[0] || 'Az órarend üres.');
-    data.events = [...testLessons(), ...data.events].sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
+    data.events = withTests(data.events);
     await loadMaterials();
     await loadMessages();
     $('status').hidden = true;

@@ -67,12 +67,12 @@
 
   <h2>Automatikus frissítés e-mailből</h2>
   <p class="empty">A „BHK 2027. január orvosi ügyelet” mintájú tárgyú levél Excel-mellékletét (.xlsx) olvassa ki. Előbb a kód, utána a Google-szkript címe.</p>
-  <p><label>Honnan küldöd a levelet? (e-mail-cím; ha ugyanarról a Gmail-fiókról, maradjon üres)<input id="mFrom" type="text" class="field" autocomplete="off" inputmode="email"></label></p>
-  <button id="mCode" class="primary">Kód készítése</button>
-  <p><textarea id="mText" class="field" rows="8" readonly hidden aria-label="A Google-szkript kódja"></textarea></p>
-  <p><label>A közzétett Google-szkript címe<input id="mUrl" type="url" class="field" placeholder="https://script.google.com/macros/s/…/exec"></label></p>
-  <button id="mSave" class="primary">Ellenőrzés és mentés</button>
-  <div id="mReport"></div>
+  <p><label>Honnan küldöd a levelet? (e-mail-cím; ha ugyanarról a Gmail-fiókról, maradjon üres)<input id="emFrom" type="text" class="field" autocomplete="off" inputmode="email"></label></p>
+  <button id="emCode" class="primary">Kód készítése</button>
+  <p><textarea id="emText" class="field" rows="8" readonly hidden aria-label="A Google-szkript kódja"></textarea></p>
+  <p><label>A közzétett Google-szkript címe<input id="emUrl" type="url" class="field" placeholder="https://script.google.com/macros/s/…/exec"></label></p>
+  <button id="emSave" class="primary">Ellenőrzés és mentés</button>
+  <div id="emReport"></div>
 </div>
 <div id="tab-rota" hidden>
   <h2>Osztályos beosztás feltöltése</h2>
@@ -153,6 +153,19 @@
   <button id="encSend" class="primary">Titkosítás és feltöltés a GitHubra</button>
   <p id="encMsg" role="status"></p>
   <p class="empty">A feltöltéshez kell a fenti GitHub-kulcs. A letöltött orarend.enc fájlt kézzel is feltöltheted. Magát az Excelt soha ne töltsd fel. Ha a jelszót megváltoztatod, a hallgatóknak az újat kell beírniuk.</p>
+  <h2>Órarend Google Táblázatból</h2>
+  <p class="empty">Az app az „orarend_magyar_blokk_4” nevű Google Táblázatból frissíti az órarendet. A táblázatban a „Kód” cella melletti érték legyen ugyanaz, mint a hallgatói jelszó (írd be fent).</p>
+  <button id="ttCode" class="primary">Szkript kódjának másolása</button>
+  <p><textarea id="ttSrc" rows="6" readonly hidden style="width:100%;font:12px monospace"></textarea></p>
+  <ol class="empty">
+    <li>Nyisd meg a script.google.com oldalt azzal a fiókkal, amelyik látja a táblázatot, és válaszd az „Új projekt” gombot.</li>
+    <li>Töröld a szerkesztő tartalmát, illeszd be a kódot, és mentsd el.</li>
+    <li>Válaszd a „proba” függvényt, futtasd le, és add meg az engedélyt.</li>
+    <li>Telepítés → Új telepítés → Webalkalmazás. „Végrehajtás”: saját magam, „Hozzáférés”: Bárki.</li>
+  </ol>
+  <p><input id="ttUrl" type="url" placeholder="https://script.google.com/…/exec" style="width:100%;padding:10px;font:inherit"></p>
+  <button id="ttSave" class="primary">Ellenőrzés és mentés</button>
+  <div id="ttReport" role="status"></div>
   <h2>Segédanyagok</h2>
   <p class="empty">Először írd be fent a jelszót (ugyanazt, amivel az órarendet titkosítottad).</p>
   <button id="mLoad" class="primary">Segédanyagok betöltése</button>
@@ -304,11 +317,50 @@ $('mLoad').onclick = async () => {
         if (!list) return;
       }
     }
-    const titles = [...new Set((await readTimetable(xlsx)).events.map(e => e.title))].filter(t => t !== 'Ebédszünet').sort((a,b) => a.localeCompare(b, 'hu'));
+    // ha az órarend már a Google Táblázatból jön, az órák neveit is onnan vesszük
+    let sheet = null;
+    try {
+      const conf = await get('orarend.json');
+      if (conf) { const out = await fetchSheetRows(JSON.parse(new TextDecoder().decode(conf)).api, pw); if (out.ok) sheet = sheetTimetable(out.rows); }
+    } catch {}
+    const titles = [...new Set((sheet?.events.length ? sheet : await readTimetable(xlsx)).events.map(e => e.title))].filter(t => t !== 'Ebédszünet').sort((a,b) => a.localeCompare(b, 'hu'));
     items = list; mPw = pw;
     $('mTitle').replaceChildren(new Option('Általános (nem kötődik órához)', ''), new Option('TÉTELSOR', '#tetelsor'), ...titles.map(t => new Option(t, t)));
     $('mForm').hidden = false; listItems();
   } catch (err) { alert('Nem sikerült a betöltés: ' + err.message); }
+};
+$('ttCode').onclick = async () => {
+  const code = await (await fetch('orarend-szolgaltatas.gs', { cache: 'no-cache' })).text();
+  $('ttSrc').value = code;
+  try { await navigator.clipboard.writeText(code); $('ttReport').textContent = 'A kód a vágólapon van.'; }
+  catch { $('ttSrc').hidden = false; $('ttSrc').select(); $('ttReport').textContent = 'Jelöld ki és másold ki a kódot.'; }
+};
+$('ttSave').onclick = async () => {
+  const api = val('ttUrl'), pw = val('pw'), say = (...list) => $('ttReport').replaceChildren(...list.map(t => Object.assign(document.createElement('p'), { textContent: t })));
+  if (!val('tToken')) return alert('Írd be fent a GitHub hozzáférési kulcsot.');
+  if (!pw) return alert('Írd be fent a hallgatói jelszót.');
+  if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(api)) return alert('A cím https://script.google.com/… kezdetű és /exec végű legyen.');
+  say('Ellenőrzés…');
+  try {
+    const timetable = await fetch('orarend.enc', { cache: 'no-cache' });
+    try { await decryptFile(await timetable.arrayBuffer(), pw); }
+    catch { throw new Error('Ez nem a jelenlegi hallgatói jelszó (nem nyitja az órarendet).'); }
+    let out;
+    try { out = await fetchSheetRows(api, pw); } catch {}
+    if (!out) throw new Error('A szolgáltatás nem válaszol. A közzétételnél a „Hozzáférés” legyen „Bárki”.');
+    if (!out.ok) throw new Error({
+      'nincs jogosultság': 'A táblázatban a „Kód” mellett nem ez a jelszó áll.',
+      'nincs kód': 'Nem találom a táblázatban a „Kód” cellát és mellette az értéket.',
+      'nincs tábla': 'Nincs „orarend_magyar_blokk_4” nevű Google Táblázat (Excel-fájl nem jó, mentsd el Google Táblázatként).',
+      'nincs fejléc': 'Nem találom a „Mikor? | Mi?” fejlécet.',
+    }[out.error] || 'A szkript hibát jelzett. Futtasd le a szerkesztőben a „proba” függvényt.');
+    const parsed = sheetTimetable(out.rows);
+    if (!parsed?.events.length) throw new Error(parsed?.errors[0] || 'A táblázatban nem találtam órát.');
+    const old = await gh('orarend.json');
+    await put('orarend.json', new Blob([JSON.stringify({ api })]), old?.sha);
+    say(`Működik, elmentve: ${parsed.events.length} óra, ${parsed.events[0].date} – ${parsed.events.at(-1).date}.`,
+      parsed.errors.length ? `${parsed.errors.length} hibás sor (ezek nem jelennek meg):` : 'Hibás sor nincs.', ...parsed.errors);
+  } catch (err) { say('Nem sikerült: ' + err.message); }
 };
 $('mAdd').onclick = async () => {
   const name = val('mName'), url = val('mUrl'), file = $('mFile').files[0], text = val('mText');
@@ -771,25 +823,25 @@ async function mailKey() {
   try { cfg = JSON.parse(await (await decryptFile(await res.arrayBuffer(), pw)).text()); } catch { throw new Error('Hibás oktatói jelszó.'); }
   return teacherKey(cfg.secret);
 }
-$('mCode').onclick = async () => {
-  lines('mReport', ['Készítem…']);
+$('emCode').onclick = async () => {
+  lines('emReport', ['Készítem…']);
   try {
-    const from = val('mFrom').split(/[\s,;]+/).filter(Boolean);
+    const from = val('emFrom').split(/[\s,;]+/).filter(Boolean);
     if (from.some(a => !/^[^@'"<>]+@[^@'"<>]+\.\w+$/.test(a))) throw new Error('Az e-mail-cím hibásnak tűnik.');
     const key = await mailKey();
     const source = await (await fetch('ugyelet-szolgaltatas.gs', { cache: 'no-cache' })).text();
     if (!source.includes('__KULCS__')) throw new Error('Az ugyelet-szolgaltatas.gs fájl hiányzik a tárhelyről.');
     const code = source.replace("'__KULCS__'", JSON.stringify(key)).replace("['__FELADOK__']", JSON.stringify(from));
-    $('mText').value = code; $('mText').hidden = false;
-    try { await navigator.clipboard.writeText(code); lines('mReport', ['A kód a vágólapon van. Illeszd be az Apps Script szerkesztőbe.']); }
-    catch { $('mText').select(); lines('mReport', ['Jelöld ki és másold ki a fenti mező teljes tartalmát.']); }
-  } catch (err) { lines('mReport', ['Nem sikerült: ' + err.message]); }
+    $('emText').value = code; $('emText').hidden = false;
+    try { await navigator.clipboard.writeText(code); lines('emReport', ['A kód a vágólapon van. Illeszd be az Apps Script szerkesztőbe.']); }
+    catch { $('emText').select(); lines('emReport', ['Jelöld ki és másold ki a fenti mező teljes tartalmát.']); }
+  } catch (err) { lines('emReport', ['Nem sikerült: ' + err.message]); }
 };
-$('mSave').onclick = async () => {
-  const api = val('mUrl');
+$('emSave').onclick = async () => {
+  const api = val('emUrl');
   if (!val('tToken')) return alert('Írd be fent a GitHub hozzáférési kulcsot.');
   if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(api)) return alert('A cím https://script.google.com/… kezdetű és /exec végű legyen.');
-  lines('mReport', ['Ellenőrzés… (ez fél percig is eltarthat)']);
+  lines('emReport', ['Ellenőrzés… (ez fél percig is eltarthat)']);
   try {
     const key = await mailKey();
     let out;
@@ -799,9 +851,9 @@ $('mSave').onclick = async () => {
     const old = await gh('ugyeletmail.json');
     await put('ugyeletmail.json', new Blob([JSON.stringify({ api })]), old?.sha);
     const d = mailDuty(out.months);
-    lines('mReport', ['Működik, elmentve. Az appban 1–3 perc múlva él.', ...(out.months.length ? checkDuty(d) : ['Még nem találtam ügyeleti levelet.']),
+    lines('emReport', ['Működik, elmentve. Az appban 1–3 perc múlva él.', ...(out.months.length ? checkDuty(d) : ['Még nem találtam ügyeleti levelet.']),
       ...d.empty.map(m => `Nem olvasható: ${m} (a levél tárgya és a táblázat címsorának hónapja egyezzen)`)]);
-  } catch (err) { lines('mReport', ['Nem sikerült: ' + err.message]); }
+  } catch (err) { lines('emReport', ['Nem sikerült: ' + err.message]); }
 };
 // vizsgák: Google Táblázat + Apps Script
 async function examsKey() {
