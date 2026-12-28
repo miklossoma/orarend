@@ -5,7 +5,7 @@
 body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 Montserrat,system-ui,sans-serif}
 header{position:sticky;top:0;z-index:2;background:var(--blue);color:#fff;border-bottom:3px solid var(--gold);padding:env(safe-area-inset-top) 12px 8px}
 header>*,main{max-width:960px;margin-left:auto;margin-right:auto}
-.bar{display:flex;align-items:center;gap:10px;padding:8px 0}.titles{flex:1}
+.bar{display:flex;align-items:center;gap:10px;padding:8px 0}header>.bar{max-width:none;margin:0}.titles{flex:1}
 h1{font:700 1.15rem NotoSerif,Georgia,serif;margin:0}
 #block{display:inline-block;background:var(--gold);color:var(--blue);font-weight:700;font-size:.75rem;border-radius:20px;padding:1px 10px}
 button{font:inherit;border:0;border-radius:8px;padding:7px 12px;cursor:pointer;color:inherit}
@@ -231,7 +231,7 @@ dialog.wallet::backdrop{background:#080403d9}
 #tabs.admin button{padding-left:10px;padding-right:10px;font-size:.78rem}
 @media (pointer:fine){#tabs{scrollbar-width:thin;scrollbar-color:#ffffff55 transparent}}
 #tabs [data-view=messages]{order:2}#tabs [data-view=ach]{order:3}#tabs [data-view=duty],#tabs [data-view=rota],#tabs [data-view=exams]{order:1}
-#tabs.staff{flex-direction:column;gap:4px;overflow:visible;padding:0;margin:0}
+#tabs.staff{flex-direction:column;gap:4px;overflow:visible;padding:0;margin:0 auto}
 .tabrow{display:flex;gap:4px;min-width:0}
 .tabrow.top{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;padding:7px 3px 0 0;margin-top:-7px}
 #tabs.staff button{font-size:.74rem;padding-left:2px;padding-right:2px}
