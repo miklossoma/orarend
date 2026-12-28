@@ -492,17 +492,87 @@ function confetti(box, from, side, delay) {
     ], { duration: 1100 + Math.random() * 700, delay: delay + Math.random() * 160, easing: 'cubic-bezier(.2,.6,.45,1)', fill: 'both' }).onfinish = () => bit.remove();
   }
 }
+// Új pörgetés bármikor indítható, a futó animáció közben is
+const cheerEnd = new WeakMap();
 function cheer(box, card) {
-  if (card.classList.contains('spin')) return;
+  card.trumpets?.forEach(t => t.remove());
+  card.getAnimations().forEach(a => a.cancel());
+  clearTimeout(cheerEnd.get(card));
   card.classList.add('spin');
+  card.trumpets = [];
+  const crowded = box.querySelectorAll('.confetti').length > 250;   // sok gyors koppintásnál sem lassul be
   for (const side of [-1, 1]) {
     const mouth = trumpet(box, card, side);
-    for (const delay of [300, 980, 1660]) confetti(box, mouth, side, delay);
+    card.trumpets.push(box.lastElementChild);
+    for (const delay of crowded ? [300] : [300, 980, 1660]) confetti(box, mouth, side, delay);
   }
   card.animate([{ transform: 'perspective(600px) rotateY(0)' }, { transform: 'perspective(600px) rotateY(2160deg)' }],
     { duration: 1500, easing: 'cubic-bezier(.15,.55,.3,1)' });
-  setTimeout(() => card.classList.remove('spin'), 2600);
+  cheerEnd.set(card, setTimeout(() => card.classList.remove('spin'), 2600));
 }
+// ---------- megpörgetés: az ügyeletes a saját számlálóján látja, hányszor pörgették meg ----------
+const SPINS = 'orarend.spins';   // az utoljára letöltött számok, oktatónként
+let spinAsked = 0, spinAll = false, spinNote = '';
+const spinQueue = new Map(), spinBox = el('div', 'spins');
+function toast(text) {
+  document.querySelector('.toast')?.remove();
+  const t = el('div', 'toast', text);
+  t.setAttribute('role', 'status');
+  document.body.append(t);
+  setTimeout(() => t.remove(), 3500);
+}
+const spinError = err => err.message === 'ismeretlen kérés' ? 'A számlálóhoz a tanári szolgáltatást frissíteni kell.' : 'A számláló most nem elérhető.';
+const spinSaved = () => { try { return JSON.parse(store.get(SPINS)) || {}; } catch { return {}; } };
+function drawSpins() {
+  if (!teacher) return;
+  const c = spinSaved()[teacher.name] || {};
+  const today = c.day === dutyToday() ? c.today : 0;   // reggel 8-kor nulláról indul
+  const b = el('button', '', spinAll ? 'Elrejtés' : 'Összes eddigi');
+  b.onclick = () => { spinAll = !spinAll; spinAsked = 0; drawSpins(); checkSpins(); };
+  const box = (label, n, ...more) => {
+    const d = el('div', 'spinbox');
+    d.append(el('small', '', label), el('strong', '', String(n)), ...more);
+    return d;
+  };
+  spinBox.replaceChildren(box('Pörgetéseid', today, b));
+  if (spinAll) spinBox.append(box('Eddig összesen', c.total || 0));
+  if (spinNote) spinBox.append(el('p', '', spinNote));
+}
+async function checkSpins() {
+  if (!teacher || view !== 'duty' || isTest(teacher.name) || document.hidden || !data || !$('lock').hidden || !$('picker').hidden) return;
+  if (Date.now() - spinAsked < 12000) return;
+  spinAsked = Date.now();
+  const who = teacher.name;
+  try {
+    const out = await apiCall({ a: 'pokes', teacher: who, key: await teacherKey(tcfg.secret) });
+    if (typeof out.total !== 'number') throw new Error('ismeretlen kérés');
+    if (teacher?.name !== who) return;
+    store.set(SPINS, JSON.stringify({ ...spinSaved(), [who]: { day: out.day, today: out.today, total: out.total } }));
+    spinNote = '';
+  } catch (err) { spinNote = spinError(err); }
+  drawSpins();
+}
+setInterval(checkSpins, 15000);
+document.addEventListener('visibilitychange', checkSpins);
+
+// a gyors koppintásokat összegyűjtve küldi el
+function sendSpin(person) {
+  const all = teacherNames(data.events.filter(e => !e.allTeachers).flatMap(e => e.teachers));
+  const to = all.filter(n => samePerson(person, n) || samePerson(n, person));
+  if (to.includes(teacher.name) || isMe(person)) return;   // a saját kártya nem számít
+  if (isTest(teacher.name)) return toast('Próba módban a pörgetés nem számít.');
+  if (!to.length) return toast(`${person} nincs az oktatók listájában, nála nem számít.`);
+  const waiting = spinQueue.get(person);
+  if (waiting) return void waiting.n++;
+  const job = { n: 1 }, from = teacher.name;
+  spinQueue.set(person, job);
+  setTimeout(async () => {
+    spinQueue.delete(person);
+    try { await apiCall({ a: 'poke', teacher: from, to, n: job.n, key: await teacherKey(tcfg.secret) }); }
+    catch (err) { toast(spinError(err)); }
+  }, 1500);
+}
+
 function dutyChart(duty, day) {
   const people = (duty.days[day] || []).map((name, i) => ({ name, i, role: duty.roles[i] || `${i + 1}. ügyeletes` })).filter(p => p.name);
   if (!people.length) return el('p', 'empty', 'Erre a napra nincs feltöltött ügyelet.');
@@ -513,9 +583,20 @@ function dutyChart(duty, day) {
     const lead = /^ügyeletvezető/i.test(p.role);
     const n = el('button', 'dnode' + (lead ? ' lead' : '') + (isMe(p.name) ? ' mine' : ''));
     n.append(docIcon(p.i, 60), el('small', '', p.role), el('strong', '', p.name));
-    n.onclick = () => cheer(chart, n);
+    if (day !== dutyToday()) n.classList.add('still');
+    n.dataset.person = p.name;
     chart.append(n);
   }
+  // csak az éppen ügyeletben lévők pörgethetők. A kattintást a tábla figyeli, mert a forgás
+  // közben élével álló kártyát nem lehetne eltalálni.
+  if (day === dutyToday()) chart.onclick = e => {
+    const r = chart.getBoundingClientRect(), x = e.clientX - r.left - chart.clientLeft, y = e.clientY - r.top - chart.clientTop;
+    const n = e.target.closest('.dnode') || [...chart.querySelectorAll('.dnode')].find(c =>
+      x >= c.offsetLeft && x <= c.offsetLeft + c.offsetWidth && y >= c.offsetTop && y <= c.offsetTop + c.offsetHeight);
+    if (!n || day !== dutyToday()) return;
+    sendSpin(n.dataset.person);
+    cheer(chart, n);
+  };
   return chart;
 }
 
@@ -655,13 +736,15 @@ async function renderStaff() {
   };
   const showDuty = file => {
     const data = mail.data && Object.keys(mail.data.days).length ? mergeDuty(file, mail.data) : file;
-    show([...(data ? dutyView(data) : [el('p', 'empty', 'Az ügyeleti lista még nincs feltöltve.')]), mailNote()],
-      JSON.stringify(['duty', dutyMode, staffDay, data?.days, mail.state, mail.sent]));
+    drawSpins();
+    show([...(data ? dutyView(data) : [el('p', 'empty', 'Az ügyeleti lista még nincs feltöltve.')]), mailNote(), spinBox],
+      JSON.stringify(['duty', teacher?.name, dutyToday(), dutyMode, staffDay, data?.days, mail.state, mail.sent]));
   };
   if (duty) {
     const saved = kept(DUTY_FILE);
     if (saved || mail.data) showDuty(saved);   // azonnal, a letöltés megvárása nélkül
     refreshMail();
+    setTimeout(checkSpins);
   }
   try {
     const data = await loadStaff(duty ? 'ugyelet.enc' : 'beosztas.enc');

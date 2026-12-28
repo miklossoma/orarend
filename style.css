@@ -335,3 +335,10 @@ dialog.herosheet.ask{width:min(320px,88vw);text-align:center}
 #examNotice{display:block;width:100%;margin-top:6px;padding:8px 10px;border:0;border-radius:8px;background:#c0392b;color:#fff;font:inherit;font-size:.82rem;font-weight:700;cursor:pointer}
 #examNotice[hidden]{display:none}
 .pastexams summary{cursor:pointer;padding:8px 0}.pastexams .examcard{opacity:.65}
+
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;max-width:90%;width:max-content;background:var(--blue);color:#fff;border:1px solid var(--gold);border-radius:10px;padding:10px 14px;font-size:.85rem;text-align:center}
+.dnode.still{cursor:default}
+.spins{margin:8px 0}.spins p{margin:6px 0 0;font-size:.85rem;color:var(--blue)}
+.spinbox{display:flex;align-items:center;gap:10px;min-height:62px;background:#fff;border:1px solid var(--gold);border-radius:12px;padding:10px 12px;margin-top:8px;color:var(--blue)}
+.spinbox small{font-size:.85rem}.spinbox strong{font-size:.85rem}
+.spins button{margin-left:auto;font:inherit;font-size:.85rem;background:var(--blue);color:#fff;border:0;border-radius:8px;padding:8px 12px}

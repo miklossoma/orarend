@@ -13,6 +13,9 @@ function sheet_(name, head) {
 const awards_ = () => sheet_('Díjak', ['Oktató', 'Óra', 'Dátum', 'Kezdés', 'Achievment']);
 const settings_ = () => sheet_('Beállítás', ['Oktató', 'Fogad']);
 const rows_ = s => s.getDataRange().getDisplayValues().slice(1);
+const pokes_ = () => sheet_('Pörgetések', ['Címzett', 'Ügyeleti nap', 'Darab']);
+// az ügyeleti nap reggel 8-kor vált
+const dutyDay_ = () => Utilities.formatDate(new Date(Date.now() - 8 * 36e5), 'Europe/Budapest', 'yyyy-MM-dd');
 const reply_ = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 const enabled_ = () => rows_(settings_()).filter(r => r[1] === 'igen').map(r => r[0]);
 
@@ -25,9 +28,16 @@ function doPost(e) {
   try {
     const q = JSON.parse(e.postData.contents);
     if (!NAME.test(q.teacher || '')) return reply_({ ok: false, error: 'hibás név' });
+    // a számláló lekérdezése sűrű és csak olvas, ezért nem vár a zárra
+    if (q.a === 'pokes' && q.key === KEY) {
+      const day = dutyDay_(), mine = rows_(pokes_()).filter(r => r[0] === q.teacher);
+      const sum = list => list.reduce((n, r) => n + (Number(r[2]) || 0), 0);
+      return reply_({ ok: true, day, today: sum(mine.filter(r => r[1] === day)), total: sum(mine) });
+    }
     lock.waitLock(20000);
     if (q.a === 'send') return send_(q);
     if (q.key !== KEY) return reply_({ ok: false, error: 'nincs jogosultság' });
+    if (q.a === 'poke') return poke_(q);
     if (q.a === 'mine') {
       return reply_({ ok: true, on: enabled_().indexOf(q.teacher) >= 0,
         items: rows_(awards_()).filter(r => r[0] === q.teacher).map(r => ({ code: r[1], date: r[2], start: r[3], ach: r[4] })) });
@@ -44,6 +54,18 @@ function doPost(e) {
   } finally {
     lock.releaseLock();
   }
+}
+
+// ügyeleti megpörgetés: naponta egy sor címzettenként, a küldő nevét nem tárolja
+function poke_(q) {
+  const s = pokes_(), day = dutyDay_(), n = Math.min(50, Math.max(1, Math.floor(Number(q.n)) || 1));
+  const to = (Array.isArray(q.to) ? q.to : []).slice(0, 3).filter(t => typeof t === 'string' && NAME.test(t));
+  to.forEach(t => {
+    const rows = rows_(s), i = rows.findIndex(r => r[0] === t && r[1] === day);
+    if (i < 0) s.appendRow([t, day, n]);
+    else s.getRange(i + 2, 3).setValue((Number(rows[i][2]) || 0) + n);
+  });
+  return reply_({ ok: true });
 }
 
 // pénztárca: beváltott achievmentek és megtartott órák, hogy minden eszközön ugyanaz látszódjon
