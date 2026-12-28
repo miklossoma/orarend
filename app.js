@@ -822,6 +822,7 @@ function render() {
   showBadge();
   if (teacher) { examsNotice(); setTimeout(examsTick); }
   setTimeout(refreshTimetable);
+  setTimeout(drawPush);
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.view === view));
   const n = unread().length;
   document.querySelector('[data-view=messages]').dataset.count = n || '';
@@ -942,8 +943,13 @@ $('teacherBtn').onclick = async () => {
   $('teacherBtn').hidden = true; $('teacherLogin').hidden = false; $('teacherPw').focus();
 };
 // kijelentkezés: az eszköz elfelejti az oktatói jelszót; az újratöltés a memóriából is törli a visszafejtett adatokat
-$('teacherOut').onclick = () => {
+$('teacherOut').onclick = async () => {
   if (!confirm('Kijelentkezel? Legközelebb újra kérni fogja az oktatói jelszót.')) return;
+  // kijelentkezve ne jöjjön több értesítés (net nélkül legfeljebb 4 másodpercet vár)
+  if (pushSaved()) {
+    try { pushConf || await loadPushConf(); tcfg ||= await loadTeacherConfig(store.get(TPW)); await Promise.race([pushRemove(), new Promise((_, no) => setTimeout(no, 4000))]); }
+    catch { try { await (await (await navigator.serviceWorker.ready).pushManager.getSubscription())?.unsubscribe(); } catch {} store.set(PUSH, ''); }
+  }
   store.set(TPW, ''); store.set(TEACHER, ''); store.set(VIEW, 'day'); store.set('orarend.tcache', ''); store.set(DUTY_FILE, ''); store.set(DUTY_MAIL, ''); store.set(EXAMS, ''); store.set(EXAMS_SEEN, ''); exams = { at: 0, busy: false, state: '' };
   location.reload();
 };
@@ -966,6 +972,7 @@ $('teacherGo').onclick = () => {
   cursor = list.some(e => e.date === today) ? today : (list.find(e => e.date > today) || list.at(-1))?.date || cursor;
   $('picker').hidden = true; render(); scrollTo(0,0);
   loadMessages().then(() => { render(); showPopup(); });
+  pushSync();
 };
 
 // ---------- Jelenléti QR-kód ----------
@@ -1198,6 +1205,81 @@ async function refreshTimetable() {
 }
 setInterval(refreshTimetable, 60000);
 
+// ---------- Reggeli értesítés az oktatóknak ----------
+const PUSH = 'orarend.push';   // amire ez a készülék feliratkozott: { teacher, endpoint }
+const pushBox = el('div', 'pushbox');
+let pushConf, pushBusy = false, pushNote = '';
+const pushSaved = () => { try { return JSON.parse(store.get(PUSH)); } catch { return null; } };
+const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const keyBytes = text => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+async function loadPushConf() {
+  try {
+    const res = await fetch('ertesites.json', { cache: 'no-cache' });
+    const conf = res.ok ? await res.json() : null;
+    pushConf = /^https:\/\/script\.google\.com\//.test(conf?.api) && conf.pub ? conf : null;
+  } catch { pushConf = null; }
+}
+async function pushCall(a, more) {
+  const res = await fetch(pushConf.api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ a, key: await teacherKey(tcfg.secret), ...more }) });
+  const out = await res.json();
+  if (!out.ok) throw new Error(out.error);
+}
+async function pushRun(work, fail) {
+  if (pushBusy) return;
+  pushBusy = true; pushNote = 'Egy pillanat…'; drawPush();
+  try { pushNote = await work() || ''; }
+  catch (err) { pushNote = `${fail} (${err.message})`; }
+  pushBusy = false; drawPush();
+}
+const pushOn = () => pushRun(async () => {
+  if (await Notification.requestPermission() !== 'granted') return 'Az értesítés nincs engedélyezve. A telefon beállításaiban kapcsolhatod be.';
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  const bytes = keyBytes(pushConf.pub);
+  if (sub && String(new Uint8Array(sub.options.applicationServerKey)) !== String(bytes)) { await sub.unsubscribe(); sub = null; }
+  sub ||= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes });
+  await pushCall('sub', { teacher: teacher.name, endpoint: sub.endpoint });
+  store.set(PUSH, JSON.stringify({ teacher: teacher.name, endpoint: sub.endpoint }));
+  return 'Bekapcsolva.';
+}, 'Nem sikerült bekapcsolni.');
+async function pushRemove() {
+  const saved = pushSaved();
+  if (!saved) return;
+  await pushCall('unsub', { endpoint: saved.endpoint });
+  store.set(PUSH, '');
+  const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+  await sub?.unsubscribe();
+}
+const pushOff = () => pushRun(async () => { await pushRemove(); return 'Kikapcsolva, a bejegyzés törölve.'; }, 'Nem sikerült kikapcsolni.');
+const pushTest = () => pushRun(async () => { await pushCall('test', { endpoint: pushSaved().endpoint }); return 'Elküldve, hamarosan megérkezik.'; }, 'A próba nem sikerült.');
+// ha közben másik nevet választott, vagy a böngésző új címet adott, a feliratkozás követi
+async function pushSync() {
+  await loadPushConf();
+  drawPush();
+  const saved = pushSaved();
+  if (!pushConf || !saved || !teacher || !pushSupported() || Notification.permission !== 'granted') return;
+  try {
+    const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+    if (!sub) { store.set(PUSH, ''); return drawPush(); }
+    if (saved.teacher === teacher.name && saved.endpoint === sub.endpoint) return;
+    await pushCall('sub', { teacher: teacher.name, endpoint: sub.endpoint });
+    store.set(PUSH, JSON.stringify({ teacher: teacher.name, endpoint: sub.endpoint }));
+  } catch {}
+}
+function drawPush() {
+  if (!pushBox.isConnected) $('list').after(pushBox);
+  pushBox.hidden = !(teacher && pushConf && view === 'day' && $('picker').hidden && $('lock').hidden);
+  if (pushBox.hidden) return;
+  const button = (text, run, cls) => { const b = el('button', cls, text); b.disabled = pushBusy; b.onclick = run; return b; };
+  const parts = [el('strong', '', '🔔 Reggeli értesítés')];
+  if (!pushSupported()) parts.push(el('p', '', 'iPhone-on előbb add az appot a Főképernyőhöz (Megosztás ikon), és onnan nyisd meg. Ez a böngésző így nem tud értesítést fogadni.'));
+  else if (pushSaved()) parts.push(el('p', '', 'Bekapcsolva: 7 óra körül összefoglaló jön, ha aznap órád vagy vizsgád van.'), button('Próbaértesítés', pushTest, 'primary'), button('Kikapcsolás', pushOff, ''));
+  else parts.push(el('p', '', 'Az aznapi óráid és vizsgáid, reggel 7 óra körül. A bekapcsoláskor a nevedet és a készülék értesítési azonosítóját tároljuk a szervező Google-fiókjában, kikapcsoláskor töröljük.'), button('Értesítések bekapcsolása', pushOn, 'primary'));
+  if (pushNote) parts.push(el('p', '', pushNote));
+  pushBox.replaceChildren(...parts);
+}
+
 let loading;
 function load() {
   return loading ||= (async () => {
@@ -1270,6 +1352,7 @@ async function mailLink() {
   }
   if (teacher) recordHeld();
   if (teacher || mine.length) render(); else openPicker();
+  pushSync();
   showPopup();
   resumeScan();
   if (!teacher) refreshAccept().then(list => { if (list) render(); });

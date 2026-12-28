@@ -5,18 +5,34 @@ const FILE = 'orarend_magyar_blokk_4';   // a táblázat neve a Drive-on
 
 // EZT FUTTASD LE EGYSZER a szerkesztőben: engedélyt kér, és kiírja, mit talált.
 function proba() {
-  const t = read_();
-  console.log('Táblázat rendben: ' + t.rows.length + ' sor. Kód cella: ' + (t.code ? 'megvan' : 'NINCS'));
+  try {
+    const t = read_();
+    console.log('Táblázat rendben: ' + t.rows.length + ' sor. Kód cella: ' + (t.code ? 'megvan' : 'NINCS'));
+  } catch (err) {
+    if (err.message !== 'nincs tábla') throw err;
+    // megmutatja, milyen hasonló nevű fájlokat lát ez a fiók
+    console.log('Nem találom a „' + FILE + '” nevű Google Táblázatot. Fiók: ' + Session.getEffectiveUser().getEmail());
+    const found = similar_();
+    found.forEach(f => console.log('– ' + f.getName() + (f.getMimeType() === SHEET_TYPE ? ' (Google Táblázat)' : ' (Excel-fájl: mentsd el Google Táblázatként)')));
+    if (!found.length) console.log('Ez a fiók egyetlen „orarend” vagy „blokk” nevű táblázatot sem lát.');
+  }
 }
 
+const SHEET_TYPE = 'application/vnd.google-apps.spreadsheet';
+const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+// ékezet, kis-nagybetű, szóköz, aláhúzás és .xlsx végződés nem számít
+const plain_ = name => name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\.xlsx$/, '').replace(/[^a-z0-9]/g, '');
+
+function files_(type) {
+  const it = DriveApp.searchFiles("mimeType = '" + type + "' and trashed = false"), out = [];
+  while (it.hasNext()) out.push(it.next());
+  return out;
+}
+const similar_ = () => [...files_(SHEET_TYPE), ...files_(XLSX_TYPE)].filter(f => /orarend|blokk/.test(plain_(f.getName())));
+
 function book_() {
-  const files = DriveApp.getFilesByName(FILE);
-  let best = null;
-  while (files.hasNext()) {
-    const f = files.next();
-    if (f.getMimeType() !== 'application/vnd.google-apps.spreadsheet' || f.isTrashed()) continue;
-    if (!best || f.getLastUpdated() > best.getLastUpdated()) best = f;
-  }
+  const best = files_(SHEET_TYPE).filter(f => plain_(f.getName()) === plain_(FILE))
+    .sort((a, b) => b.getLastUpdated() - a.getLastUpdated())[0];
   if (!best) throw new Error('nincs tábla');
   return SpreadsheetApp.openById(best.getId());
 }

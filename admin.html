@@ -55,6 +55,19 @@
   <p><label>Jelenléti titok (ezt kell a szkriptbe is bemásolni)<input id="oSecret" class="field" readonly></label></p>
   <button id="oSave" class="primary">Mentés</button>
   <p id="oMsg" role="status"></p>
+  <h2>Reggeli értesítés az oktatóknak</h2>
+  <p class="empty">Az oktató telefonja 7 óra körül összefoglalót kap az aznapi óráiról és vizsgáiról. Előbb a Vizsgák fülön legyen elmentve a vizsgaszolgáltatás, hogy a vizsgák is benne legyenek.</p>
+  <p><input id="nPw" type="password" class="field" placeholder="Oktatói jelszó" autocapitalize="none" aria-label="Oktatói jelszó"></p>
+  <button id="nCode" class="primary">Kód elkészítése és másolása</button>
+  <p><textarea id="nText" class="field" rows="8" readonly hidden aria-label="Az értesítés szkriptje"></textarea></p>
+  <ol class="empty">
+    <li>script.google.com → „Új projekt” (azzal a fiókkal, amelyik látja az órarend táblázatot).</li>
+    <li>Illeszd be a kódot, mentsd el, futtasd le a „beallitas” függvényt, és engedélyezd.</li>
+    <li>Telepítés → Új telepítés → Webalkalmazás. „Végrehajtás”: saját magam, „Hozzáférés”: Bárki.</li>
+  </ol>
+  <p><input id="nUrl" type="url" class="field" placeholder="https://script.google.com/macros/s/…/exec" aria-label="A közzétett szkript címe"></p>
+  <button id="nSave" class="primary">Ellenőrzés és mentés</button>
+  <div id="nReport" role="status"></div>
 </div>
 <div id="tab-duty" hidden>
   <h2>Ügyeleti lista feltöltése</h2>
@@ -894,6 +907,60 @@ $('xSave').onclick = async () => {
     await put('vizsgak.json', new Blob([JSON.stringify({ api })]), old?.sha);
     lines('xReport', ['Működik, elmentve. Az appban 1–3 perc múlva él.', ...out.sheets.map(s => `${s.name}: ${s.rows.length} sor`)]);
   } catch (err) { lines('xReport', ['Nem sikerült: ' + err.message]); }
+};
+// reggeli értesítés: a kód a sablonból, az aláíró könyvtárból és az app értelmező függvényeiből áll össze
+async function pushKeys() {
+  const pw = val('nPw');
+  if (!pw) throw new Error('Írd be az oktatói jelszót.');
+  const res = await fetch('oktato.enc', { cache: 'no-cache' });
+  if (!res.ok) throw new Error('Előbb állítsd be az oktatói belépést (Oktatók fül).');
+  let cfg;
+  try { cfg = JSON.parse(await (await decryptFile(await res.arrayBuffer(), pw)).text()); } catch { throw new Error('Hibás oktatói jelszó.'); }
+  const vapid = [...atob((await hmacSign(cfg.secret, 'ertesites-vapid')).replace(/-/g, '+').replace(/_/g, '/'))].map(c => c.charCodeAt(0).toString(16).padStart(2, '0')).join('');
+  return { key: await teacherKey(cfg.secret), vapid, exams: await hmacSign(cfg.secret, 'vizsgak') };
+}
+$('nCode').onclick = async () => {
+  lines('nReport', ['Készítem…']);
+  try {
+    const keys = await pushKeys();
+    const text = async name => { const r = await fetch(name, { cache: 'no-cache' }); if (!r.ok) throw new Error(`A ${name} fájl hiányzik a tárhelyről.`); return r.text(); };
+    const [template, lib, common, exams, timetable] = await Promise.all(['ertesites-szolgaltatas.gs', 'p256.js', 'common.js', 'vizsgak.js', 'orarend-szolgaltatas.gs'].map(text));
+    const part = (source, from, to) => {
+      const a = source.indexOf(from), b = source.indexOf(to, a);
+      if (a < 0 || b < 0) throw new Error('A tárhelyen lévő fájlok nem egyforma változatúak. Töltsd fel újra mindet.');
+      return source.slice(a, b);
+    };
+    const conf = await fetch('vizsgak.json', { cache: 'no-cache' });
+    const examsApi = conf.ok ? (await conf.json()).api : '';
+    const code = [
+      template.replace("'__KULCS__'", JSON.stringify(keys.key)).replace("'__VAPID__'", JSON.stringify(keys.vapid))
+        .replace("'__VIZSGA_API__'", JSON.stringify(examsApi)).replace("'__VIZSGA_KULCS__'", JSON.stringify(keys.exams)),
+      part(timetable, 'const SHEET_TYPE', '// a táblázatot legfeljebb percenként'),
+      part(exams, '// ---------- a táblázat értelmezése', '// ---------- arany tallér'),
+      common, lib,
+    ].join('\n');
+    $('nText').value = code; $('nText').hidden = false;
+    const note = examsApi ? [] : ['Figyelem: a vizsgaszolgáltatás nincs elmentve, így vizsgák nem lesznek az értesítésben.'];
+    try { await navigator.clipboard.writeText(code); lines('nReport', ['A kód a vágólapon van.', ...note]); }
+    catch { $('nText').select(); lines('nReport', ['Jelöld ki és másold ki a fenti mező teljes tartalmát.', ...note]); }
+  } catch (err) { lines('nReport', ['Nem sikerült: ' + err.message]); }
+};
+$('nSave').onclick = async () => {
+  const api = val('nUrl');
+  if (!val('tToken')) return alert('Írd be fent a GitHub hozzáférési kulcsot.');
+  if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(api)) return alert('A cím https://script.google.com/… kezdetű és /exec végű legyen.');
+  lines('nReport', ['Ellenőrzés…']);
+  try {
+    const { key } = await pushKeys();
+    const call = async body => { try { return await (await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })).json(); } catch { throw new Error('A szolgáltatás nem válaszol. A közzétételnél a „Hozzáférés” legyen „Bárki”.'); } };
+    const conf = await call({ a: 'conf' });
+    if (!conf.ok) throw new Error('Ez a cím nem az értesítés szkriptje.');
+    const check = await call({ a: 'unsub', key, endpoint: 'https://fcm.googleapis.com/ellenorzes' });
+    if (!check.ok) throw new Error(check.error === 'nincs jogosultság' ? 'A szkript más kóddal készült. Készíts új kódot, és tedd közzé újra.' : 'A szkript hibát jelzett. Futtasd le a „beallitas” függvényt.');
+    const old = await gh('ertesites.json');
+    await put('ertesites.json', new Blob([JSON.stringify({ api, pub: conf.pub })]), old?.sha);
+    lines('nReport', ['Működik, elmentve. Az appban 1–3 perc múlva él.']);
+  } catch (err) { lines('nReport', ['Nem sikerült: ' + err.message]); }
 };
 staffTab('r', 'beosztas.enc', async f => parseRota(await readSheets(f), await hiddenRows(f)), checkRota,
   (prev, next) => ({ months: { ...prev?.months, ...next.months } }), r => Object.keys(r.months).length);
