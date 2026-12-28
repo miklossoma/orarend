@@ -1,8 +1,9 @@
 // Belgyógyászat 5. év – reggeli értesítés az oktatóknak (Google Apps Script)
 // Külön projektként kell létrehozni a script.google.com oldalon. A kódot az admin oldal állítja össze
-// (ez a sablon, az aláíró könyvtár és az app táblázat-értelmező függvényei), ezért onnan másold ki.
+// (ez a sablon és az app táblázat-értelmező függvényei), ezért onnan másold ki.
+// A küldés Firebase Cloud Messaginggel történik. A Firebase szolgáltatásfiók kulcsát (a letöltött JSON teljes
+// tartalmát) a Projektbeállítások > Szkripttulajdonságok közé írd be SERVICE_ACCOUNT néven. Máshova ne másold.
 const KEY = '__KULCS__';   // csak a bejelentkezett oktatói app ismeri
-const PRIVATE = '__VAPID__';   // az értesítések aláíró kulcsa
 const EXAMS_API = '__VIZSGA_API__', EXAMS_KEY = '__VIZSGA_KULCS__';
 const FILE = 'orarend_magyar_blokk_4';   // az órarend táblázat neve a Drive-on
 const APP = 'https://miklossoma.github.io/orarend/';
@@ -13,10 +14,11 @@ function beallitas() {
   ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === 'reggel') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('reggel').timeBased().atHour(7).nearMinute(0).everyDays(1).inTimezone(ZONE).create();
   book2_();
+  console.log('Firebase projekt: ' + account_().project_id);
+  token_();
   console.log('Időzítés beállítva: minden nap 7:00 körül.');
   console.log('Órarend: ' + lessons_().length + ' óra.');
   console.log('Vizsgák: ' + (EXAMS_API ? exams_().length + ' munkalap.' : 'nincs beállítva.'));
-  UrlFetchApp.getRequest(APP);   // az értesítés küldéséhez szükséges engedély
 }
 
 const today_ = () => Utilities.formatDate(new Date(), ZONE, 'yyyy-MM-dd');
@@ -64,30 +66,47 @@ function book2_() {
   const props = PropertiesService.getScriptProperties(), id = props.getProperty('subs');
   if (id) return SpreadsheetApp.openById(id).getSheets()[0];
   const sheet = SpreadsheetApp.create('BHK értesítések').getSheets()[0];
-  sheet.getRange('A:F').setNumberFormat('@');
-  sheet.appendRow(['Oktató', 'Eszköz', 'Feliratkozott', 'Nap', 'Cím', 'Szöveg']);
+  sheet.getRange('A:C').setNumberFormat('@');
+  sheet.appendRow(['Oktató', 'Eszköz', 'Feliratkozott']);
   props.setProperty('subs', sheet.getParent().getId());
   return sheet;
 }
 const subs_ = sheet => sheet.getDataRange().getDisplayValues().slice(1);
 
-// csak a böngészők értesítési szolgáltatásainak küld
-const ENDPOINT = /^https:\/\/(fcm\.googleapis\.com|[\w-]+(\.[\w-]+)*\.push\.apple\.com|[\w-]+(\.[\w-]+)*\.push\.services\.mozilla\.com|[\w-]+(\.[\w-]+)*\.notify\.windows\.com)\/[^\s]{1,1000}$/;
+const TOKEN = /^[\w:-]{50,4096}$/;
 
-const bytes_ = text => Uint8Array.from(Utilities.newBlob(text).getBytes(), b => b & 255);
-const b64_ = bytes => Utilities.base64EncodeWebSafe(Array.from(bytes, b => (b > 127 ? b - 256 : b))).replace(/=+$/, '');
-const privateKey_ = () => Uint8Array.from(PRIVATE.match(/../g), h => parseInt(h, 16));
-const publicKey_ = () => b64_(NOBLE.p256.getPublicKey(privateKey_(), false));
+function account_() {
+  const text = PropertiesService.getScriptProperties().getProperty('SERVICE_ACCOUNT');
+  if (!text) throw new Error('Hiányzik a SERVICE_ACCOUNT szkripttulajdonság.');
+  return JSON.parse(text);
+}
 
-// üres értesítés: a tartalmat az app a saját szkriptünktől kéri le
-function push_(endpoint) {
-  const head = b64_(bytes_(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
-  const claim = b64_(bytes_(JSON.stringify({ aud: endpoint.match(/^https:\/\/[^/]+/)[0], exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: APP })));
-  const signature = NOBLE.p256.sign(NOBLE.sha256(bytes_(head + '.' + claim)), privateKey_()).toCompactRawBytes();
-  return UrlFetchApp.fetch(endpoint, {
-    method: 'post', muteHttpExceptions: true,
-    headers: { Authorization: 'vapid t=' + head + '.' + claim + '.' + b64_(signature) + ', k=' + publicKey_(), TTL: '43200', Urgency: 'high' },
-  }).getResponseCode();
+// belépés a szolgáltatásfiókkal; a kapott jegy 50 percig megmarad
+function token_() {
+  const cache = CacheService.getScriptCache(), hit = cache.get('fcm');
+  if (hit) return hit;
+  const sa = account_(), now = Math.floor(Date.now() / 1000);
+  const b64 = v => Utilities.base64EncodeWebSafe(v).replace(/=+$/, '');
+  const unsigned = b64(JSON.stringify({ alg: 'RS256', typ: 'JWT' })) + '.' + b64(JSON.stringify({ iss: sa.client_email,
+    scope: 'https://www.googleapis.com/auth/firebase.messaging', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 }));
+  const jwt = unsigned + '.' + b64(Utilities.computeRsaSha256Signature(unsigned, sa.private_key));
+  const res = UrlFetchApp.fetch('https://oauth2.googleapis.com/token', { method: 'post', muteHttpExceptions: true,
+    payload: { grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: jwt } });
+  const out = JSON.parse(res.getContentText());
+  if (!out.access_token) throw new Error('A szolgáltatásfiók belépése nem sikerült: ' + (out.error_description || out.error));
+  cache.put('fcm', out.access_token, 3000);
+  return out.access_token;
+}
+
+// egy értesítés elküldése; hiba esetén a Firebase válaszát adja vissza
+function push_(token, s) {
+  const res = UrlFetchApp.fetch('https://fcm.googleapis.com/v1/projects/' + account_().project_id + '/messages:send', {
+    method: 'post', muteHttpExceptions: true, contentType: 'application/json', headers: { Authorization: 'Bearer ' + token_() },
+    payload: JSON.stringify({ message: { token, data: { title: s.title, body: s.body }, webpush: { headers: { Urgency: 'high', TTL: '43200' } } } }),
+  });
+  const status = res.getResponseCode(), text = res.getContentText();
+  return { ok: status === 200, gone: status === 404 || /UNREGISTERED|not a valid FCM registration token/i.test(text),
+    error: status === 200 ? '' : status + ' ' + ((JSON.parse(text || '{}').error || {}).message || '') };
 }
 
 // EZT indítja minden reggel az időzítő
@@ -96,12 +115,10 @@ function reggel() {
   rows.forEach((r, i) => {
     const s = summary_(r[0], day);
     if (!s) return;
-    sheet.getRange(i + 2, 4, 1, 3).setValues([[day.date, s.title, s.body]]);
-    SpreadsheetApp.flush();
     try {
-      const status = push_(r[1]);
-      if (status === 404 || status === 410) gone.push(i + 2);
-      else if (status >= 300) console.error(r[0] + ': a küldés hibakódja ' + status);
+      const sent = push_(r[1], s);
+      if (sent.gone) gone.push(i + 2);
+      else if (!sent.ok) console.error(r[0] + ': ' + sent.error);
     } catch (err) { console.error(r[0] + ': ' + err); }
   });
   gone.reverse().forEach(n => sheet.deleteRow(n));
@@ -115,38 +132,31 @@ function doPost(e) {
   const lock = LockService.getScriptLock();
   try {
     const q = JSON.parse(e.postData.contents);
-    if (q.a === 'conf') return reply_({ ok: true, pub: publicKey_() });
-    if (!ENDPOINT.test(q.endpoint || '')) return reply_({ ok: false, error: q.key === KEY ? 'ismeretlen eszköz' : 'nincs jogosultság' });
-    // az értesítés szövegét a készülék a saját (titkos) címével kérheti le
-    if (q.a === 'msg') {
-      const row = subs_(book2_()).find(r => r[1] === q.endpoint);
-      return reply_(row && row[3] === today_() ? { ok: true, title: row[4], body: row[5] } : { ok: false });
-    }
+    if (q.a === 'conf') return reply_({ ok: true, project: account_().project_id });
     if (q.key !== KEY) return reply_({ ok: false, error: 'nincs jogosultság' });
     lock.waitLock(20000);
-    const sheet = book2_(), i = subs_(sheet).findIndex(r => r[1] === q.endpoint);
+    if (!TOKEN.test(q.token || '')) return reply_({ ok: false, error: 'ismeretlen eszköz' });
+    const sheet = book2_(), i = subs_(sheet).findIndex(r => r[1] === q.token);
     if (q.a === 'unsub') {
       if (i >= 0) sheet.deleteRow(i + 2);
       return reply_({ ok: true });
     }
     if (q.a === 'sub') {
       if (!/^[^=+\-@][^\n]{0,60}$/.test(q.teacher || '')) return reply_({ ok: false, error: 'hibás név' });
-      if (i < 0) sheet.appendRow([q.teacher, q.endpoint, today_(), '', '', '']);
+      if (i < 0) sheet.appendRow([q.teacher, q.token, today_()]);
       else sheet.getRange(i + 2, 1).setValue(q.teacher);
       return reply_({ ok: true });
     }
     if (q.a === 'test') {
       if (i < 0) return reply_({ ok: false, error: 'nincs feliratkozva' });
       const day = day_(), s = summary_(subs_(sheet)[i][0], day) || { title: 'Próbaértesítés', body: 'Működik. Ma nincs órád vagy vizsgád.' };
-      sheet.getRange(i + 2, 4, 1, 3).setValues([[day.date, s.title, s.body]]);
-      SpreadsheetApp.flush();
-      const status = push_(q.endpoint);
-      return reply_(status < 300 ? { ok: true } : { ok: false, error: 'küldési hiba ' + status });
+      const sent = push_(q.token, s);
+      return reply_(sent.ok ? { ok: true } : { ok: false, error: 'Firebase: ' + sent.error });
     }
     return reply_({ ok: false, error: 'ismeretlen kérés' });
   } catch (err) {
     console.error(err);
-    return reply_({ ok: false, error: 'hiba' });
+    return reply_({ ok: false, error: String(err.message || 'hiba').slice(0, 200) });
   } finally {
     if (lock.hasLock()) lock.releaseLock();
   }

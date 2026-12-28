@@ -61,10 +61,16 @@
   <button id="nCode" class="primary">Kód elkészítése és másolása</button>
   <p><textarea id="nText" class="field" rows="8" readonly hidden aria-label="Az értesítés szkriptje"></textarea></p>
   <ol class="empty">
-    <li>script.google.com → „Új projekt” (azzal a fiókkal, amelyik látja az órarend táblázatot).</li>
-    <li>Illeszd be a kódot, mentsd el, futtasd le a „beallitas” függvényt, és engedélyezd.</li>
+    <li>console.firebase.google.com → projekt létrehozása (Analytics nem kell) → webalkalmazás hozzáadása (&lt;/&gt;). A megjelenő „firebaseConfig” részt másold az alábbi mezőbe.</li>
+    <li>Projektbeállítások → Cloud Messaging → Web Push certificates → „Generate key pair”. A kapott kulcsot írd a második mezőbe.</li>
+    <li>Projektbeállítások → Service accounts → „Generate new private key”. Letöltődik egy JSON-fájl. Ez titkos: ne töltsd fel a GitHubra.</li>
+    <li>script.google.com → „Új projekt” (vagy a korábbi értesítési projekt), azzal a fiókkal, amelyik látja az órarend táblázatot. Illeszd be a kódot, és mentsd el.</li>
+    <li>Projektbeállítások (fogaskerék) → Szkripttulajdonságok → tulajdonság: SERVICE_ACCOUNT, érték: a JSON-fájl teljes tartalma.</li>
+    <li>Futtasd le a „beallitas” függvényt, és engedélyezd.</li>
     <li>Telepítés → Új telepítés → Webalkalmazás. „Végrehajtás”: saját magam, „Hozzáférés”: Bárki.</li>
   </ol>
+  <p><textarea id="nConfig" class="field" rows="6" placeholder="const firebaseConfig = { apiKey: …, projectId: …, messagingSenderId: …, appId: … };" aria-label="firebaseConfig"></textarea></p>
+  <p><input id="nVapid" class="field" autocomplete="off" placeholder="Web Push kulcs (Key pair)" aria-label="Web Push kulcs"></p>
   <p><input id="nUrl" type="url" class="field" placeholder="https://script.google.com/macros/s/…/exec" aria-label="A közzétett szkript címe"></p>
   <button id="nSave" class="primary">Ellenőrzés és mentés</button>
   <div id="nReport" role="status"></div>
@@ -916,15 +922,14 @@ async function pushKeys() {
   if (!res.ok) throw new Error('Előbb állítsd be az oktatói belépést (Oktatók fül).');
   let cfg;
   try { cfg = JSON.parse(await (await decryptFile(await res.arrayBuffer(), pw)).text()); } catch { throw new Error('Hibás oktatói jelszó.'); }
-  const vapid = [...atob((await hmacSign(cfg.secret, 'ertesites-vapid')).replace(/-/g, '+').replace(/_/g, '/'))].map(c => c.charCodeAt(0).toString(16).padStart(2, '0')).join('');
-  return { key: await teacherKey(cfg.secret), vapid, exams: await hmacSign(cfg.secret, 'vizsgak') };
+  return { key: await teacherKey(cfg.secret), exams: await hmacSign(cfg.secret, 'vizsgak') };
 }
 $('nCode').onclick = async () => {
   lines('nReport', ['Készítem…']);
   try {
     const keys = await pushKeys();
     const text = async name => { const r = await fetch(name, { cache: 'no-cache' }); if (!r.ok) throw new Error(`A ${name} fájl hiányzik a tárhelyről.`); return r.text(); };
-    const [template, lib, common, exams, timetable] = await Promise.all(['ertesites-szolgaltatas.gs', 'p256.js', 'common.js', 'vizsgak.js', 'orarend-szolgaltatas.gs'].map(text));
+    const [template, common, exams, timetable] = await Promise.all(['ertesites-szolgaltatas.gs', 'common.js', 'vizsgak.js', 'orarend-szolgaltatas.gs'].map(text));
     const part = (source, from, to) => {
       const a = source.indexOf(from), b = source.indexOf(to, a);
       if (a < 0 || b < 0) throw new Error('A tárhelyen lévő fájlok nem egyforma változatúak. Töltsd fel újra mindet.');
@@ -933,11 +938,11 @@ $('nCode').onclick = async () => {
     const conf = await fetch('vizsgak.json', { cache: 'no-cache' });
     const examsApi = conf.ok ? (await conf.json()).api : '';
     const code = [
-      template.replace("'__KULCS__'", JSON.stringify(keys.key)).replace("'__VAPID__'", JSON.stringify(keys.vapid))
+      template.replace("'__KULCS__'", JSON.stringify(keys.key))
         .replace("'__VIZSGA_API__'", JSON.stringify(examsApi)).replace("'__VIZSGA_KULCS__'", JSON.stringify(keys.exams)),
       part(timetable, 'const SHEET_TYPE', '// a táblázatot legfeljebb percenként'),
       part(exams, '// ---------- a táblázat értelmezése', '// ---------- arany tallér'),
-      common, lib,
+      common,
     ].join('\n');
     $('nText').value = code; $('nText').hidden = false;
     const note = examsApi ? [] : ['Figyelem: a vizsgaszolgáltatás nincs elmentve, így vizsgák nem lesznek az értesítésben.'];
@@ -949,16 +954,21 @@ $('nSave').onclick = async () => {
   const api = val('nUrl');
   if (!val('tToken')) return alert('Írd be fent a GitHub hozzáférési kulcsot.');
   if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(api)) return alert('A cím https://script.google.com/… kezdetű és /exec végű legyen.');
+  const firebase = Object.fromEntries(['apiKey', 'projectId', 'messagingSenderId', 'appId'].map(n => [n, val('nConfig').match(new RegExp(n + `["']?\\s*:\\s*["']([^"']+)["']`))?.[1]]));
+  const vapid = val('nVapid');
+  if (Object.values(firebase).some(v => !v)) return alert('Másold be a teljes firebaseConfig részt.');
+  if (!/^[\w-]{80,100}$/.test(vapid)) return alert('A Web Push kulcs a „Web Push certificates” alatti hosszú, „B” betűvel kezdődő szöveg.');
   lines('nReport', ['Ellenőrzés…']);
   try {
     const { key } = await pushKeys();
     const call = async body => { try { return await (await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })).json(); } catch { throw new Error('A szolgáltatás nem válaszol. A közzétételnél a „Hozzáférés” legyen „Bárki”.'); } };
     const conf = await call({ a: 'conf' });
-    if (!conf.ok) throw new Error('Ez a cím nem az értesítés szkriptje.');
-    const check = await call({ a: 'unsub', key, endpoint: 'https://fcm.googleapis.com/ellenorzes' });
+    if (!conf.ok) throw new Error('A szkript hibát jelez: ' + conf.error);
+    if (conf.project !== firebase.projectId) throw new Error('A SERVICE_ACCOUNT kulcs másik Firebase projekté, mint a firebaseConfig.');
+    const check = await call({ a: 'unsub', key, token: 'x'.repeat(60) });
     if (!check.ok) throw new Error(check.error === 'nincs jogosultság' ? 'A szkript más kóddal készült. Készíts új kódot, és tedd közzé újra.' : 'A szkript hibát jelzett. Futtasd le a „beallitas” függvényt.');
     const old = await gh('ertesites.json');
-    await put('ertesites.json', new Blob([JSON.stringify({ api, pub: conf.pub })]), old?.sha);
+    await put('ertesites.json', new Blob([JSON.stringify({ api, firebase, vapid })]), old?.sha);
     lines('nReport', ['Működik, elmentve. Az appban 1–3 perc múlva él.']);
   } catch (err) { lines('nReport', ['Nem sikerült: ' + err.message]); }
 };

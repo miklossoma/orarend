@@ -1,7 +1,7 @@
 const $ = id => document.getElementById(id);
 const KEY = 'orarend.groups', VIEW = 'orarend.view';
 const store = { get(k){ try { return localStorage.getItem(k) } catch { return null } }, set(k,v){ try { localStorage.setItem(k,v) } catch {} } };
-let data, mine = [], view = ['day','week','month','materials','topics','messages','ach','duty','rota','exams'].includes(store.get(VIEW)) ? store.get(VIEW) : 'day', cursor;
+let data, mine = [], view = ['day','week','month','materials','topics','messages','ach','duty','rota','exams','settings'].includes(store.get(VIEW)) ? store.get(VIEW) : 'day', cursor;
 
 const parse = s => new Date(s + 'T12:00:00');
 const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -815,14 +815,13 @@ function render() {
   if (picking) return;
   $('tabs').classList.toggle('staff', !!teacher);
   tabRows(!!teacher);
-  for (const v of ['duty','rota','exams']) document.querySelector(`[data-view=${v}]`).hidden = !teacher;
-  if (!teacher && ['duty','rota','exams'].includes(view)) view = 'day';
+  for (const v of ['duty','rota','exams','settings']) document.querySelector(`[data-view=${v}]`).hidden = !teacher;
+  if (!teacher && ['duty','rota','exams','settings'].includes(view)) view = 'day';
   document.body.classList.toggle('teacher', !!teacher);
   $('groupsBtn').textContent = teacher ? 'Váltás' : 'Csoportom';
   showBadge();
   if (teacher) { examsNotice(); setTimeout(examsTick); }
   setTimeout(refreshTimetable);
-  setTimeout(drawPush);
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.view === view));
   const n = unread().length;
   document.querySelector('[data-view=messages]').dataset.count = n || '';
@@ -830,6 +829,7 @@ function render() {
   const on = $('tabs').querySelector('.on'), nav = on?.parentElement;
   if (on) { const a = on.getBoundingClientRect(), b = nav.getBoundingClientRect(); if (a.left < b.left) nav.scrollLeft -= b.left - a.left + 8; else if (a.right > b.right) nav.scrollLeft += a.right - b.right + 8; }
   const events = myEvents(), today = iso(new Date());
+  if (view === 'settings') { $('pager').hidden = true; $('list').append(pushBox); if (pushConf === undefined) loadPushConf().then(drawPush); return drawPush(); }
   if (view === 'exams') { $('pager').hidden = true; return renderExams(); }
   if (view === 'duty' || view === 'rota') return renderStaff();
   if (view === 'messages') { $('pager').hidden = true; return renderMessages(); }
@@ -1206,17 +1206,18 @@ async function refreshTimetable() {
 setInterval(refreshTimetable, 60000);
 
 // ---------- Reggeli értesítés az oktatóknak ----------
-const PUSH = 'orarend.push';   // amire ez a készülék feliratkozott: { teacher, endpoint }
+const PUSH = 'orarend.push';   // amire ez a készülék feliratkozott: { teacher, token }
 const pushBox = el('div', 'pushbox');
 let pushConf, pushBusy = false, pushNote = '';
-const pushSaved = () => { try { return JSON.parse(store.get(PUSH)); } catch { return null; } };
+const pushSaved = () => { try { const s = JSON.parse(store.get(PUSH)); return s?.token ? s : null; } catch { return null; } };
+const FIREBASE = 'https://www.gstatic.com/firebasejs/11.10.0/';
 const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const keyBytes = text => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function loadPushConf() {
   try {
     const res = await fetch('ertesites.json', { cache: 'no-cache' });
     const conf = res.ok ? await res.json() : null;
-    pushConf = /^https:\/\/script\.google\.com\//.test(conf?.api) && conf.pub ? conf : null;
+    pushConf = /^https:\/\/script\.google\.com\//.test(conf?.api) && conf.firebase && conf.vapid ? conf : null;
   } catch { pushConf = null; }
 }
 async function pushCall(a, more) {
@@ -1232,50 +1233,59 @@ async function pushRun(work, fail) {
   catch (err) { pushNote = `${fail} (${err.message})`; }
   pushBusy = false; drawPush();
 }
+// az eszköz FCM-azonosítója; a saját service workerünk kapja az üzeneteket
+async function pushToken() {
+  if (!window.firebase?.messaging) {
+    await loadScript(FIREBASE + 'firebase-app-compat.js');
+    await loadScript(FIREBASE + 'firebase-messaging-compat.js');
+  }
+  if (!firebase.apps.length) firebase.initializeApp(pushConf.firebase);
+  const reg = await navigator.serviceWorker.ready;
+  // más kulccsal készült régi feliratkozás nem használható
+  const old = await reg.pushManager.getSubscription(), key = old?.options.applicationServerKey;
+  if (key && String(new Uint8Array(key)) !== String(keyBytes(pushConf.vapid))) await old.unsubscribe();
+  return firebase.messaging().getToken({ vapidKey: pushConf.vapid, serviceWorkerRegistration: reg });
+}
+async function pushRegister() {
+  const token = await pushToken(), saved = pushSaved();
+  if (saved?.teacher === teacher.name && saved.token === token) return;
+  if (saved && saved.token !== token) await pushCall('unsub', { token: saved.token });
+  await pushCall('sub', { teacher: teacher.name, token });
+  store.set(PUSH, JSON.stringify({ teacher: teacher.name, token }));
+}
 const pushOn = () => pushRun(async () => {
   if (await Notification.requestPermission() !== 'granted') return 'Az értesítés nincs engedélyezve. A telefon beállításaiban kapcsolhatod be.';
-  const reg = await navigator.serviceWorker.ready;
-  let sub = await reg.pushManager.getSubscription();
-  const bytes = keyBytes(pushConf.pub);
-  if (sub && String(new Uint8Array(sub.options.applicationServerKey)) !== String(bytes)) { await sub.unsubscribe(); sub = null; }
-  sub ||= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes });
-  await pushCall('sub', { teacher: teacher.name, endpoint: sub.endpoint });
-  store.set(PUSH, JSON.stringify({ teacher: teacher.name, endpoint: sub.endpoint }));
+  store.set(PUSH, '');
+  await pushRegister();
   return 'Bekapcsolva.';
 }, 'Nem sikerült bekapcsolni.');
 async function pushRemove() {
   const saved = pushSaved();
   if (!saved) return;
-  await pushCall('unsub', { endpoint: saved.endpoint });
+  await pushCall('unsub', { token: saved.token });
   store.set(PUSH, '');
   const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
   await sub?.unsubscribe();
 }
 const pushOff = () => pushRun(async () => { await pushRemove(); return 'Kikapcsolva, a bejegyzés törölve.'; }, 'Nem sikerült kikapcsolni.');
-const pushTest = () => pushRun(async () => { await pushCall('test', { endpoint: pushSaved().endpoint }); return 'Elküldve, hamarosan megérkezik.'; }, 'A próba nem sikerült.');
-// ha közben másik nevet választott, vagy a böngésző új címet adott, a feliratkozás követi
+const pushTest = () => pushRun(async () => { await pushCall('test', { token: pushSaved().token }); return 'Elküldve, hamarosan megérkezik.'; }, 'A próba nem sikerült.');
+// ha közben másik nevet választott, vagy az eszköz új azonosítót kapott, a feliratkozás követi
 async function pushSync() {
   await loadPushConf();
   drawPush();
-  const saved = pushSaved();
-  if (!pushConf || !saved || !teacher || !pushSupported() || Notification.permission !== 'granted') return;
-  try {
-    const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
-    if (!sub) { store.set(PUSH, ''); return drawPush(); }
-    if (saved.teacher === teacher.name && saved.endpoint === sub.endpoint) return;
-    await pushCall('sub', { teacher: teacher.name, endpoint: sub.endpoint });
-    store.set(PUSH, JSON.stringify({ teacher: teacher.name, endpoint: sub.endpoint }));
-  } catch {}
+  if (!pushConf || !pushSaved() || !teacher || !pushSupported() || Notification.permission !== 'granted') return;
+  try { await pushRegister(); } catch {}
 }
+// a Beállítások fül tartalma
 function drawPush() {
-  if (!pushBox.isConnected) $('list').after(pushBox);
-  pushBox.hidden = !(teacher && pushConf && view === 'day' && $('picker').hidden && $('lock').hidden);
-  if (pushBox.hidden) return;
+  if (!pushBox.isConnected) return;
   const button = (text, run, cls) => { const b = el('button', cls, text); b.disabled = pushBusy; b.onclick = run; return b; };
   const parts = [el('strong', '', '🔔 Reggeli értesítés')];
-  if (!pushSupported()) parts.push(el('p', '', 'iPhone-on előbb add az appot a Főképernyőhöz (Megosztás ikon), és onnan nyisd meg. Ez a böngésző így nem tud értesítést fogadni.'));
+  if (pushConf === undefined) parts.push(el('p', '', 'Betöltés…'));
+  else if (!pushConf) parts.push(el('p', '', 'Az értesítés még nincs beállítva (szervezői oldal > Oktatók).'));
+  else if (!pushSupported()) parts.push(el('p', '', 'iPhone-on előbb add az appot a Főképernyőhöz (Megosztás ikon), és onnan nyisd meg. Ez a böngésző így nem tud értesítést fogadni.'));
   else if (pushSaved()) parts.push(el('p', '', 'Bekapcsolva: 7 óra körül összefoglaló jön, ha aznap órád vagy vizsgád van.'), button('Próbaértesítés', pushTest, 'primary'), button('Kikapcsolás', pushOff, ''));
-  else parts.push(el('p', '', 'Az aznapi óráid és vizsgáid, reggel 7 óra körül. A bekapcsoláskor a nevedet és a készülék értesítési azonosítóját tároljuk a szervező Google-fiókjában, kikapcsoláskor töröljük.'), button('Értesítések bekapcsolása', pushOn, 'primary'));
+  else parts.push(el('p', '', 'Az aznapi óráid és vizsgáid, reggel 7 óra körül. A bekapcsoláskor a nevedet és a készülék értesítési azonosítóját tároljuk a szervező Google-fiókjában, kikapcsoláskor töröljük. Az üzeneteket a Google Firebase kézbesíti.'), button('Értesítések bekapcsolása', pushOn, 'primary'));
   if (pushNote) parts.push(el('p', '', pushNote));
   pushBox.replaceChildren(...parts);
 }
