@@ -784,6 +784,39 @@ function item(e, cls) {
   return b;
 }
 
+// Az oktató aznapi vizsgái a napi nézetben az órák között, időrendben
+// teszt vizsga (csak a napi nézetben, a vizsgadíjba nem számít)
+const testExams = () => teacher?.name === 'K. Soma' ? [{ date: '2026-12-29', time: '10:00', end: '11:00', title: 'Teszt vizsga', group: '', role: '' }] : [];
+const dayExams = day => [...findExams(savedExams() || [], teacher.name, iso(new Date())), ...testExams()].filter(e => e.date === day);
+const minutes = t => { const [h, m] = t.split(':'); return 60 * h + +m; };
+const hhmm = n => `${String(Math.floor(n / 60) % 24).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+
+// a vizsgatáblázatban csak a kezdés szerepel: az ütközéshez 60 perccel számolunk
+function examRow(e, end) {
+  const b = el('div', 'row examrow'), body = el('span', 'body');
+  body.append(el('small', 'examlabel', 'Vizsga'), el('strong', '', e.title),
+    el('small', '', [e.group, e.role && `beosztás: ${e.role}`].filter(Boolean).join(' · ')));
+  b.append(el('span', 'time', e.time ? `${e.time.padStart(5, '0')}${e.end ? '\n' + end : ''}` : '–'), body);
+  b.onclick = () => { view = 'exams'; store.set(VIEW, view); render(); scrollTo(0, 0); };
+  return b;
+}
+
+function dayRows(lessons, exams) {
+  const rows = lessons.map(e => ({ row: item(e, 'row'), from: e.allDay ? null : minutes(e.start), to: e.allDay ? null : minutes(e.end), key: [e.start, e.end, e.title, e.place].join('|') }));
+  for (const e of exams) {
+    const from = e.time ? minutes(e.time) : null, to = from === null ? null : e.end ? minutes(e.end) : from + 60;
+    rows.push({ row: examRow(e, to === null ? '' : hhmm(to)), from, to, key: 'exam|' + [e.time, e.title, e.group].join('|') });
+  }
+  rows.sort((a, b) => (a.from ?? -1) - (b.from ?? -1));
+  if (teacher) for (const a of rows) {
+    if (a.from === null || !rows.some(b => b !== a && b.from !== null && b.key !== a.key && a.from < b.to && b.from < a.to)) continue;
+    a.row.classList.add('clash');
+    const mark = el('span', 'clashmark', '!'); mark.title = 'Időpontütközés'; mark.setAttribute('aria-label', 'Időpontütközés');
+    a.row.append(mark);
+  }
+  return rows.map(r => r.row);
+}
+
 function weekGrid(start, events, today) {
   const days = [...Array(7)].map((_,i) => addDays(start,i)).filter((d,i) => i < 5 || events.some(e => e.date === d));
   const wrap = el('div', 'week'), grid = el('div', 'grid-week');
@@ -851,8 +884,8 @@ function render() {
   if (view === 'day') {
     $('range').textContent = fmt(cursor, { month:'long', day:'numeric', weekday:'long' });
     const list = events.filter(e => e.date === cursor);
-    list.forEach(e => $('list').append(item(e, 'row')));
-    if (!list.length) {
+    dayRows(list, teacher ? dayExams(cursor) : []).forEach(row => $('list').append(row));
+    if (!list.length && !$('list').querySelector('.examrow')) {
       $('list').append(el('p','empty','Ezen a napon nincs órád itt.'));
       const next = events.find(e => e.date > cursor);
       if (next) {

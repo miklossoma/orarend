@@ -168,6 +168,7 @@ async function refreshExams() {
   if (exams.busy || Date.now() - exams.at < 5 * 60000) return;
   exams.busy = true; exams.state = 'load';
   if (view === 'exams') renderExams();
+  const before = store.get(EXAMS);
   try {
     const conf = await fetch('vizsgak.json', { cache: 'no-cache' });
     const url = conf.ok ? (await conf.json()).api : '';
@@ -184,7 +185,9 @@ async function refreshExams() {
   } catch { exams.state = 'error'; }
   finally {
     exams.busy = false; exams.at = Date.now();
-    if (view === 'exams') renderExams(); else if (teacher) examsNotice();
+    if (view === 'exams') renderExams();
+    else if (view === 'day' && teacher && store.get(EXAMS) !== before) render();
+    else if (teacher) examsNotice();
   }
 }
 
