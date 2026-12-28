@@ -1,7 +1,7 @@
 const $ = id => document.getElementById(id);
 const KEY = 'orarend.groups', VIEW = 'orarend.view';
 const store = { get(k){ try { return localStorage.getItem(k) } catch { return null } }, set(k,v){ try { localStorage.setItem(k,v) } catch {} } };
-let data, mine = [], view = ['day','week','month','materials','topics','messages','ach','duty','rota','exams','settings'].includes(store.get(VIEW)) ? store.get(VIEW) : 'day', cursor;
+let data, mine = [], view = 'day', cursor;
 
 const parse = s => new Date(s + 'T12:00:00');
 const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
