@@ -1,19 +1,118 @@
 // Vizsgák fül (csak oktatóknak): az adatok egy Google Táblázatból jönnek, egy Apps Script webalkalmazáson át.
-// A címet a vizsgak.json tartalmazza (a szervezői oldal „Vizsgák” füle menti); a táblázatot csak a bejelentkezett oktató kapja meg.
-//
-// A KÜLALAKHOZ: csak az examsView() függvényt kell átírni. Bemenete a táblázat látható munkalapjai:
-//   [{ name: 'Munkalap neve', rows: [['A1','B1',…], ['A2','B2',…]] }]   – minden cella a táblázatban látott szöveg
-// Kimenete a megjelenítendő elemek listája.
+// A címet a vizsgak.json tartalmazza (a szervezői oldal „Vizsgák” füle menti). Minden oktató csak a saját nevére
+// beírt vizsgákat látja: a táblázat cellái közül a nevével egyezőket keresi ki az app.
 const EXAMS = 'orarend.exams';
+const EXAMS_SEEN = 'orarend.examsseen';   // amit az oktató a saját vizsgáiból már látott
 const examKey = secret => hmacSign(secret, 'vizsgak');
 
-function examsView(sheets) {
-  return sheets.flatMap(s => {
-    const wrap = el('div', 'examwrap'), table = el('table', 'exams');
-    s.rows.forEach(r => { const tr = el('tr'); r.forEach(c => tr.append(el('td', '', c))); table.append(tr); });
-    wrap.append(table);
-    return [el('h2', 'staffhead', s.name), wrap];
-  });
+// ---------- a táblázat értelmezése ----------
+// Egy lapon több táblázat is lehet (egymás alatt vagy mellett). Mindegyiket a hónap neve jelöli ki:
+// alatta, ugyanabban az oszlopban állnak a napok, tőle jobbra a nevek; fölötte az időpont és a beosztás.
+const EXAM_MONTHS = ['januar','februar','marcius','aprilis','majus','junius','julius','augusztus','szeptember','oktober','november','december'];
+const plain = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+const monthOf = s => { const m = plain(s).match(/^([a-z]+)(\s*[-–/]\s*[a-z]+)?\.?$/); return m ? EXAM_MONTHS.indexOf(m[1]) : -1; };
+const dayOf = s => { const t = String(s ?? '').trim(); let m = t.match(/^\d{4}-\d\d-(\d\d)$/); if (m) return +m[1]; m = t.match(/^(\d{1,2})\.?$/); return m && +m[1] >= 1 && +m[1] <= 31 ? +m[1] : 0; };
+const timeOf = s => /^\d{1,2}[:.]\d\d/.test(String(s).trim()) ? String(s).trim().match(/^\d{1,2}[:.]\d\d/)[0].replace('.', ':') : '';
+const isExamMe = (cell, name) => cell.split(/[,;/+&\n]/).some(p => p.trim() && (samePerson(p, name) || samePerson(name, p)));
+
+// az évszám nincs a táblázatban: a mai naphoz legközelebbi évet vesszük
+function examDate(month, day, today) {
+  const y = +today.slice(0, 4), now = Date.parse(today);
+  return [y - 1, y, y + 1].map(v => `${v}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`)
+    .sort((a, b) => Math.abs(Date.parse(a) - now) - Math.abs(Date.parse(b) - now))[0];
+}
+
+function findExams(sheets, name, today) {
+  const found = [];
+  for (const sheet of sheets) {
+    const rows = sheet.rows, at = (r, c) => String(rows[r]?.[c] ?? '').trim();
+    const anchors = [];
+    rows.forEach((row, r) => row.forEach((v, c) => {
+      if (monthOf(v) < 0) return;
+      let end = r;
+      for (let i = r + 1, empty = 0; i < rows.length && empty < 3; i++) {
+        const t = at(i, c);
+        if (dayOf(t)) { end = i; empty = 0; } else if (!t) empty++; else break;
+      }
+      if (end > r) anchors.push({ r, c, end, month: monthOf(v) });
+    }));
+    for (const t of anchors) {
+      const right = anchors.filter(o => o.c > t.c && o.r <= t.end && o.end >= t.r).map(o => o.c);
+      const last = Math.min(...right, Math.max(...rows.map(x => x.length))) - 1;
+      // a fejléc fölötti sorokból a vizsga neve és a csoport
+      const above = re => { for (let r = t.r + 1; r >= Math.max(0, t.r - 5); r--) for (let c = t.c; c <= last; c++) if (re.test(plain(at(r, c)))) return at(r, c); return ''; };
+      const title = above(/szigorlat|blokk/) || above(/vizsga(?!\s+utan)/) || sheet.name;
+      const group = above(/\bcsoport\b/);
+      let month = t.month, prev = 0;
+      for (let r = t.r + 1; r <= t.end; r++) {
+        const day = dayOf(at(r, t.c));
+        if (!day) continue;
+        const full = at(r, t.c).match(/^\d{4}-(\d\d)-\d\d$/);
+        if (full) month = +full[1] - 1; else if (day < prev) month = (month + 1) % 12;
+        prev = day;
+        const head = c => { const h = at(t.r, c); return { time: timeOf(h), role: at(t.r + 1, c) && !dayOf(at(t.r + 1, t.c)) ? at(t.r + 1, c) : '' }; };
+        for (let c = t.c + 1; c <= last; c++) {
+          if (!at(r, c) || !isExamMe(at(r, c), name)) continue;
+          const { time, role } = head(c), others = [];
+          if (time) for (let o = t.c + 1; o <= last; o++)
+            if (o !== c && head(o).time === time && at(r, o)) others.push(at(r, o) + (head(o).role ? ` (${head(o).role})` : ''));
+          found.push({ date: full ? at(r, t.c) : examDate(month, day, today), time, role, title, group, others });
+        }
+      }
+    }
+  }
+  const order = e => e.date + e.time.padStart(5, '0');
+  return found.sort((a, b) => order(a).localeCompare(order(b)));
+}
+
+// ---------- megjelenítés ----------
+function examCard(e, mark) {
+  const card = el('div', 'examcard' + (mark ? ' ' + mark : ''));
+  if (mark) card.append(el('em', '', mark === 'gone' ? 'Törölve vagy megváltozott' : 'Új vagy módosult'));
+  card.append(el('b', '', fmt(e.date, { month: 'long', day: 'numeric', weekday: 'long' }) + (e.time ? ` · ${e.time}` : '')), el('strong', '', e.title),
+    el('small', '', [e.group, e.role && `beosztás: ${e.role}`].filter(Boolean).join(' · ')));
+  if (e.others.length) card.append(el('small', '', 'Együtt: ' + e.others.join(', ')));
+  return card;
+}
+
+// A KÜLALAKHOZ ezt a függvényt (és az examCard-ot) kell átírni. Bemenete a bejelentkezett oktató vizsgái, időrendben.
+function examsView(list, today, marks) {
+  const next = list.filter(e => e.date >= today), past = list.filter(e => e.date < today);
+  const out = [el('h2', 'staffhead', 'Vizsgáim'), ...(marks?.gone || []).map(e => examCard(e, 'gone')), ...next.map(e => examCard(e, marks?.added.has(examId(e)) ? 'new' : ''))];
+  if (!next.length) out.push(el('p', 'empty', list.length ? 'Nincs több közelgő vizsgád.' : 'Nincs a nevedre beírt vizsga.'));
+  if (past.length) { const d = el('details', 'pastexams'); d.open = !!exams.pastOpen; d.ontoggle = () => { exams.pastOpen = d.open; }; d.append(el('summary', '', `Korábbi vizsgák (${past.length})`), ...past.map(e => examCard(e))); out.push(d); }
+  return out;
+}
+
+// ---------- változásjelzés ----------
+const examId = e => JSON.stringify([e.date, e.time, e.title, e.group, e.role]);
+
+// a még hátralévő vizsgák összevetése azzal, amit az oktató utoljára látott (null: nincs mihez hasonlítani)
+function examDiff() {
+  const sheets = savedExams();
+  if (!teacher || !sheets) return null;
+  const today = iso(new Date()), now = findExams(sheets, teacher.name, today).filter(e => e.date >= today);
+  let seen = null;
+  try { seen = JSON.parse(store.get(EXAMS_SEEN)); } catch {}
+  if (seen?.name !== teacher.name) { seeExams(now); return null; }   // első betöltés: ez a kiindulás
+  const old = seen.list.filter(e => e.date >= today), before = new Set(old.map(examId)), after = new Set(now.map(examId));
+  return { now, added: now.filter(e => !before.has(examId(e))), gone: old.filter(e => !after.has(examId(e))) };
+}
+const seeExams = list => store.set(EXAMS_SEEN, JSON.stringify({ name: teacher.name, list }));
+
+// jelzés a fülön és a menü alatt; ha az oktató épp a vizsgáit nézi, a változás megjelölve jelenik meg
+function examsNotice() {
+  const tab = document.querySelector('#tabs [data-view=exams]'), bar = $('examNotice');
+  let diff = examDiff(), n = diff ? diff.added.length + diff.gone.length : 0;
+  if (view !== 'exams') exams.marks = null;
+  else if (n && !document.hidden && !$('tabs').hidden) {
+    const added = new Set([...(exams.marks?.added || []), ...diff.added.map(examId)]), current = new Set(diff.now.map(examId));
+    exams.marks = { added, gone: [...(exams.marks?.gone || []), ...diff.gone].filter(e => !current.has(examId(e))) };
+    seeExams(diff.now); n = 0;
+  }
+  tab.dataset.count = n || '';
+  bar.hidden = !n || $('tabs').hidden;
+  bar.textContent = 'Változott a vizsgabeosztásod – megnézem';
 }
 
 let exams = { at: 0, busy: false, state: '' };
@@ -27,7 +126,9 @@ function renderExams() {
     error: sheets ? 'Most nem frissíthető, a legutóbb letöltött adat látszik.' : 'A vizsgatáblázat most nem olvasható (nincs internet?).',
   }[exams.state];
   $('list').dataset.sig = '';
-  $('list').replaceChildren(...(sheets?.length ? examsView(sheets) : [el('p', 'empty', note ? '' : 'A vizsgatáblázat még üres.')]), note ? el('p', 'mailnote', note) : '');
+  examsNotice();
+  const today = iso(new Date());
+  $('list').replaceChildren(...(sheets ? examsView(findExams(sheets, teacher.name, today), today, exams.marks) : []), note ? el('p', 'mailnote', note) : '');
   refreshExams();
 }
 
@@ -50,6 +151,14 @@ async function refreshExams() {
   } catch { exams.state = 'error'; }
   finally {
     exams.busy = false; exams.at = Date.now();
-    if (view === 'exams') renderExams();
+    if (view === 'exams') renderExams(); else if (teacher) examsNotice();
   }
 }
+
+// nyitva hagyott appban 5 percenként, visszatéréskor is frissít (a refreshExams maga figyeli az 5 percet)
+function examsTick() {
+  if (!teacher || document.hidden || !$('lock').hidden || !$('picker').hidden) return;
+  refreshExams();
+}
+setInterval(examsTick, 30000);
+document.addEventListener('visibilitychange', examsTick);

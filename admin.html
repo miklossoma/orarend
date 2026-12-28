@@ -107,12 +107,14 @@
   <h2>Vizsgák Google Táblázatból</h2>
   <p class="empty">Egyszer kell beállítani. Utána elég a táblázatot szerkeszteni, az app magától átveszi. A vizsgákat csak a bejelentkezett oktatók látják.</p>
   <h2>1. A kód elkészítése</h2>
+  <p><input id="xSheet" type="url" class="field" placeholder="A vizsgatáblázat linkje (docs.google.com/spreadsheets/…)"></p>
   <p><input id="xPw" type="password" class="field" placeholder="Oktatói jelszó" autocapitalize="none"></p>
   <button id="xCode" class="primary">Kód elkészítése és másolása</button>
   <p><textarea id="xText" class="field" rows="6" readonly hidden></textarea></p>
-  <h2>2. Telepítés a táblázatban</h2>
+  <h2>2. Telepítés</h2>
   <ol>
-    <li>Nyisd meg a vizsgák Google Táblázatát, majd: Bővítmények → Apps Script.</li>
+    <li>Ha a táblázat Excel fájlként (.xlsx) van a Drive-on, előbb mentsd el Google Táblázatként (Fájl menü), és annak a linkjét használd.</li>
+    <li>Nyisd meg a script.google.com oldalt azzal a fiókkal, amelyik látja a táblázatot, és válaszd az „Új projekt” gombot.</li>
     <li>Töröld a szerkesztő tartalmát, illeszd be a kódot, és mentsd el.</li>
     <li>Válaszd a „proba” függvényt, futtasd le, és add meg az engedélyt.</li>
     <li>Telepítés → Új telepítés → Webalkalmazás. „Végrehajtás”: saját magam, „Hozzáférés”: Bárki.</li>
@@ -814,10 +816,12 @@ async function examsKey() {
 $('xCode').onclick = async () => {
   lines('xReport', ['Készítem…']);
   try {
+    const sheet = val('xSheet').match(/\/spreadsheets\/(?:u\/\d+\/)?d\/([\w-]{20,})/)?.[1];
+    if (!sheet) throw new Error('Másold be a Google Táblázat linkjét.');
     const key = await examsKey();
     const source = await (await fetch('vizsgak-szolgaltatas.gs', { cache: 'no-cache' })).text();
     if (!source.includes('__KULCS__')) throw new Error('A vizsgak-szolgaltatas.gs fájl hiányzik a tárhelyről.');
-    const code = source.replace("'__KULCS__'", JSON.stringify(key));
+    const code = source.replace("'__KULCS__'", JSON.stringify(key)).replace("'__TABLA__'", JSON.stringify(sheet));
     $('xText').value = code; $('xText').hidden = false;
     try { await navigator.clipboard.writeText(code); lines('xReport', ['A kód a vágólapon van. Illeszd be az Apps Script szerkesztőbe.']); }
     catch { $('xText').select(); lines('xReport', ['Jelöld ki és másold ki a fenti mező teljes tartalmát.']); }

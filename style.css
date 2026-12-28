@@ -233,7 +233,7 @@ dialog.wallet::backdrop{background:#080403d9}
 #tabs [data-view=messages]{order:2}#tabs [data-view=ach]{order:3}#tabs [data-view=duty],#tabs [data-view=rota],#tabs [data-view=exams]{order:1}
 #tabs.staff{flex-direction:column;gap:4px;overflow:visible;padding:0;margin:0}
 .tabrow{display:flex;gap:4px;min-width:0}
-.tabrow.top{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+.tabrow.top{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;padding:7px 3px 0 0;margin-top:-7px}
 #tabs.staff button{font-size:.74rem;padding-left:2px;padding-right:2px}
 #tabs.staff .top button{flex:1 0 calc((100% - 16px)/5.4)}
 #tabs.staff .bottom button{flex:2 1 0}#tabs.staff .bottom [data-view=duty],#tabs.staff .bottom [data-view=rota]{flex-grow:3}
@@ -325,6 +325,11 @@ dialog.herosheet.ask{width:min(320px,88vw);text-align:center}
 .shopbar~.frame{margin-top:10px}.shopbar~.frame canvas.tower{margin:0}
 .warehit{position:absolute;padding:0;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:#ffd76640}
 
-.examwrap{overflow-x:auto;margin-bottom:14px;background:var(--card);border-radius:10px}
-table.exams{border-collapse:collapse;min-width:100%;font-size:.85rem}
-table.exams td{border:1px solid #8884;padding:6px 8px;vertical-align:top;white-space:pre-wrap}
+.examcard{display:flex;flex-direction:column;gap:2px;background:var(--card);border-left:4px solid var(--gold);border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.examcard small{opacity:.75}
+.examcard.new{border-left-color:#c0392b;box-shadow:0 0 0 2px #c0392b66}
+.examcard.gone{border-left-color:#c0392b;opacity:.7}.examcard.gone b,.examcard.gone strong{text-decoration:line-through}
+.examcard em{font-style:normal;font-weight:700;font-size:.75rem;color:#c0392b}
+#examNotice{display:block;width:100%;margin-top:6px;padding:8px 10px;border:0;border-radius:8px;background:#c0392b;color:#fff;font:inherit;font-size:.82rem;font-weight:700;cursor:pointer}
+#examNotice[hidden]{display:none}
+.pastexams summary{cursor:pointer;padding:8px 0}.pastexams .examcard{opacity:.65}

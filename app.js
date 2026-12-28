@@ -728,6 +728,7 @@ function render() {
   if (locked) { $('list').replaceChildren(); return; }
   if (!data) return;   // még töltődik
   $('list').replaceChildren();
+  $('examNotice').hidden = true;
   if (picking) return;
   $('tabs').classList.toggle('staff', !!teacher);
   tabRows(!!teacher);
@@ -736,6 +737,7 @@ function render() {
   document.body.classList.toggle('teacher', !!teacher);
   $('groupsBtn').textContent = teacher ? 'Váltás' : 'Csoportom';
   showBadge();
+  if (teacher) { examsNotice(); setTimeout(examsTick); }
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.view === view));
   const n = unread().length;
   document.querySelector('[data-view=messages]').dataset.count = n || '';
@@ -858,7 +860,7 @@ $('teacherBtn').onclick = async () => {
 // kijelentkezés: az eszköz elfelejti az oktatói jelszót; az újratöltés a memóriából is törli a visszafejtett adatokat
 $('teacherOut').onclick = () => {
   if (!confirm('Kijelentkezel? Legközelebb újra kérni fogja az oktatói jelszót.')) return;
-  store.set(TPW, ''); store.set(TEACHER, ''); store.set(VIEW, 'day'); store.set('orarend.tcache', ''); store.set(DUTY_FILE, ''); store.set(DUTY_MAIL, ''); store.set(EXAMS, ''); exams = { at: 0, busy: false, state: '' };
+  store.set(TPW, ''); store.set(TEACHER, ''); store.set(VIEW, 'day'); store.set('orarend.tcache', ''); store.set(DUTY_FILE, ''); store.set(DUTY_MAIL, ''); store.set(EXAMS, ''); store.set(EXAMS_SEEN, ''); exams = { at: 0, busy: false, state: '' };
   location.reload();
 };
 $('teacherLogin').onsubmit = async ev => {
@@ -1010,7 +1012,7 @@ async function projection() {
   try { l = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(location.hash.slice(9).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)))); }
   catch { $('status').textContent = 'Hibás vetítési link.'; return; }
   $('status').hidden = true;
-  for (const id of ['tabs', 'pager', 'groupsBtn']) $(id).hidden = true;
+  for (const id of ['tabs', 'pager', 'groupsBtn', 'examNotice']) $(id).hidden = true;
   $('lock').querySelector('h2').textContent = 'Oktatói jelszó';
   $('lock').querySelector('p').textContent = 'A jelenléti QR-kód vetítéséhez.';
   let pw = store.get(TPW);
@@ -1035,6 +1037,7 @@ $('tabs').onclick = e => {
   if (!e.target.dataset.view) return;
   view = e.target.dataset.view; achPage = ''; store.set(VIEW, view); render(); scrollTo(0,0);
 };
+$('examNotice').onclick = () => { view = 'exams'; store.set(VIEW, view); render(); scrollTo(0, 0); };
 $('prev').onclick = () => step(-1);
 $('next').onclick = () => step(1);
 $('range').onclick = () => { cursor = iso(new Date()); staffDay = view === 'duty' ? dutyToday() : cursor; render(); };
