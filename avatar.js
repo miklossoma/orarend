@@ -1063,9 +1063,10 @@ function openCity(who) {
   d.onclose = () => { closed = true; stop?.(); d.remove(); };
   d.oncancel = e => { e.preventDefault(); leave(); };
   document.body.append(d); d.showModal();
-  loadCity().then(() => {
+  // előbb a másik eszközön indított építkezések
+  Promise.all([loadCity(), syncWallet(who)]).then(() => {
     if (closed) return;
-    stop = cityScene(stage, isTest(who));
+    stop = cityScene(stage, isTest(who), who);
     stage.querySelector('.cityback').onclick = leave;
   }).catch(() => {
     const back = el('button', 'cityback', '‹ Vissza'); back.onclick = leave;

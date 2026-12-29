@@ -438,7 +438,8 @@ function walletMoves(who) {
   const awards = Object.entries(claimed).filter(([name]) => ACH_PAY[name]).map(([name, { n, at }]) => ({ date: at.slice(0, 10), start: at.slice(11), amount: n * ACH_PAY[name], text: name, note: `beváltva ${n}×` }));
   const spent = Object.entries(held).filter(([key, amount]) => key.startsWith('vet|') && amount > 0).map(([key, amount]) => {
     const [, date, start, id] = key.split('|');
-    return { date, start, amount: -amount, text: (ITEMS[id] || POTIONS[id])?.name || id, note: 'vásárlás a Shopban' };
+    const city = id.startsWith('varos.');
+    return { date, start, amount: -amount, text: (city ? cityName(id) : (ITEMS[id] || POTIONS[id])?.name) || id, note: city ? 'építés a Városban' : 'vásárlás a Shopban' };
   });
   return [...lessons, ...awards, ...spent].sort((a, b) => `${b.date} ${b.start}`.localeCompare(`${a.date} ${a.start}`));
 }

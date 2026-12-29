@@ -382,3 +382,13 @@ dialog.city .stage{overflow:hidden;background:#1a1c42;touch-action:none}
 @keyframes turnback{from{transform:translate(-50%,-50%) rotate(90deg) scale(1)}to{transform:translate(-50%,-50%) rotate(0deg) scale(.45);opacity:0}}
 @keyframes closefield{to{transform:scale(.85);opacity:0}}
 @media (prefers-reduced-motion:reduce){dialog.city .stage.leaving{animation:none}}
+
+.citypanel{position:absolute;right:max(8px,env(safe-area-inset-bottom));top:8px;bottom:54px;width:min(340px,62%);overflow:auto;touch-action:pan-y;background:#2e1b10f2;border:3px solid #c8942c;border-radius:10px;color:#ecd9a8;font:13px system-ui;padding:0 8px 8px}
+.cityhead{position:sticky;top:0;display:flex;align-items:center;gap:8px;background:#2e1b10;padding:6px 0;z-index:1}
+.cityhead h2{margin:0;flex:1;font:700 1.25rem GrenzeGotisch,Georgia,serif;color:#ffd766}
+.cityclose{border:0;background:none;color:#ffe9a8;font-size:18px;min-width:36px;height:32px;cursor:pointer}
+.cityrow{display:flex;align-items:center;gap:8px;border-top:1px solid #6e4526;padding:4px 0}
+.cityrow canvas{width:46px;height:58px;image-rendering:pixelated;flex:none}
+.cityrow div{flex:1;min-width:0;display:flex;flex-direction:column}.cityrow small{color:#f2e2bb}.cityrow small.dim{color:#c8b080}
+.cityok{flex:none;border:2px solid #c8942c;border-radius:8px;background:#6e4526;color:#ffe9a8;font:700 12px system-ui;padding:7px 8px;cursor:pointer}
+.cityok:disabled{opacity:.5;cursor:default}

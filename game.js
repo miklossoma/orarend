@@ -23,6 +23,43 @@ function buy(who, id, price) {
   return true;
 }
 
+// ---------- a város épületei (ár tizedtallérban): 'vet|dátum|óra:perc|varos.szint.fokozat.telek|egyedi' ----------
+const CITY_HOURS = [24, 36];   // alap épület, fejlesztés
+const CITY_BUILDINGS = [['Inasszállás', 'Varázslóinas', 'Tanult inas', 10, 10], ['Őrtorony', 'Íjász', 'Rúnaíjász', 20, 15], ['Füvészkert', 'Füvesasszony', 'Alkimista', 30, 20],
+  ['Lovagudvar', 'Fegyvernök', 'Pajzsos varázslovag', 40, 30], ['Lángfészek', 'Főnix', 'Örök főnix', 60, 40], ['Csillagvizsgáló', 'Varázsló', 'Főmágus', 80, 60], ['Sárkánybarlang', 'Ifjú sárkány', 'Ősi sárkány', 110, 80]]
+  .map(([name, a, b, p, q]) => ({ name, units: [a, b], price: [p, q] }));
+const cityName = id => { const [, tier, lv] = id.split('.'), b = CITY_BUILDINGS[tier - 1]; return b && `${b.name}${lv === '2' ? ' fejlesztése' : ''}`; };
+// a város a kiadásokból áll össze, így eszközök között a pénztárcával együtt szinkronizálódik
+function cityState(who) {
+  const out = {};
+  ledger(who, 'vet').filter(([p]) => p[3].startsWith('varos.')).map(([p]) => {
+    const [, tier, lv, plot] = p[3].split('.').map(Number);
+    return { tier, lv, plot, at: new Date(`${p[1]}T${p[2]}:00`).getTime() };
+  }).sort((a, b) => a.lv - b.lv || a.at - b.at).forEach(({ tier, lv, plot, at }) => {
+    if (lv === 1) { if (!out[tier] && !Object.values(out).some(b => b.plot === plot)) out[tier] = { plot, 1: at }; }
+    else if (out[tier]) out[tier][2] ||= at;
+  });
+  return out;
+}
+// próbaoktatónak: előretekerhető óra, hogy az építés kipróbálható legyen
+const WARP_STORE = 'orarend.citywarp';
+const cityNow = who => Date.now() + (isTest(who) ? +store.get(WARP_STORE) || 0 : 0);
+const cityWarp = (who, hours) => store.set(WARP_STORE, String((+store.get(WARP_STORE) || 0) + hours * 36e5));
+function cityBuy(who, tier, lv, plot) {
+  const price = CITY_BUILDINGS[tier - 1].price[lv - 1];
+  if (balance(who) < price) return false;
+  const now = new Date(cityNow(who));
+  record(who, `vet|${iso(now)}|${now.toTimeString().slice(0, 5)}|varos.${tier}.${lv}.${plot}|${uid()}`, price);
+  return true;
+}
+function cityGift(who) { if (isTest(who)) record(who, `${iso(new Date())}|${new Date().toTimeString().slice(0, 8)}|Próbatallér`, 200); }
+function cityReset(who) {
+  if (!isTest(who)) return;
+  const state = walletState(who);
+  for (const key of Object.keys(state.held)) if (key.includes('|varos.')) delete state.held[key];
+  saveWallet(who, state); store.set(WARP_STORE, '0');
+}
+
 // ---------- bájitalok (ár tizedtallérban) ----------
 const POTION_KINDS = {
   hp:    { name: 'Életerő', color: '#e8364a', text: v => `${v} életerőt tölt vissza` },
