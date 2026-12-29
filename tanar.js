@@ -447,6 +447,7 @@ function walletMoves(who) {
       const [, tier, lv, n] = id.split('.');
       return { date, start, amount: -amount, text: `${CITY_BUILDINGS[tier - 1].units[lv - 1]} ×${n}`, note: 'toborzás a Városban' };
     }
+    if (id.startsWith('varazs.')) return { date, start, amount: -amount, text: SPELLS[id.slice(7)]?.name || id, note: 'varázslat a Mágustoronyból' };
     return { date, start, amount: -amount, text: (city ? cityName(id) : (ITEMS[id] || POTIONS[id])?.name) || id, note: city ? 'építés a Városban' : 'vásárlás a Shopban' };
   });
   const loot = Object.entries(held).filter(([key]) => key.startsWith('zsold|')).map(([key, amount]) => {

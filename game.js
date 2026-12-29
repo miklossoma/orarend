@@ -117,8 +117,31 @@ function cityGift(who) { if (isTest(who)) record(who, `${iso(new Date())}|${new 
 function cityReset(who) {
   if (!isTest(who)) return;
   const state = walletState(who);
-  for (const key of Object.keys(state.held)) if (key.includes('|varos.') || key.includes('|egys.') || key.includes('|fejl.') || key.startsWith('sereg|') || key.startsWith('csata|') || key.startsWith('veszt|') || key.startsWith('zsold|')) delete state.held[key];
+  for (const key of Object.keys(state.held)) if (key.includes('|varos.') || key.includes('|egys.') || key.includes('|fejl.') || key.includes('|varazs.') || key.startsWith('sereg|') || key.startsWith('csata|') || key.startsWith('veszt|') || key.startsWith('zsold|')) delete state.held[key];
   saveWallet(who, state); store.set(WARP_STORE, '0');
+}
+
+// ---------- varázslatok (ár tizedtallérban) · tower: 1 = Mágustorony, 2 = Nagy mágustorony, 0 = csak a térképen · alap: eleve a könyvben van
+const SPELLS = {
+  fire:   { name: 'Tűzgolyó', icon: '🔥', mana: 8, target: 'foe', base: true, text: '60 sebzés egy ellenfélnek' },
+  heal:   { name: 'Gyógyítás', icon: '✚', mana: 5, target: 'ally', base: true, text: '80 életerő egy csapatodnak' },
+  ice:    { name: 'Jégnyíl', icon: '❄', mana: 5, target: 'foe', tower: 1, price: 5, text: '35 sebzés és lassítás' },
+  stone:  { name: 'Kőbőr', icon: '🪨', mana: 4, target: 'ally', tower: 1, price: 4, text: '+6 védelem 3 körig' },
+  haste:  { name: 'Sietség', icon: '💨', mana: 3, target: 'ally', tower: 1, price: 4, text: '+3 gyorsaság 3 körig' },
+  bless:  { name: 'Áldás', icon: '✨', mana: 5, target: 'ally', tower: 1, price: 6, text: 'mindig a legnagyobbat sebzi, 3 körig' },
+  bolt:   { name: 'Villámcsapás', icon: '⚡', mana: 12, target: 'foe', tower: 2, price: 12, text: '130 sebzés egy ellenfélnek' },
+  bind:   { name: 'Béklyó', icon: '⛓', mana: 8, target: 'all', tower: 2, price: 8, text: 'minden ellenfelet lelassít' },
+  storm:  { name: 'Tűzvihar', icon: '🌋', mana: 15, target: 'all', tower: 2, price: 15, text: '35 sebzés minden ellenfélnek' },
+  abx:    { name: 'Antibiotikum-eső', icon: '💊', mana: 10, target: 'all', tower: 0, text: 'baktériumok ellen: MSSA 80, MRSA 40, CRE 20 sebzés' },
+  sleep:  { name: 'Altatás', icon: '💤', mana: 9, target: 'foe', tower: 0, text: 'egy ellenfél 2 körig kimarad' },
+  revive: { name: 'Feltámasztás', icon: '🕊', mana: 14, target: 'ally', tower: 0, text: '250 életerő, az elesetteket is visszahozza' },
+};
+const knownSpells = who => [...Object.keys(SPELLS).filter(id => SPELLS[id].base), ...bought(who).filter(x => x.startsWith('varazs.')).map(x => x.slice(7))];
+function buySpell(who, id) {
+  const price = SPELLS[id].price;
+  if (knownSpells(who).includes(id) || balance(who) < price) return false;
+  record(who, `vet|${stamp(who)}|varazs.${id}|${uid()}`, price);
+  return true;
 }
 
 // ---------- bájitalok (ár tizedtallérban) ----------

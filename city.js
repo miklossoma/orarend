@@ -374,6 +374,17 @@ function openArmy(){closePanel();refresh();panel=node('div','citypanel');stage.a
   for(const[tier,p]of waiting){const r=node('div','cityrow'),d=node('div');d.append(node('strong','',`${CITY_BUILDINGS[tier-1].units[p.lv-1]} × ${p.free}`));r.append(d,btn('cityok','Besorozom',()=>{if(cityRecruit(who,tier)){const t=panel.scrollTop;openArmy();panel.scrollTop=t}}));panel.append(r)}}}
 stage.querySelector('.cityarmy').onclick=openArmy;
 function details(n,tier,head){panel.textContent='';panel.scrollTop=0;head(CITY_BUILDINGS[tier-1].name,()=>openPanel(n));panel.append(about(tier,1),about(tier,2),soon())}
+// varázslatbolt a Mágustoronyban (egyelőre csak a próbaoktatónak, a seregcsatával együtt)
+function spellShop(n){const upgraded=sites[MAGE][2]&&prog(MAGE,2)>=1,have=knownSpells(who),box=node('div','cityabout');
+ box.append(node('h3','','Varázslatok'),node('small','dim','A megvett varázslat bekerül a varázskönyvedbe.'));
+ for(const[id,s]of Object.entries(SPELLS)){const r=node('div','cityrow'),d=node('div');
+  d.append(node('strong','',`${s.icon} ${s.name}`),node('small','',s.text),node('small','dim',`${s.mana} mana`+(s.tower===2&&!upgraded?' · a Nagy mágustoronyban':s.tower===0?' · csak a térképen gyűjthető':'')));r.append(d);
+  if(have.includes(id))r.append(node('small','','✓ a könyvben'));
+  else if(s.tower===1||(s.tower===2&&upgraded)){const b=btn('cityok',`🪙 ${thaler(s.price)}`,()=>{
+     if(!b.dataset.sure){b.dataset.sure=1;b.textContent=`Biztos? −${thaler(s.price)}`;return}
+     if(buySpell(who,id))redraw(n)});b.disabled=balance(who)<s.price;r.append(b)}
+  box.append(r)}
+ return box}
 function openPanel(n){closePanel();refresh();panel=node('div','citypanel');stage.append(panel);dragScroll(panel);
  const head=(title,back)=>{const h=node('div','cityhead');if(back)h.append(btn('cityclose','‹',back));h.append(node('h2','',title),node('span','citymoney',`🪙 ${thaler(balance(who))}`),btn('cityclose','✕',closePanel));panel.append(h)};
  const row=(tier,lv,info,action)=>{const r=node('div','cityrow'),d=node('div');d.append(node('strong','',CITY_BUILDINGS[tier-1].name),node('small','',(lv===2?'Fejlesztett: ':'')+CITY_BUILDINGS[tier-1].units[lv-1]),node('small','dim',info));if(!used.get(n))d.append(btn('citymore','ⓘ Mit ad?',()=>details(n,tier,head)));r.append(thumb(tier,lv),d);if(action)r.append(action);panel.append(r)};
@@ -392,12 +403,14 @@ function openPanel(n){closePanel();refresh();panel=node('div','citypanel');stage
    row(k,1,open?info(k,1):`előbb: ${CITY_BUILDINGS[0].name} · ${info(k,1)}`,open?offer(k,1,'Megépítem',n):null)}
   return}
  const lv=working(tier);head(CITY_BUILDINGS[tier-1].name);
- if(lv){row(tier,lv,`${lv===2?'Fejlesztés':'Építés'}: még ${remain(tier,lv)}`);const during=tier<=UNIT_TIERS&&recruit(n,tier);if(during)panel.append(during);panel.append(about(tier,lv),soon());return}
+ const spells=test&&tier===MAGE?spellShop(n):null;
+ if(lv){row(tier,lv,`${lv===2?'Fejlesztés':'Építés'}: még ${remain(tier,lv)}`);const during=tier<=UNIT_TIERS&&recruit(n,tier);if(during)panel.append(during);if(spells)panel.append(spells);panel.append(about(tier,lv),soon());return}
  const hire=tier<=UNIT_TIERS&&recruit(n,tier);
- if(sites[tier][2]){row(tier,2,'Kész, fejlesztett épület.');if(hire)panel.append(hire);panel.append(about(tier,2),soon());return}
+ if(sites[tier][2]){row(tier,2,'Kész, fejlesztett épület.');if(hire)panel.append(hire);if(spells)panel.append(spells);panel.append(about(tier,2),soon());return}
  const ready=tier===1||(sites[1]&&prog(1,1)>=1);
  row(tier,1,'Kész.');row(tier,2,ready?info(tier,2):`előbb: ${CITY_BUILDINGS[0].name} · ${info(tier,2)}`,ready?offer(tier,2,'Fejlesztem',n):null);
  if(hire)panel.append(hire);
+ if(spells)panel.append(spells);
  panel.append(about(tier,1),about(tier,2),soon())}
 if(test){const bar=stage.querySelector('.citytest');
  bar.append(btn('','⏩ +12 óra',()=>{cityWarp(who,12);closePanel();refresh()}),btn('','⏩ +1 hét',()=>{cityWarp(who,168);closePanel();refresh()}),btn('','🪙 +20',()=>{cityGift(who);if(panel)closePanel()}),btn('','↺ Telkek',()=>{cityReset(who);builders=[];location_reset()}))}
