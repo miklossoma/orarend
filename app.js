@@ -973,6 +973,7 @@ function showTeacherSet() {
   if (testAlive()) names.push(TEST_TEACHER);
   $('teacherName').replaceChildren(new Option('Válassz…', ''), ...names.map(n => new Option(n, n)));
   $('teacherName').value = names.includes(saved.name) ? saved.name : '';
+  $('teacherName').onchange();
   $('teacherMail').value = saved.email || '';
   $('teacherBtn').hidden = $('teacherLogin').hidden = true; $('teacherSet').hidden = false;
   $('teacherOut').hidden = false;
@@ -1003,10 +1004,17 @@ $('teacherLogin').onsubmit = async ev => {
   store.set(TPW, pw); $('teacherPw').value = $('teacherErr').textContent = '';
   showTeacherSet();
 };
-$('teacherGo').onclick = () => {
+// a próbafióknak külön jelszava lehet (az admin oldalon állítható be)
+const needsTestPw = name => isTest(name) && !!tcfg?.test;
+$('teacherName').onchange = () => { $('testPw').hidden = !needsTestPw($('teacherName').value); $('testPw').value = ''; };
+const testPwOk = async pw => { try { await decryptFile(Uint8Array.from(atob(tcfg.test), c => c.charCodeAt(0)).buffer, pw); return true; } catch { return false; } };
+
+$('teacherGo').onclick = async () => {
   const name = $('teacherName').value, email = $('teacherMail').value.trim();
   if (!name) return alert('Válaszd ki a neved!');
   if (email && !$('teacherMail').checkValidity()) return alert('Az e-mail-cím nem tűnik érvényesnek.');
+  if (needsTestPw(name) && !await testPwOk($('testPw').value.trim())) return alert('Hibás próbafiók-jelszó.');
+  $('testPw').value = '';
   teacher = { name, email }; store.set(TEACHER, JSON.stringify(teacher));
   if (isTest(name)) { resetTest(); recordHeld(); }
   const today = iso(new Date()), list = myEvents();
