@@ -1,8 +1,8 @@
 // Harc és bolt: főkönyv (vásárlás, bájital, győzelem, pontok), szörnyek, harcmezők.
 // A főkönyv a pénztárca "held" bejegyzései közé kerül, így a meglévő Google-szkripttel eszközök között is összevezetődik.
 
-// ---------- főkönyv: 'vet|dátum|óra:perc|tárgy|egyedi' = ár · 'ital|bájital|egyedi' = 1 · 'harc|dátum|szörny|egyedi' = XP · 'pont|n' = 1 erő, 2 intelligencia ----------
-const LEDGER = ['vet|', 'ital|', 'harc|', 'pont|'];
+// ---------- főkönyv: 'vet|dátum|óra:perc|tárgy|egyedi' = ár · 'ital|bájital|egyedi' = 1 · 'harc|dátum|szörny|egyedi' = XP · 'pont|n' = 1 erő, 2 intelligencia · 'sereg|dátum|óra:perc|szint.fokozat|egyedi' = ingyen besorozott darab ----------
+const LEDGER = ['vet|', 'ital|', 'harc|', 'pont|', 'sereg|'];
 const isLedger = key => LEDGER.some(p => key.startsWith(p));
 const uid = () => Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
 const ledger = (who, kind) => Object.entries(walletState(who).held).filter(([k]) => k.startsWith(kind + '|')).map(([k, v]) => [k.split('|'), v]);
@@ -60,11 +60,63 @@ function cityBuy(who, tier, lv, plot) {
   record(who, `vet|${iso(now)}|${now.toTimeString().slice(0, 5)}|varos.${tier}.${lv}.${plot}|${uid()}`, price);
   return true;
 }
+// ---------- sereg: a kész épületekben hétfőnként gyűlnek az ingyenes egységek, tallérért pedig bármikor lehet venni ----------
+const UNIT_GROWTH = [14, 9, 7, 5, 3, 2, 1];
+const UNIT_PRICE = [[1, 2], [2, 3], [3, 4], [5, 7], [10, 14], [20, 28], [40, 55]];   // tizedtallér / egység: alap, fejlesztett
+const weekIndex = t => { const d = new Date(t); return Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5 + 3) / 7); };   // hétfővel kezdődő hét
+// null, amíg az épület nem áll; egyébként a fokozat (fejlesztett-e) és a még fel nem vett ingyenes egységek
+function cityPool(who, tier) {
+  const b = cityState(who)[tier], now = cityNow(who);
+  if (tier > UNIT_TIERS || !b || now < b[1] + CITY_HOURS[0] * 36e5) return null;
+  const lv = b[2] && now >= b[2] + CITY_HOURS[1] * 36e5 ? 2 : 1;
+  const total = UNIT_GROWTH[tier - 1] * (weekIndex(now) - weekIndex(b[1] + CITY_HOURS[0] * 36e5) + 1);
+  const taken = ledger(who, 'sereg').filter(([p]) => +p[3].split('.')[0] === tier).reduce((s, [, v]) => s + v, 0);
+  return { lv, free: Math.max(0, total - taken) };
+}
+// a sereg: { 'szint.fokozat': darab }
+function cityArmy(who) {
+  const out = {}, add = (k, n) => { out[k] = (out[k] || 0) + n; };
+  ledger(who, 'sereg').forEach(([p, n]) => add(p[3], n));
+  ledger(who, 'vet').filter(([p]) => p[3].startsWith('egys.')).forEach(([p]) => { const [, tier, lv, n] = p[3].split('.'); add(`${tier}.${lv}`, +n); });
+  // a tallérért fejlesztett egységek átkerülnek a 2. fokozatba
+  ledger(who, 'vet').filter(([p]) => p[3].startsWith('fejl.')).forEach(([p]) => {
+    const [, tier, n] = p[3].split('.'), k = Math.min(+n, out[`${tier}.1`] || 0);
+    add(`${tier}.1`, -k); add(`${tier}.2`, k);
+  });
+  Object.keys(out).forEach(k => { if (!out[k]) delete out[k]; });
+  return out;
+}
+const upgradeCost = tier => UNIT_PRICE[tier - 1][1] - UNIT_PRICE[tier - 1][0];   // tizedtallér / egység
+// hány alap egység fejleszthető most (a fejlesztett épület kell hozzá, és amennyire a pénz futja)
+function cityUpgradable(who, tier) {
+  if (cityPool(who, tier)?.lv !== 2) return { have: 0, n: 0 };
+  const have = cityArmy(who)[`${tier}.1`] || 0, cost = upgradeCost(tier);
+  return { have, n: Math.max(0, Math.min(have, Math.floor(balance(who) / cost), Math.floor(1000 / cost))) };
+}
+function cityUpgradeUnits(who, tier) {
+  const { n } = cityUpgradable(who, tier);
+  if (!n) return false;
+  record(who, `vet|${stamp(who)}|fejl.${tier}.${n}|${uid()}`, n * upgradeCost(tier));
+  return true;
+}
+const stamp = who => { const now = new Date(cityNow(who)); return `${iso(now)}|${now.toTimeString().slice(0, 5)}`; };
+function cityRecruit(who, tier) {
+  const pool = cityPool(who, tier);
+  if (!pool?.free) return false;
+  record(who, `sereg|${stamp(who)}|${tier}.${pool.lv}|${uid()}`, Math.min(pool.free, 1000));
+  return true;
+}
+function cityHire(who, tier, n) {
+  const pool = cityPool(who, tier), price = pool && UNIT_PRICE[tier - 1][pool.lv - 1] * n;
+  if (!pool || balance(who) < price) return false;
+  record(who, `vet|${stamp(who)}|egys.${tier}.${pool.lv}.${n}|${uid()}`, price);
+  return true;
+}
 function cityGift(who) { if (isTest(who)) record(who, `${iso(new Date())}|${new Date().toTimeString().slice(0, 8)}|Próbatallér`, 200); }
 function cityReset(who) {
   if (!isTest(who)) return;
   const state = walletState(who);
-  for (const key of Object.keys(state.held)) if (key.includes('|varos.')) delete state.held[key];
+  for (const key of Object.keys(state.held)) if (key.includes('|varos.') || key.includes('|egys.') || key.includes('|fejl.') || key.startsWith('sereg|')) delete state.held[key];
   saveWallet(who, state); store.set(WARP_STORE, '0');
 }
 

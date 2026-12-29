@@ -393,3 +393,14 @@ dialog.city .stage{overflow:hidden;background:#1a1c42;touch-action:none}
 .citypanel h3{margin:10px 0 2px;font:700 1rem GrenzeGotisch,Georgia,serif;color:#ffd766}
 .cityok{flex:none;border:2px solid #c8942c;border-radius:8px;background:#6e4526;color:#ffe9a8;font:700 12px system-ui;padding:7px 8px;cursor:pointer}
 .cityok:disabled{opacity:.5;cursor:default}
+.citymore{align-self:flex-start;border:1px solid #c8942c;border-radius:6px;background:none;color:#ffd766;font:700 11px system-ui;padding:3px 7px;margin-top:3px;cursor:pointer}
+.cityabout{border-top:1px solid #6e4526;padding:2px 0 6px;display:flex;flex-direction:column}.cityabout h3{margin:6px 0 0}.cityabout>small{color:#c8b080}
+.cityunit{display:flex;align-items:flex-start;gap:6px;margin-top:4px}.cityunit div{display:flex;flex-direction:column;min-width:0}
+.cityunit canvas{width:84px;height:76px;image-rendering:pixelated;flex:none;background:#4a3a68;border-radius:8px}
+.cityunit small{color:#f2e2bb}.cityunit small.dim{color:#c8b080}
+.citysoon{margin:6px 0 0;border-top:1px solid #6e4526;padding-top:6px;color:#c8b080;font-style:italic;font-size:12px}
+.cityarmy{left:calc(max(10px,env(safe-area-inset-top)) + 92px)}
+.cityrecruit{gap:6px}.cityrecruit h3{margin-bottom:0}
+.citybuys{display:flex;gap:6px}.citybuys .cityok{flex:1;padding:7px 4px}
+.citytest{gap:4px}.citybar.citytest button{font-size:12px;padding:0 6px}
+.cityrecruit .cityup,.cityabout>.cityup{margin-top:4px;width:100%}
