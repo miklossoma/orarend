@@ -564,7 +564,7 @@ document.addEventListener('visibilitychange', checkSpins);
 
 // a gyors koppintásokat összegyűjtve küldi el
 function sendSpin(person) {
-  const all = teacherNames(data.events.filter(e => !e.allTeachers).flatMap(e => e.teachers));
+  const all = teacherList(data.events);
   const to = all.filter(n => samePerson(person, n) || samePerson(n, person));
   if (to.includes(teacher.name) || isMe(person)) return;   // a saját kártya nem számít
   if (isTest(teacher.name)) return toast('Próba módban a pörgetés nem számít.');
@@ -967,7 +967,7 @@ async function loadTeacherConfig(pw) {
   catch { throw new Error('Hibás oktatói jelszó.'); }
 }
 function showTeacherSet() {
-  const names = teacherNames(data.events.filter(e => !e.allTeachers).flatMap(e => e.teachers)).sort((a,b) => a.localeCompare(b, 'hu'));
+  const names = teacherList(data.events).sort((a,b) => a.localeCompare(b, 'hu'));
   let saved = {}; try { saved = JSON.parse(store.get(TEACHER)) || {}; } catch {}
   if (testAlive()) names.push(TEST_TEACHER);
   $('teacherName').replaceChildren(new Option('Válassz…', ''), ...names.map(n => new Option(n, n)));
@@ -1215,7 +1215,7 @@ async function unlock(buf) {
 // Az utoljára letöltött változat a készüléken marad (net nélkül is az látszik). Az orarend.enc a tartalék.
 const SHEET_TT = 'orarend.sheet';
 let sheetAsked = 0;
-const withTests = events => [...testLessons(), ...events].sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
+const withTests = events => [...testLessons(), ...events.map(e => ({ ...e, teachers: e.teachers.map(fixName) }))].sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
 const passTag = async () => hmacSign(store.get(PW).normalize(), 'orarend-gyorstar');
 async function savedSheet() {
   try {
@@ -1393,6 +1393,7 @@ async function mailLink() {
   if (today >= data.events[0].date && today <= data.events.at(-1).date) cursor = today;
   purgeTest();
   let saved; try { saved = JSON.parse(store.get(TEACHER)); } catch {}
+  if (saved?.name && saved.name !== fixName(saved.name)) { saved.name = fixName(saved.name); store.set(TEACHER, JSON.stringify(saved)); }
   if (saved?.name) {
     try {
       tcfg = await loadTeacherConfig(store.get(TPW)); teacher = saved;

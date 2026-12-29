@@ -649,7 +649,7 @@ $('vLoad').onclick = () => {
     const config = await gh('oktato.enc');
     if (!config) throw new Error('Előbb állítsd be az oktatói belépést (Oktatók fül).');
     try { await decryptFile(fromB64(config.content), vPass); } catch { throw new Error('Hibás oktatói jelszó.'); }
-    const names = teacherNames((await readTimetable(plain)).events.flatMap(e => e.teachers)).sort((a, b) => a.localeCompare(b, 'hu'));
+    const names = teacherList((await readTimetable(plain)).events).sort((a, b) => a.localeCompare(b, 'hu'));
     $('vNames').replaceChildren(...names.map(n => {
       const l = document.createElement('label'), i = document.createElement('input');
       i.type = 'checkbox'; i.value = n; i.disabled = $('vAll').checked; l.append(i, ' ' + n); return l;

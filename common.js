@@ -98,8 +98,13 @@ async function fetchSheetRows(api, password) {
   return res.json();
 }
 
+// elírt név javítása, és akik az órarendben (még) nem szerepelnek, de oktatók
+const fixName = s => String(s).replace(/(G\.\s*)Lénárt/g, '$1Lénárd');
+const EXTRA_TEACHERS = ['V. Viktória'];
+const teacherList = events => [...new Set([...teacherNames(events.filter(e => !e.allTeachers).flatMap(e => e.teachers)), ...EXTRA_TEACHERS])];
+
 // A "Kivel?" cella nevei külön-külön: "A. Béla/C. Dóra", "E. Ferenc (G. Hanna), I. János"
-const teacherNames = list => [...new Set(list.join('/').split(/[\/,;()]/)
+const teacherNames = list => [...new Set(fixName(list.join('/')).split(/[\/,;()]/)
   .map(n => n.trim().replace(/\s+/g, ' ').replace(/\.+$/, '').replace(/^(\p{Lu}|Cs|Gy|Ly|Ny|Sz|Ty|Zs) /u, '$1. ')).filter(Boolean))];
 
 // Titkosítás: "ORA1" + só (16) + iv (12) + AES-GCM adat, a kulcs a jelszóból (PBKDF2)
@@ -339,7 +344,7 @@ async function hiddenRows(file) {
 }
 // "Dr. Nagy Zsolt" és az órarendi "N. Zsolt" ugyanaz a személy
 function samePerson(full, short) {
-  const clean = s => lowHu(s).replace(/\(.*?\)/g, ' ').replace(/\b(prof|dr|phd|med|habil)\b\.?/g, ' ').split(/[\s.]+/).filter(Boolean);
+  const clean = s => lowHu(s).replace(/l[eé]n[aá]rt/g, m => m.slice(0, -1) + 'd').replace(/\(.*?\)/g, ' ').replace(/\b(prof|dr|phd|med|habil)\b\.?/g, ' ').split(/[\s.]+/).filter(Boolean);
   const a = clean(full), b = clean(short);
   if (!a.length || !b.length) return false;
   if (a.join(' ') === b.join(' ')) return true;
