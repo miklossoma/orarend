@@ -1414,6 +1414,8 @@ function load() {
 // Tesztórák a blokk kezdete előtt: minden alcsoportnak, minden oktató órarendjében. 2027.01.04-től eltűnnek,
 // és az értük a készüléken gyűjtött achievmentek is törlődnek.
 const TEST_END = '2027-01-04';
+// csupa olyan helyszín, amit a térkép ismer
+const TEST_PLACES = ['Tanterem', 'Haynal terem', 'MSD terem', 'Baross 2. emelet', 'Könyvtár', 'B épület', 'G épület', 'Bőr klinika'];
 function testLessons() {
   if (iso(new Date()) >= TEST_END) {
     for (const key of ['orarend.ach', 'orarend.rate']) {
@@ -1427,7 +1429,7 @@ function testLessons() {
   }
   const times = [['08:00', '09:00'], ['12:00', '13:00'], ['18:00', '19:00']];
   return ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31'].flatMap((date, d) => times.map(([start, end], n) => ({
-    date, start, end, type: '', title: `Teszt – ${ACH[d * 3 + n][0]}`, link: '', place: 'Tesztóra',
+    date, start, end, type: '', title: `Teszt – ${ACH[d * 3 + n][0]}`, link: '', place: TEST_PLACES[(d * 3 + n) % TEST_PLACES.length],
     groups: SUBGROUPS, groupText: 'A-H', teachers: ['Minden oktató'], allTeachers: true, lang: ''
   })));
 }
