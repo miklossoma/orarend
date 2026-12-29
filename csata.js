@@ -24,7 +24,7 @@ blast:[2,'Blastok',9,7,3,6,28,4,{split:1,note:'körönként újra osztódik'}],c
 pancreas:[4,'Pancreasrák',15,14,14,22,130,4,{note:'nagyon szívós'}],cre:[5,'CRE',22,20,30,45,360,6,{shot:'enzyme',regen:1,big:1,note:'regenerálódik'}],bandit:[6,'Útonállók',6,5,2,4,12,6,{}]};
 const ARMY=[[[0,14],[1,9],[3,5]],[[0,28],[1,18],[2,10],[3,10],[4,4]],[[0,42],[1,27],[2,21],[3,15],[4,9],[5,4],[6,2]]];
 const FOES=[['MSSA-raj',[['mssa',10],['mssa',10],['mssa',8]]],['Útonállók',[['bandit',10],['bandit',8],['bandit',8]]],['MRSA-banda',[['mrsa',12],['mssa',20],['mrsa',10]]],
-['Blastok',[['blast',14],['blast',12],['mssa',16]]],['COVID-19 hullám',[['covid',8],['mrsa',14],['covid',8],['mssa',24]]],['Pancreasrák',[['pancreas',4],['blast',16],['pancreas',3],['mrsa',14]]],['CRE – a végső ellenség',[['mrsa',24],['covid',10],['cre',3],['pancreas',4],['blast',20]]]];
+['Blastok',[['blast',14],['blast',12],['mssa',16]]],['COVID-19 hullám',[['covid',7],['mrsa',14],['covid',8],['mssa',22]]],['Pancreasrák',[['pancreas',3],['blast',12],['pancreas',2],['mrsa',10]]],['CRE – a végső ellenség',[['mrsa',22],['covid',9],['cre',3],['pancreas',4],['blast',18]]]];
 // győzelmi jutalom ellenfelenként (a FOES sorrendjében): XP és tallér
 const REWARD=[[10,0],[15,.4],[20,.2],[30,.2],[40,.4],[60,.6],[100,1]];
 FOES.forEach((f,i)=>$('sFoe').add(new Option(f[0],i,false,i===2)));
@@ -41,13 +41,14 @@ const blocked=(c,r)=>rocks.some(k=>k[0]===c&&k[1]===r);
 function mk(side,def,n,c,r,extra){const[name,a,d,lo,hi,hp,sp,ab]=def;return{side,name,a,d,lo,hi,hp,sp,ab,n,n0:n,top:hp,c,r,x:pos(c,r)[0],y:pos(c,r)[1],ret:true,shots:ab.shot?12:0,def:false,waited:false,stone:0,haste:0,bless:0,sleep:0,slow:0,poison:0,revived:false,...extra}}
 const built=tier=>{const b=cityState(who)[tier],now=cityNow(who);if(!b||now<b[1]+CITY_HOURS[0]*36e5)return 0;return b[2]!==undefined&&now>=b[2]+CITY_HOURS[1]*36e5?2:1};
 const hallMult=()=>[1,1.5,2][built(8)],hospShare=()=>[0,.5,.75][built(9)];
+const paidToday=()=>ledger(who,'csata').some(([p])=>p[1]===iso(new Date(cityNow(who))));
 const myArmy=()=>Object.entries(cityArmy(who)).map(([k,n])=>{const[tier,lv]=k.split('.').map(Number);return{tier,lv,n}}).filter(a=>a.n>0).sort((a,b)=>b.tier-a.tier||b.lv-a.lv).slice(0,7).reverse();
 function setup(){const mine=myArmy(),sel=$('sArmy'),was=sel.value;sel.innerHTML='';
  if(mine.length)sel.add(new Option(`A városom serege (${mine.reduce((s,a)=>s+a.n,0)} egység)`,'own'));
  ['kezdő','közepes','teljes'].forEach((n,i)=>sel.add(new Option(`Próbasereg: ${n}`,i)));
  if([...sel.options].some(o=>o.value===was))sel.value=was;
  $('lUp').hidden=sel.value==='own';
- $('info2').innerHTML=`${['Ispotály nincs','Ispotály: az elesettek fele visszatér','Nagyispotály: háromnegyedük visszatér'][built(9)]} · ${['Városháza nincs','Városháza: +50% tallér','Tanácspalota: +100% tallér'][built(8)]}`+(sel.value==='own'?`<br>Varázskönyved: ${knownSpells(who).length} varázslat · mana ${built(11)===2?30:20}`:'<br>Próbasereggel minden varázslat a könyvedben van.')+(mine.length?'':'<br>Még nincs sereged: toborozz a városban, vagy válassz próbasereget.')}
+ $('info2').innerHTML=`${['Ispotály nincs','Ispotály: az elesettek fele visszatér','Nagyispotály: háromnegyedük visszatér'][built(9)]} · ${['Városháza nincs','Városháza: +50% tallér','Tanácspalota: +100% tallér'][built(8)]}`+(sel.value==='own'?`<br>Varázskönyved: ${knownSpells(who).length} varázslat · mana ${built(11)===2?30:20}`:'<br>Próbasereggel minden varázslat a könyvedben van.')+(sel.value==='own'?(paidToday()?'<br>A mai győzelmi jutalmat már megkaptad: most gyakorolhatsz (a veszteség itt is számít).':'<br>Mai győzelmi jutalom: még elérhető.'):'')+(mine.length?'':'<br>Még nincs sereged: toborozz a városban, vagy válassz próbasereget.')}
 function start(){gen++;own=$('sArmy').value==='own';const up=+$('sUp').value,mine=own?myArmy():null,army=own?mine.map(a=>[a.tier-1,a.n]):ARMY[+$('sArmy').value],foe=FOES[+$('sFoe').value][1];bgKey=$('sBg').value;
  const rows=n=>[[3],[2,4],[1,3,5],[0,2,4,6],[0,2,3,4,6],[0,1,2,4,5,6],[0,1,2,3,4,5,6]][n-1];
  if(!army.length)return setup();known=own?knownSpells(who):Object.keys(SPELLS);manaMax=built(11)===2?30:20;
@@ -98,8 +99,8 @@ function finish(how){$('bookp').hidden=true;over=true;busy=true;cur=null;gen++;c
  for(const s of S.filter(s=>s.side===0)){const fell=Math.max(0,s.n0-s.n);if(!fell)continue;const r=Math.round(fell*share);if(own&&fighting&&fell>r)record(who,`veszt|${stamp(who)}|${s.tier+1}.${s.lv}|${uid()}`,fell-r);back+=r;gone+=fell-r;rows+=`<tr><td>${s.name}</td><td>${fell}</td><td>${r}</td><td>${s.n+r} / ${s.n0}</td></tr>`}
  $('end').querySelector('h2').textContent=how;
  let prize='';if(how==='Győzelem!'){const f=+$('sFoe').value,[xp,g]=REWARD[f],m=hallMult(),n=v=>String(Math.round(v*10)/10).replace('.',',');
-  if(own){record(who,`csata|${stamp(who)}|${FOES[f][0]}|${uid()}`,xp);if(g)record(who,`zsold|${stamp(who)}|${FOES[f][0]}|${uid()}`,Math.round(g*m*10))}
-  prize=`<b>Jutalom: +${xp} XP${g?` · +${n(g*m)} tallér`:''}</b>${g&&m>1?` (alap ${n(g)}, ${m===2?'Tanácspalota +100%':'Városháza +50%'})`:''}<br>`}
+  if(own&&paidToday())prize='Ma már megkaptad a győzelmi jutalmat, ez gyakorlás volt.<br>';else{if(own){record(who,`csata|${stamp(who)}|${FOES[f][0]}|${uid()}`,xp);if(g)record(who,`zsold|${stamp(who)}|${FOES[f][0]}|${uid()}`,Math.round(g*m*10))}
+  prize=`<b>Jutalom: +${xp} XP${g?` · +${n(g*m)} tallér`:''}</b>${g&&m>1?` (alap ${n(g)}, ${m===2?'Tanácspalota +100%':'Városháza +50%'})`:''}<br>`}}
  $('end').querySelector('p').innerHTML=(own?'':'Próbasereg: semmi nem íródik jóvá.<br>')+prize+(rows?`<table><tr><th>Egység</th><th>Elesett</th><th>Visszatér</th><th>Marad</th></tr>${rows}</table>`+(share?`Az Ispotály ${back} egységet hozott vissza, végleg elveszett: ${gone}.`:`Ispotály nélkül az elesettek végleg elvesztek (${gone}).`):'Veszteség nélkül!')+(how==='Visszavonultál'?'<br>Az ellenfél a helyén marad.':'')+`<br>${round} kör`;
  $('end').hidden=false;hud()}
 function check(){if(over)return true;const a=S.some(s=>s.side===0&&s.n>0),b=S.some(s=>s.side===1&&s.n>0);if(a&&b)return false;finish(a?'Győzelem!':'Vereség');return true}
