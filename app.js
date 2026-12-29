@@ -869,7 +869,7 @@ function render() {
   const on = $('tabs').querySelector('.on'), nav = on?.parentElement;
   if (on) { const a = on.getBoundingClientRect(), b = nav.getBoundingClientRect(); if (a.left < b.left) nav.scrollLeft -= b.left - a.left + 8; else if (a.right > b.right) nav.scrollLeft += a.right - b.right + 8; }
   const events = myEvents(), today = iso(new Date());
-  if (view === 'settings') { $('pager').hidden = true; $('list').append(pushBox); if (pushConf === undefined) loadPushConf().then(drawPush); return drawPush(); }
+  if (view === 'settings') { $('pager').hidden = true; $('list').append(pushBox, appBox); if (pushConf === undefined) loadPushConf().then(drawPush); return drawPush(); }
   if (view === 'exams') { $('pager').hidden = true; return renderExams(); }
   if (view === 'duty' || view === 'rota') return renderStaff();
   if (view === 'messages') { $('pager').hidden = true; return renderMessages(); }
@@ -1133,6 +1133,71 @@ async function showLiveQr(e) {
     stage.box, left, mail, copy, close);
   d.showModal();
 }
+
+// Az app letöltése QR-kóddal (Beállítások): középen Semmelweis pixel artos, váltakozó arcképei
+const appLink = () => location.origin + location.pathname.replace(/index\.html$/, '');
+const PIX = 32;   // ennyi képpont széles a pixel art arckép
+
+// a fej közepe a három képen (a kép arányában): így mindegyik középre kerül
+const FACE_AT = [[.49, .42], [.51, .39], [.51, .56]];
+
+function pixelFace(img, [cx, cy]) {
+  const c = el('canvas'), g = c.getContext('2d');
+  c.width = c.height = PIX;
+  const w = img.naturalWidth * .72;   // a fejre vágva, hogy kis méretben is felismerhető legyen
+  g.drawImage(img, img.naturalWidth * cx - w / 2, img.naturalHeight * cy - w / 2, w, w, 0, 0, PIX, PIX);
+  const d = g.getImageData(0, 0, PIX, PIX);
+  // kevés árnyalat, kicsit erősebb kontraszt: ettől lesz játékszerű
+  for (let i = 0; i < d.data.length; i += 4)
+    for (let k = 0; k < 3; k++) d.data[i + k] = Math.round(Math.max(0, Math.min(255, (d.data[i + k] - 128) * 1.15 + 134)) / 42.5) * 42.5;
+  g.putImageData(d, 0, 0);
+  return c;
+}
+
+async function showAppQr() {
+  try { if (!window.qrcode) await loadScript('vendor/qrcode.js'); } catch { return alert('A QR-kódhoz most internet kell.'); }
+  const d = $('qr'), canvas = el('canvas', 'qrcode'), face = el('canvas', 'face'), stage = el('div', 'appqr'), close = el('button', 'primary', 'Bezárás');
+  const link = appLink(), qr = qrcode(0, 'H'); qr.addData(link); qr.make();   // 'H': a középső kép takarása mellett is olvasható
+  const n = qr.getModuleCount(), cell = Math.floor(900 / (n + 4)), g = canvas.getContext('2d');
+  canvas.width = canvas.height = cell * (n + 4);
+  g.fillStyle = '#fff'; g.fillRect(0, 0, canvas.width, canvas.height); g.fillStyle = '#000';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.isDark(y, x)) g.fillRect((x + 2) * cell, (y + 2) * cell, cell, cell);
+  canvas.setAttribute('aria-label', 'Az app letöltésének QR-kódja');
+  face.width = face.height = PIX; face.setAttribute('aria-hidden', 'true');
+  stage.append(canvas, face);
+
+  const faces = [], paint = face.getContext('2d');
+  let at = 0, anim = 0, timer = 0;
+  for (const [k, src] of PORTRAITS.entries()) {
+    const img = new Image();
+    img.onload = () => { faces.push(pixelFace(img, FACE_AT[k])); if (faces.length === 1) paint.drawImage(faces[0], 0, 0); };
+    img.src = src;
+  }
+  // képváltás: a következő arckép kockánként jelenik meg a régin
+  const swap = () => {
+    if (faces.length < 2) return;
+    const next = faces[++at % faces.length], blocks = [...Array(64).keys()].sort(() => Math.random() - .5), size = PIX / 8;
+    clearInterval(anim);
+    anim = setInterval(() => {
+      for (const b of blocks.splice(0, 4)) {
+        const x = b % 8 * size, y = Math.floor(b / 8) * size;
+        paint.drawImage(next, x, y, size, size, x, y, size, size);
+      }
+      if (!blocks.length) clearInterval(anim);
+    }, 35);
+  };
+  timer = setInterval(swap, 3000);
+  d.onclose = () => { clearInterval(timer); clearInterval(anim); d.onclose = null; };
+  close.onclick = () => d.close();
+  d.replaceChildren(el('h3', '', 'Töltsd le az appot'), stage, el('p', 'empty', link),
+    el('p', '', 'Android (Chrome): ⋮ → Hozzáadás a kezdőképernyőhöz.'),
+    el('p', '', 'iPhone (Safari): Megosztás → Főképernyőhöz adás.'), close);
+  d.showModal();
+}
+
+const appBox = el('div', 'pushbox');
+appBox.append(el('b', '', 'Az app letöltése'), el('p', '', 'Mutasd meg a kódot: a telefon kamerájával beolvasva megnyílik az app.'));
+appBox.append(Object.assign(el('button', 'primary', '▦ QR-kód az app letöltéséhez'), { onclick: showAppQr }));
 
 // próbaóra: minden oktató látja, a többi óra fölött
 const demoLesson = () => ({ demo:true, date:iso(new Date()), start:'00:00', end:'23:59', type:'', title:'Próba óra', place:'Kipróbáláshoz', groups:[], groupText:'próba', teachers:[teacher.name], lang:'' });
