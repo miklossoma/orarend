@@ -855,8 +855,9 @@ function render() {
   if (picking) return;
   $('tabs').classList.toggle('staff', !!teacher);
   tabRows(!!teacher);
-  for (const v of ['duty','rota','exams','settings']) document.querySelector(`[data-view=${v}]`).hidden = !teacher;
-  if (!teacher && ['duty','rota','exams','settings'].includes(view)) view = 'day';
+  // a ⚙️ az oktatóknak mindig látszik, a hallgatóknak csak iPhone-on (telepítési útmutató)
+  for (const v of ['duty','rota','exams','settings']) document.querySelector(`[data-view=${v}]`).hidden = !teacher && !(v === 'settings' && IS_IOS);
+  if (!teacher && (['duty','rota','exams'].includes(view) || (view === 'settings' && !IS_IOS))) view = 'day';
   document.body.classList.toggle('teacher', !!teacher);
   $('groupsBtn').textContent = teacher ? 'Váltás' : 'Csoportom';
   showBadge();
@@ -869,7 +870,7 @@ function render() {
   const on = $('tabs').querySelector('.on'), nav = on?.parentElement;
   if (on) { const a = on.getBoundingClientRect(), b = nav.getBoundingClientRect(); if (a.left < b.left) nav.scrollLeft -= b.left - a.left + 8; else if (a.right > b.right) nav.scrollLeft += a.right - b.right + 8; }
   const events = myEvents(), today = iso(new Date());
-  if (view === 'settings') { $('pager').hidden = true; $('list').append(pushBox, appBox); if (pushConf === undefined) loadPushConf().then(drawPush); return drawPush(); }
+  if (view === 'settings') { $('pager').hidden = true; $('list').append(...(teacher ? [pushBox, appBox] : []), ...(IS_IOS ? [iosBox] : [])); if (!teacher) return; if (pushConf === undefined) loadPushConf().then(drawPush); return drawPush(); }
   if (view === 'exams') { $('pager').hidden = true; return renderExams(); }
   if (view === 'duty' || view === 'rota') return renderStaff();
   if (view === 'messages') { $('pager').hidden = true; return renderMessages(); }
@@ -1241,9 +1242,13 @@ $('range').onclick = () => { cursor = iso(new Date()); staffDay = view === 'duty
 // Telepítő kártya alul, amíg telefonon a böngészőben fut. Androidon a gomb a rendszer telepítő ablakát nyitja;
 // iPhone-on az Apple ezt nem engedi, ott a lépéseket mutatja meg. A „Most nem” után nem jön elő újra.
 const NO_INSTALL = 'orarend.noInstall';
+const IS_IOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+// a ⚙️ lapon bármikor újra elővehető
+const iosBox = el('div', 'pushbox');
+iosBox.append(el('b', '', 'Hozzáadás a főképernyőhöz'), el('p', '', 'Lépésenként megmutatjuk, hogyan kerül az app ikonja az iPhone kezdőképernyőjére.'),
+  Object.assign(el('button', 'primary', 'Mutasd a lépéseket'), { onclick: () => showIosSteps() }));
 function installHint() {
   if (matchMedia('(display-mode: standalone)').matches || navigator.standalone || store.get(NO_INSTALL) || location.hash) return;
-  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const box = $('install');
   const card = action => {
     const head = el('div', 'installhead'), img = el('img'), text = el('div');
@@ -1255,7 +1260,7 @@ function installHint() {
     later.onclick = () => { store.set(NO_INSTALL, '1'); box.hidden = true; };
     box.replaceChildren(head, add, later); box.hidden = false;
   };
-  if (ios) card(showIosSteps);
+  if (IS_IOS) card(showIosSteps);
   addEventListener('beforeinstallprompt', ev => {
     ev.preventDefault();
     card(() => { ev.prompt(); box.hidden = true; });
