@@ -1238,18 +1238,57 @@ $('prev').onclick = () => step(-1);
 $('next').onclick = () => step(1);
 $('range').onclick = () => { cursor = iso(new Date()); staffDay = view === 'duty' ? dutyToday() : cursor; render(); };
 
-// Telepítési útmutató, amíg a böngészőben fut
+// Telepítő kártya alul, amíg telefonon a böngészőben fut. Androidon a gomb a rendszer telepítő ablakát nyitja;
+// iPhone-on az Apple ezt nem engedi, ott a lépéseket mutatja meg. A „Most nem” után nem jön elő újra.
+const NO_INSTALL = 'orarend.noInstall';
 function installHint() {
-  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) return;
-  const box = $('install');
+  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone || store.get(NO_INSTALL) || location.hash) return;
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  if (ios) { box.textContent = 'Telepítés: koppints a Megosztás ikonra, majd a „Főképernyőhöz adás” lehetőségre. A csoportodat a főképernyőről megnyitva válaszd ki.'; box.hidden = false; }
+  const box = $('install');
+  const card = action => {
+    const head = el('div', 'installhead'), img = el('img'), text = el('div');
+    img.src = 'icons/app-192.png'; img.alt = '';
+    text.append(el('strong', '', 'Belgyógyászat 5. év'), el('small', '', 'Tedd a főképernyőre, és appként nyílik meg.'));
+    head.append(img, text);
+    const add = el('button', 'primary', '⬇ Hozzáadás a főképernyőhöz'), later = el('button', 'later', 'Most nem');
+    add.onclick = action;
+    later.onclick = () => { store.set(NO_INSTALL, '1'); box.hidden = true; };
+    box.replaceChildren(head, add, later); box.hidden = false;
+  };
+  if (ios) card(showIosSteps);
   addEventListener('beforeinstallprompt', ev => {
     ev.preventDefault();
-    const b = el('button','primary','Alkalmazás telepítése');
-    b.onclick = () => { ev.prompt(); box.hidden = true; };
-    box.replaceChildren(b); box.hidden = false;
+    card(() => { ev.prompt(); box.hidden = true; });
   });
+  addEventListener('appinstalled', () => { box.hidden = true; });
+}
+// kis sematikus rajzok a lépésekhez: a telefon alja, a megosztási lista és a „Hozzáadás” képernyő (piros keret: ide koppints)
+const phone = inner => `<svg viewBox="0 0 120 80" aria-hidden="true"><rect x="2" y="2" width="116" height="76" rx="10" fill="#f2f3f7" stroke="#232f61" stroke-width="2"/>${inner}</svg>`;
+const mark = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="none" stroke="#d62828" stroke-width="3"/>`;
+const bar = (x, y, w, c = '#c3c8d8') => `<rect x="${x}" y="${y}" width="${w}" height="5" rx="2.5" fill="${c}"/>`;
+const IOS_ART = [
+  phone(bar(14, 14, 70) + bar(14, 25, 92) + bar(14, 36, 56) + '<rect x="8" y="50" width="104" height="22" rx="8" fill="#fff"/>' + bar(16, 59, 18) + bar(86, 59, 18)
+    + '<path d="M55 59h-3v10h16V59h-3M60 64V53M55.5 57.5 60 53l4.5 4.5" fill="none" stroke="#0a66d8" stroke-width="2"/>' + mark(46, 49, 28, 24)),
+  phone('<rect x="8" y="10" width="104" height="17" rx="5" fill="#fff"/>' + bar(16, 16, 46) + '<rect x="8" y="31" width="104" height="19" rx="5" fill="#fff"/>' + bar(16, 38, 66, '#232f61')
+    + '<path d="M97 35h11v11H97zM102.500 37.500v6M99.500 40.500h6" fill="none" stroke="#232f61" stroke-width="1.6"/>' + '<rect x="8" y="55" width="104" height="17" rx="5" fill="#fff"/>' + bar(16, 61, 38) + mark(7, 30, 106, 21)),
+  phone(bar(12, 14, 22) + '<text x="104" y="21" text-anchor="end" font-size="11" font-weight="700" fill="#0a66d8">Hozzáadás</text>' + mark(32, 8, 78, 19)
+    + '<rect x="12" y="36" width="30" height="30" rx="7" fill="#232f61"/><text x="27" y="55" text-anchor="middle" font-size="12" font-weight="700" fill="#e6d29a">B5</text>' + bar(50, 43, 56, '#232f61') + bar(50, 55, 40)),
+];
+function showIosSteps() {
+  const d = el('dialog'), list = el('ol'), ok = el('button', 'primary', 'Értem');
+  d.id = 'iosSteps';
+  list.append(...['Koppints a Megosztás ikonra (négyzet felfelé mutató nyíllal), vagy előbb a ••• gombra.',
+    'Válaszd a „Főképernyőhöz adás” lehetőséget.', 'Jobb felül koppints a „Hozzáadás” gombra.'].map((t, k) => {
+    const li = el('li'), art = el('div', 'iosart');
+    art.innerHTML = IOS_ART[k];
+    li.append(el('span', '', t), art);
+    return li;
+  }));
+  ok.onclick = () => d.close();
+  d.onclose = () => d.remove();
+  d.append(el('h2', '', 'Hozzáadás iPhone-on'), list,
+    el('p', '', 'Ha Messengerből vagy e-mailből nyitottad meg, először válaszd a „Megnyitás Safariban” lehetőséget.'), ok);
+  document.body.append(d); d.showModal();
 }
 
 const PW = 'orarend.password';

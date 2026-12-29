@@ -44,11 +44,11 @@ ol.topics{margin:0;padding-left:28px;width:100%}ol.topics li{padding:6px 0;borde
 dialog{width:min(92vw,420px);border:0;border-top:5px solid var(--gold);border-radius:12px;background:var(--card);color:var(--text);padding:18px}
 dialog::backdrop{background:#0b0f2299}dialog h3{font:700 1.1rem NotoSerif,Georgia,serif;margin:0 0 10px}dialog p{margin:4px 0}
 #password{width:100%;padding:12px;font:inherit;border:1px solid var(--darkgold);border-radius:8px}
-#install,#picker,#lock{background:var(--card);border-radius:12px;padding:14px;margin-bottom:10px}
+#picker,#lock{background:var(--card);border-radius:12px;padding:14px;margin-bottom:10px}
 #lock h2,#picker h2{margin-top:0;font:700 1.1rem NotoSerif,Georgia,serif}#groupList label{display:flex;gap:12px;align-items:center;padding:10px 4px;border-bottom:1px solid #8884}
 input[type=checkbox],input[type=radio]{width:20px;height:20px;accent-color:var(--darkgold)}
 #groupList.grid{display:grid;grid-template-columns:1fr 1fr;column-gap:16px}a.link{display:inline-block;margin-top:6px;color:#008BD2;font-weight:600}
-.primary{width:100%;background:var(--blue);color:#fff;font-weight:700;margin-top:12px;border:1px solid var(--gold)}#install .primary{margin:0}
+.primary{width:100%;background:var(--blue);color:#fff;font-weight:700;margin-top:12px;border:1px solid var(--gold)}
 
 .topic{align-items:flex-start}.topic .time{width:28px;height:28px;border-radius:50%;background:var(--blue);color:var(--gold);display:flex;align-items:center;justify-content:center}
 .topic .body{flex:1}.topic.bare{cursor:default}.chips{display:flex;flex-wrap:wrap;gap:6px}
@@ -352,3 +352,12 @@ dialog.herosheet.ask{width:min(320px,88vw);text-align:center}
 #qr .appqr{position:relative;width:min(100%,360px,52vh);margin:8px auto}
 #qr .appqr canvas{width:100%;max-width:none;margin:0}
 #qr .appqr canvas.face{position:absolute;left:50%;top:50%;width:28%;transform:translate(-50%,-50%);image-rendering:pixelated;border:3px solid #fff;outline:3px solid var(--blue);background:#fff}
+
+/* telepítő kártya */
+#install{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));max-width:420px;margin:0 auto;z-index:50;background:#fff;color:var(--blue);border:3px solid var(--blue);border-radius:14px;padding:14px;box-shadow:0 8px 30px #0005}
+#install[hidden]{display:none}
+.installhead{display:flex;gap:12px;align-items:center}.installhead img{width:48px;height:48px;border-radius:10px}.installhead small{display:block;font-size:.8rem}
+#install .later{display:block;margin:8px auto 0;background:none;border:0;font:inherit;color:#667;padding:4px 12px}
+#iosSteps{width:min(100% - 24px,420px);border:0;border-radius:16px;padding:18px;color:var(--blue)}#iosSteps::backdrop{background:#0009}
+#iosSteps h2{margin:0 0 8px;font-size:1.15rem}#iosSteps li{margin:6px 0}#iosSteps p{font-size:.85rem}
+.iosart svg{display:block;width:150px;max-width:100%;margin:6px auto 4px}#iosSteps{max-height:92vh;overflow:auto}
