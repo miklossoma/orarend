@@ -149,7 +149,6 @@ function towerStatic() {
   paintCandles(g);
   paintTable(g);
   paintDoor(g);
-  paintCitySign(g);
   paintWeb(g, 0, 10, 1, 1, 42); paintWeb(g, 180, 10, -1, 1, 34); paintWeb(g, 126, 97, 1, 1, 9);
   return c;
 }
@@ -382,6 +381,7 @@ function paintTower(g, base, t, now, stars, hero) {
   CANDLES.forEach(([x, y], i) => { glow(g, x, y - 3, 15 + Math.sin(t * 8 + i * 2), '#ffb23c', .36); flame(g, x, y, t, i * .37); });
   paintBubbles(g, t);
   paintSpiders(g, t);
+  paintCityDoor(g, t);
   hero?.(g, t);   // az avatár
   // szempár a gerendák sötétjében
   if (t % 7 < 5 && (t % 2.3) > .15) { for (const x of [118, 122]) dot(g, x, 16, '#c8ff5a'); }

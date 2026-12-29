@@ -235,13 +235,34 @@ const FIELDS = {
 // ---------- a harc ajtaja a toronyban ----------
 const SIGN = { H: ['1.1', '1.1', '111', '1.1', '1.1'], A: ['010', '101', '111', '101', '101'], R: ['110', '101', '110', '101', '101'], C: ['011', '100', '100', '100', '011'],
   V: ['101', '101', '101', '101', '010'], Á: ['010', '101', '111', '101', '101'], O: ['010', '101', '101', '101', '010'], S: ['011', '100', '010', '001', '110'] };
-// a város cégtáblája a bal falon
-function paintCitySign(g) {
-  const x = 26, y = 100;
-  for (const dx of [-10, 10]) { line(g, x + dx, y - 6, x + dx, y, '#8a8696'); dot(g, x + dx, y - 6, '#ffd766'); }
-  box(g, x - 14, y, 29, 13, '#2a1408'); box(g, x - 13, y + 1, 27, 11, '#8a5a30'); box(g, x - 12, y + 2, 25, 9, '#e6d3a3');
-  [...'VÁROS'].forEach((ch, i) => SIGN[ch].forEach((row, r) => [...row].forEach((bit, dx) => { if (bit === '1') dot(g, x - 11 + i * 5 + dx, y + 5 + r, '#8a1420'); })));
-  dot(g, x - 5, y + 3, '#8a1420'); dot(g, x - 4, y + 2, '#8a1420');   // ékezet az Á-n
+// ajtó az oldalfalon: a kép bal széléről időnként benyitnak (a szárny félig eltakarja a tüzet), majd teljesen becsukódik
+function paintCityDoor(g, t) {
+  const k = Math.min(1, Math.max(0, 2.2 - Math.abs((t % 8) - 4))), open = k * k * (3 - 2 * k);
+  const W = Math.round(open * 21);
+  const top = x => Math.round(184 - (W ? x / W : 0) * open * 9), bot = x => Math.round(251 + (W ? x / W : 0) * open * 13);
+  const col = (x, a, b, c) => box(g, x, a, 1, b - a, c);
+  if (W > 2) {
+    for (let x = W; x < W + 4; x++) col(x, top(W) + 3, bot(W) - 2, `rgba(0,0,0,${.45 - (x - W) * .1})`);   // árnyék
+    // ajtószárny deszkákból, vasalásokkal
+    for (let x = 0; x <= W; x++) {
+      const a = top(x), b = bot(x), h = b - a;
+      col(x, a, b, x >= W - 1 ? '#3a1e0e' : x >= W - 2 ? '#a06a3c' : x % 5 === 4 ? '#3f2412' : '#74462a');
+      dot(g, x, a, '#2a1408'); dot(g, x, b - 1, '#2a1408');
+      for (const v of [.14, .82]) if (x < W - 2) box(g, x, a + Math.round(h * v), 1, 3, '#34303e');
+    }
+    // kilincs és a benyitó keze
+    const y = Math.round((top(W) + bot(W)) / 2) + 5;
+    if (W > 8) { disc(g, W - 5, y + 5, 1, '#ffd766'); box(g, W - 1, y - 6, 3, 7, '#2a1408'); for (const dy of [-5, -3, -1]) box(g, W - 1, y + dy, 2, 1, '#f2c29b'); }
+  }
+  // az ajtófélfa a kép szélén (csukva ennyi látszik, rései között halvány fény)
+  box(g, 0, 181, 2, 73, '#8a829a'); box(g, 2, 184, 1, 68, W ? '#2a1408' : '#c8842c');
+  // cégtábla a kandalló párkánya alatt, az ajtó fölött: nem takarja a tüzet
+  box(g, 0, 145, 23, 11, '#2a1408'); box(g, 1, 146, 21, 9, '#e6d3a3');
+  [...'VÁROS'].forEach((ch, i) => SIGN[ch].forEach((row, r) => [...row].forEach((bit, dx) => { if (bit === '1') dot(g, 2 + i * 4 + dx, 149 + r, '#8a1420'); })));
+  dot(g, 7, 147, '#8a1420'); dot(g, 8, 146, '#8a1420');   // ékezet az Á-n
+  // a beszűrődő fény a padlón
+  if (W) { g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(255,190,90,${open * .18})`;
+    g.beginPath(); g.moveTo(0, bot(0)); g.lineTo(W, bot(W)); g.lineTo(W + 5, TH); g.lineTo(0, TH); g.closePath(); g.fill(); g.restore(); }
 }
 function paintDoor(g) {
   const x = 90, top = 146;
