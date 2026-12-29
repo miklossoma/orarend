@@ -148,7 +148,7 @@ canvas.tower.shop{aspect-ratio:180/580}
 dialog.herosheet{width:min(390px,96vw);max-height:92vh;padding:2px 6px;border:24px solid transparent;border-image:none 8 / 24px round;background:#2e1b10;background-clip:padding-box;color:#ecd9a8;font-family:GrenzeGotisch,Georgia,serif;font-weight:500}
 dialog.herosheet::backdrop{background:#080403c0}
 .herosheet h2{margin:0;text-align:center;font:700 1.9rem GrenzeGotisch,Georgia,serif;color:#ffd766}
-.herosheet h3{margin:12px 0 6px;font:700 1.3rem GrenzeGotisch,Georgia,serif;color:#ffd766;border-bottom:2px solid #6e4526}
+.herosheet h3{margin:12px 0 6px;font:700 1.25rem Georgia,serif;color:#ffd766;border-bottom:2px solid #6e4526}
 .heroname{margin:0 0 6px;text-align:center;font-size:1.05rem}
 .xp{position:relative;height:18px;background:#140a05;border:1px solid #c8942c}.xp span{position:absolute;left:0;top:0;bottom:0;background:#6a4ab0}
 .xp b{position:relative;display:block;text-align:center;font:700 .72rem/18px Montserrat,sans-serif;color:#fff}
@@ -215,7 +215,7 @@ dialog.wallet::backdrop{background:#080403d9}
 .move{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 8px;margin-bottom:5px;background:#00000055;border:1px solid #6e4526;border-radius:6px}
 .move span{display:flex;flex-direction:column;min-width:0}.move strong{font-size:1.2rem;font-weight:700}.move small{color:#c4a97a;font:.78rem Georgia,serif}
 .move b{font-size:1.5rem}.move b.in{color:#8fd66a}.move b.out{color:#ff7a5c}
-.wallet button.primary{width:100%;background:#6e4526;color:#ffe9a8;border:2px solid #c8942c;font:700 1.25rem GrenzeGotisch,Georgia,serif;box-shadow:0 3px 0 #000}
+.wallet button.primary{width:100%;background:#6e4526;color:#ffe9a8;border:2px solid #c8942c;font:700 1.2rem Georgia,serif;box-shadow:0 3px 0 #000}
 .achnav{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 12px}
 .achnav button{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px 8px;border-radius:12px;border:2px solid var(--darkgold);background:#232a55;color:#fff;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 3px 0 var(--darkgold)}
 .achnav button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--darkgold)}
@@ -277,7 +277,7 @@ button.achcard.pick{font:inherit;cursor:pointer;color:#fff;border-width:2px}
 
 .doorhit{position:absolute;left:40%;top:49%;width:20%;height:14%;border:0;background:none;cursor:pointer}
 .shopbar{display:flex;gap:8px;align-items:center;justify-content:center;margin-bottom:8px}
-.shopbar .sign{flex:1;padding:12px 4px;background:#6e4526;color:#ffe9a8;border:3px solid #c8942c;font:700 1.25rem GrenzeGotisch,Georgia,serif;cursor:pointer}
+.shopbar .sign{flex:1;padding:12px 4px;background:#6e4526;color:#ffe9a8;border:3px solid #c8942c;font:700 1.2rem Georgia,serif;cursor:pointer}
 .loot-item .price{color:#ffd766;font-size:.95rem;margin-top:auto}.loot-item .price.poor{color:#d86a5a}
 .points{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}.points p{grid-column:1/-1;margin:8px 0 0;text-align:center;color:#8fd66a;font-size:1.2rem}
 .foes{display:grid;gap:6px}
@@ -310,7 +310,7 @@ dialog.herosheet.arenaview{width:100vw;height:100vh;height:100dvh;max-width:none
 .foot .after{display:flex;gap:8px}
 .battlelog{margin:0;padding:2px 12px;background:#140a05b8;border-radius:10px;text-align:center;font-size:1.05rem}
 .battlelog.win{color:#8fd66a;font-size:1.35rem}.battlelog.lose{color:#ff8a7a;font-size:1.35rem}
-button.pix{font:700 1.3rem GrenzeGotisch,Georgia,serif;padding:8px 18px;border:3px solid #2a1408;border-radius:0;cursor:pointer;color:#ffe9a8;background:#6e4526;box-shadow:inset 3px 3px 0 #a06c3e,inset -3px -3px 0 #3a2113,0 0 0 3px #c8942c}
+button.pix{font:700 1.25rem Georgia,serif;padding:8px 18px;border:3px solid #2a1408;border-radius:0;cursor:pointer;color:#ffe9a8;background:#6e4526;box-shadow:inset 3px 3px 0 #a06c3e,inset -3px -3px 0 #3a2113,0 0 0 3px #c8942c}
 button.pix:active{box-shadow:inset -3px -3px 0 #a06c3e,inset 3px 3px 0 #3a2113,0 0 0 3px #c8942c}
 button.pix.ok{background:#3f6a2a;box-shadow:inset 3px 3px 0 #6a9a44,inset -3px -3px 0 #24401a,0 0 0 3px #c8942c}
 button.pix:disabled{filter:grayscale(.8);opacity:.55;cursor:default}
@@ -370,6 +370,8 @@ dialog.herosheet.ask{width:min(320px,88vw);text-align:center}
 .cityhit{position:absolute;left:0;top:53%;width:14%;height:43%;border:0;background:none;cursor:pointer}
 dialog.city .stage{overflow:hidden;background:#1a1c42;touch-action:none}
 .citymap{display:block;image-rendering:pixelated;touch-action:none}
+.citytag{position:absolute;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap;padding:4px 9px 5px;background:#18142aee;border:1px solid #c8942c;border-radius:7px;color:#fff;font:700 13px/1.25 system-ui;text-align:center}
+.citytag span{display:block}.citytag i{display:block;height:4px;margin-top:3px;background:#565a78;border-radius:2px;overflow:hidden}.citytag b{display:block;height:100%;background:#ffd23c}
 .cityback,.citybar button,.citybar a{min-width:44px;height:38px;border:2px solid #6e4526;border-radius:8px;background:#f2e2bb;color:#3a2410;font:700 14px system-ui;padding:0 10px;cursor:pointer}
 .cityback{position:absolute;left:max(10px,env(safe-area-inset-top));top:8px}
 .citybar{position:absolute;bottom:8px;display:flex;gap:6px;align-items:center}
@@ -383,14 +385,15 @@ dialog.city .stage{overflow:hidden;background:#1a1c42;touch-action:none}
 @keyframes closefield{to{transform:scale(.85);opacity:0}}
 @media (prefers-reduced-motion:reduce){dialog.city .stage.leaving{animation:none}}
 
-.citypanel{position:absolute;right:max(8px,env(safe-area-inset-bottom));top:8px;bottom:54px;width:min(340px,62%);overflow:auto;touch-action:none;overscroll-behavior:contain;background:#2e1b10f2;border:3px solid #c8942c;border-radius:10px;color:#ecd9a8;font:13px system-ui;padding:0 8px 8px}
+.citypanel{position:absolute;right:max(8px,env(safe-area-inset-bottom));top:8px;bottom:54px;width:min(340px,62%);overflow:auto;touch-action:none;overscroll-behavior:contain;background:#2e1b10;border:3px solid #c8942c;border-radius:10px;color:#f6e7bd;font:14px/1.35 system-ui;padding:0 8px 8px}
+.citypanel small{font-size:13px}.citypanel .cityrow small.dim,.citypanel .cityunit small.dim,.citypanel .cityabout>small{color:#e2cc98}.citypanel .cityok{font-size:13px}.citypanel .citymore{font-size:12px}
 .cityhead{position:sticky;top:0;display:flex;align-items:center;gap:8px;background:#2e1b10;padding:6px 0;z-index:1}
-.cityhead h2{margin:0;flex:1;font:700 1.25rem GrenzeGotisch,Georgia,serif;color:#ffd766}
+.cityhead h2{margin:0;flex:1;font:700 1.2rem Georgia,serif;color:#ffd766}
 .cityclose{border:0;background:none;color:#ffe9a8;font-size:18px;min-width:36px;height:32px;cursor:pointer}
 .cityrow{display:flex;align-items:center;gap:8px;border-top:1px solid #6e4526;padding:4px 0}
-.cityrow canvas{width:46px;height:58px;image-rendering:pixelated;flex:none}
+.cityrow canvas{width:46px;height:58px;flex:none}
 .cityrow div{flex:1;min-width:0;display:flex;flex-direction:column}.cityrow small{color:#f2e2bb}.cityrow small.dim{color:#c8b080}
-.citypanel h3{margin:10px 0 2px;font:700 1rem GrenzeGotisch,Georgia,serif;color:#ffd766}
+.citypanel h3{margin:10px 0 2px;font:700 1.05rem Georgia,serif;color:#ffd766}
 .cityok{flex:none;border:2px solid #c8942c;border-radius:8px;background:#6e4526;color:#ffe9a8;font:700 12px system-ui;padding:7px 8px;cursor:pointer}
 .cityok:disabled{opacity:.5;cursor:default}
 .citymore{align-self:flex-start;border:1px solid #c8942c;border-radius:6px;background:none;color:#ffd766;font:700 11px system-ui;padding:3px 7px;margin-top:3px;cursor:pointer}
@@ -405,7 +408,7 @@ dialog.city .stage{overflow:hidden;background:#1a1c42;touch-action:none}
 .cityhelpbtn{left:calc(max(10px,env(safe-area-inset-top)) + 384px)}
 .gamehelp{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:#0009;touch-action:none}
 .gamehelpbox{display:flex;flex-direction:column;gap:8px;width:min(560px,92%);max-height:92%;box-sizing:border-box;padding:10px 16px;background:#2e1b10f8;border:3px solid #c8942c;border-radius:10px;color:#ecd9a8;font:13px system-ui}
-.gamehelpbox h2{margin:0;font:700 1.3rem GrenzeGotisch,Georgia,serif;color:#ffd766;text-align:center}
+.gamehelpbox h2{margin:0;font:700 1.25rem Georgia,serif;color:#ffd766;text-align:center}
 .gamehelplist{overflow:auto;min-height:0;touch-action:none}
 .gamehelplist p{margin:0 0 7px;line-height:1.35}.gamehelplist strong{display:block;color:#ffd766}
 .gamehelpbox>.cityok{align-self:center;padding:8px 26px;font-size:14px}
