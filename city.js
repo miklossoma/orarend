@@ -313,8 +313,14 @@ function plotAt(wx,wy){let best=null;
 function thumb(tier,lv){const k=document.createElement('canvas');k.width=CW0;k.height=CH0;k.getContext('2d').drawImage(BUILT,0,((tier-1)*2+lv-1)*CH0,CW0,CH0,0,0,CW0,CH0);return k}
 const node=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e};
 const btn=(cls,text,fn)=>{const b=node('button',cls,text);b.type='button';b.onclick=fn;return b};
+// a lista görgetése kézzel: elforgatott képen a böngésző a saját görgetését rossz irányban engedné
+function dragScroll(box){let id=null,start=0,from=0,moved=false;
+ box.addEventListener('pointerdown',e=>{if(id!==null)return;id=e.pointerId;start=at(e)[1];from=box.scrollTop;moved=false});
+ box.addEventListener('pointermove',e=>{if(e.pointerId!==id)return;const d=at(e)[1]-start;if(!moved&&Math.abs(d)<8)return;if(!moved){moved=true;box.setPointerCapture(id)}box.scrollTop=from-d});
+ const end=e=>{if(e.pointerId===id)id=null};box.addEventListener('pointerup',end);box.addEventListener('pointercancel',end);
+ box.addEventListener('click',e=>{if(moved){e.stopPropagation();e.preventDefault();moved=false}},true)}
 function closePanel(){panel?.remove();panel=null}
-function openPanel(n){closePanel();refresh();panel=node('div','citypanel');stage.append(panel);
+function openPanel(n){closePanel();refresh();panel=node('div','citypanel');stage.append(panel);dragScroll(panel);
  const head=title=>{const h=node('div','cityhead');h.append(node('h2','',title),node('span','citymoney',`🪙 ${thaler(balance(who))}`),btn('cityclose','✕',closePanel));panel.append(h)};
  const row=(tier,lv,info,action)=>{const r=node('div','cityrow'),d=node('div');d.append(node('strong','',CITY_BUILDINGS[tier-1].name),node('small','',(lv===2?'Fejlesztett: ':'')+CITY_BUILDINGS[tier-1].units[lv-1]),node('small','dim',info));r.append(thumb(tier,lv),d);if(action)r.append(action);panel.append(r)};
  const offer=(tier,lv,label,plot)=>{const price=CITY_BUILDINGS[tier-1].price[lv-1],b=btn('cityok',label,()=>{
