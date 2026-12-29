@@ -118,7 +118,7 @@ function cityReset(who) {
   if (!isTest(who)) return;
   const state = walletState(who);
   for (const key of Object.keys(state.held)) if (key.includes('|varos.') || key.includes('|egys.') || key.includes('|fejl.') || key.includes('|varazs.') || key.startsWith('sereg|') || key.startsWith('csata|') || key.startsWith('veszt|') || key.startsWith('zsold|')) delete state.held[key];
-  saveWallet(who, state); store.set(WARP_STORE, '0');
+  saveWallet(who, state); store.set(WARP_STORE, '0'); store.set('orarend.world.' + who, '');
 }
 
 // ---------- varázslatok (ár tizedtallérban) · tower: 1 = Mágustorony, 2 = Nagy mágustorony, 0 = csak a térképen · alap: eleve a könyvben van

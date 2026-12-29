@@ -1069,7 +1069,8 @@ function openCity(who) {
     stop = cityScene(stage, isTest(who), who);
     stage.querySelector('.cityback').onclick = leave;
     if (isTest(who)) {   // a seregcsata egyelőre csak a próbaoktatónak látszik
-      const war = el('button', 'cityback citybattle', '🗡 Csata'); war.onclick = () => openArmyBattle(who); stage.append(war);
+      const war = el('button', 'cityback citybattle', '🗡 Csata'); war.onclick = () => openArmyBattle(who);
+      const map = el('button', 'cityback cityworld', '🗺 Térkép'); map.onclick = () => openWorld(who); stage.append(war, map);
     }
   }).catch(() => {
     const back = el('button', 'cityback', '‹ Vissza'); back.onclick = leave;
@@ -1084,18 +1085,40 @@ const loadBattle = () => battleLoading ||= new Promise((done, fail) => {
   s.onerror = () => { battleLoading = null; s.remove(); fail(new Error('csata.js')); };
   document.head.append(s);
 });
-function openArmyBattle(who) {
+function openArmyBattle(who, opt) {
   if (document.querySelector('dialog.csata')) return;
   const d = el('dialog', 'herosheet arenaview city csata'), stage = el('div', 'stage'), body = el('div');
   d.style.borderImageSource = 'none'; d.setAttribute('aria-label', 'Seregcsata');
   body.append(stage); d.append(body);
   let stop = null, closed = false;
+  d.onclose = () => { closed = true; if (stop) stop(); else opt?.done(null); d.remove(); };
+  d.oncancel = e => { e.preventDefault(); d.close(); };
+  document.body.append(d); d.showModal();
+  loadBattle().then(() => { if (!closed) stop = battleStage(stage, who, () => d.close(), opt); }).catch(() => {
+    const back = el('button', 'cityback', '‹ Vissza'); back.onclick = () => d.close();
+    stage.replaceChildren(el('p', 'cityerr', 'A csata most nem tölthető be. Ellenőrizd az internetkapcsolatot.'), back);
+  });
+}
+
+// világtérkép a városból: a vilag.js nagy (képek), csak megnyitáskor töltődik be
+let worldLoading = null;
+const loadWorld = () => worldLoading ||= new Promise((done, fail) => {
+  const s = document.createElement('script'); s.src = 'vilag.js'; s.onload = done;
+  s.onerror = () => { worldLoading = null; s.remove(); fail(new Error('vilag.js')); };
+  document.head.append(s);
+});
+function openWorld(who) {
+  if (document.querySelector('dialog.vilag')) return;
+  const d = el('dialog', 'herosheet arenaview city vilag'), stage = el('div', 'stage'), body = el('div');
+  d.style.borderImageSource = 'none'; d.setAttribute('aria-label', 'Világtérkép');
+  stage.append(el('p', 'cityerr', 'A térkép betöltése…')); body.append(stage); d.append(body);
+  let stop = null, closed = false;
   d.onclose = () => { closed = true; stop?.(); d.remove(); };
   d.oncancel = e => { e.preventDefault(); d.close(); };
   document.body.append(d); d.showModal();
-  loadBattle().then(() => { if (!closed) stop = battleStage(stage, who, () => d.close()); }).catch(() => {
+  Promise.all([loadWorld(), loadBattle()]).then(() => { if (!closed) stop = worldScene(stage, who, () => d.close(), opt => openArmyBattle(who, opt)); }).catch(() => {
     const back = el('button', 'cityback', '‹ Vissza'); back.onclick = () => d.close();
-    stage.replaceChildren(el('p', 'cityerr', 'A csata most nem tölthető be. Ellenőrizd az internetkapcsolatot.'), back);
+    stage.replaceChildren(el('p', 'cityerr', 'A térkép most nem tölthető be. Ellenőrizd az internetkapcsolatot.'), back);
   });
 }
 

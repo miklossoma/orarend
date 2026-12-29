@@ -401,6 +401,7 @@ dialog.city .stage{overflow:hidden;background:#1a1c42;touch-action:none}
 .citysoon{margin:6px 0 0;border-top:1px solid #6e4526;padding-top:6px;color:#c8b080;font-style:italic;font-size:12px}
 .cityarmy{left:calc(max(10px,env(safe-area-inset-top)) + 92px)}
 .citybattle{left:calc(max(10px,env(safe-area-inset-top)) + 184px)}
+.cityworld{left:calc(max(10px,env(safe-area-inset-top)) + 280px)}
 .cityrecruit{gap:6px}.cityrecruit h3{margin-bottom:0}
 .citybuys{display:flex;gap:6px}.citybuys .cityok{flex:1;padding:7px 4px}
 .citytest{gap:4px}.citybar.citytest button{font-size:12px;padding:0 6px}

@@ -452,7 +452,7 @@ function walletMoves(who) {
   });
   const loot = Object.entries(held).filter(([key]) => key.startsWith('zsold|')).map(([key, amount]) => {
     const [, date, start, foe] = key.split('|');
-    return { date, start, amount, text: foe, note: 'zsákmány a seregcsatából' };
+    return { date, start, amount, text: foe, note: 'zsákmány a térképről vagy seregcsatából' };
   });
   return [...lessons, ...awards, ...spent, ...loot].sort((a, b) => `${b.date} ${b.start}`.localeCompare(`${a.date} ${a.start}`));
 }
