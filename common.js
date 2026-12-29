@@ -100,7 +100,7 @@ async function fetchSheetRows(api, password) {
 
 // elírt név javítása, és akik az órarendben (még) nem szerepelnek, de oktatók
 const fixName = s => String(s).replace(/(G\.\s*)Lénárt/g, '$1Lénárd');
-const EXTRA_TEACHERS = ['V. Viktória'];
+const EXTRA_TEACHERS = ['A. Viktória'];
 const teacherList = events => [...new Set([...teacherNames(events.filter(e => !e.allTeachers).flatMap(e => e.teachers)), ...EXTRA_TEACHERS])];
 
 // A "Kivel?" cella nevei külön-külön: "A. Béla/C. Dóra", "E. Ferenc (G. Hanna), I. János"
