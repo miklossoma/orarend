@@ -326,14 +326,16 @@ function openPanel(n){closePanel();refresh();panel=node('div','citypanel');stage
  if(!tier){head('Mit építsünk ide?');
   const free=CITY_BUILDINGS.map((_,k)=>k+1).filter(k=>!sites[k]);
   if(!free.length)panel.append(node('p','','Minden épületed megvan.'));
-  for(const k of free){const open=k===1||k>UNIT_TIERS||(sites[k-1]&&prog(k-1,1)>=1);
+  const first=!!sites[1]&&prog(1,1)>=1;   // előbb az Inasszállás, utána bármi
+  for(const k of free){const open=k===1||first;
    if(k===UNIT_TIERS+1)panel.append(node('h3','','Kiszolgáló épületek'));
-   row(k,1,open?info(k,1):`előbb: ${CITY_BUILDINGS[k-2].name} · ${info(k,1)}`,open?offer(k,1,'Megépítem',n):null)}
+   row(k,1,open?info(k,1):`előbb: ${CITY_BUILDINGS[0].name} · ${info(k,1)}`,open?offer(k,1,'Megépítem',n):null)}
   return}
  const lv=working(tier);head(CITY_BUILDINGS[tier-1].name);
  if(lv)return row(tier,lv,`${lv===2?'Fejlesztés':'Építés'}: még ${remain(tier,lv)}`);
  if(sites[tier][2])return row(tier,2,'Kész, fejlesztett épület.');
- row(tier,1,'Kész.');row(tier,2,info(tier,2),offer(tier,2,'Fejlesztem',n))}
+ const ready=tier===1||(sites[1]&&prog(1,1)>=1);
+ row(tier,1,'Kész.');row(tier,2,ready?info(tier,2):`előbb: ${CITY_BUILDINGS[0].name} · ${info(tier,2)}`,ready?offer(tier,2,'Fejlesztem',n):null)}
 if(test){const bar=stage.querySelector('.citytest');
  bar.append(btn('','⏩ +12 óra',()=>{cityWarp(who,12);refresh()}),btn('','🪙 +20',()=>{cityGift(who);if(panel)closePanel()}),btn('','↺ Telkek',()=>{cityReset(who);builders=[];location_reset()}))}
 function location_reset(){closePanel();FREE.clear();for(const t of D.free)FREE.add(key(...t));refresh()}
