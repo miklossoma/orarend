@@ -855,9 +855,9 @@ function render() {
   if (picking) return;
   $('tabs').classList.toggle('staff', !!teacher);
   tabRows(!!teacher);
-  // a ⚙️ az oktatóknak mindig látszik, a hallgatóknak csak iPhone-on (telepítési útmutató)
-  for (const v of ['duty','rota','exams','settings']) document.querySelector(`[data-view=${v}]`).hidden = !teacher && !(v === 'settings' && IS_IOS);
-  if (!teacher && (['duty','rota','exams'].includes(view) || (view === 'settings' && !IS_IOS))) view = 'day';
+  // a ⚙️ az oktatóknak mindig látszik, a hallgatóknak csak telefonon (hozzáadás a főképernyőhöz)
+  for (const v of ['duty','rota','exams','settings']) document.querySelector(`[data-view=${v}]`).hidden = !teacher && !(v === 'settings' && CAN_INSTALL);
+  if (!teacher && (['duty','rota','exams'].includes(view) || (view === 'settings' && !CAN_INSTALL))) view = 'day';
   document.body.classList.toggle('teacher', !!teacher);
   $('groupsBtn').textContent = teacher ? 'Váltás' : 'Csoportom';
   showBadge();
@@ -870,7 +870,7 @@ function render() {
   const on = $('tabs').querySelector('.on'), nav = on?.parentElement;
   if (on) { const a = on.getBoundingClientRect(), b = nav.getBoundingClientRect(); if (a.left < b.left) nav.scrollLeft -= b.left - a.left + 8; else if (a.right > b.right) nav.scrollLeft += a.right - b.right + 8; }
   const events = myEvents(), today = iso(new Date());
-  if (view === 'settings') { $('pager').hidden = true; $('list').append(...(teacher ? [pushBox, appBox] : []), ...(IS_IOS ? [iosBox] : [])); if (!teacher) return; if (pushConf === undefined) loadPushConf().then(drawPush); return drawPush(); }
+  if (view === 'settings') { $('pager').hidden = true; $('list').append(...(teacher ? [pushBox, appBox] : []), ...(CAN_INSTALL ? [installBox] : [])); if (!teacher) return; if (pushConf === undefined) loadPushConf().then(drawPush); return drawPush(); }
   if (view === 'exams') { $('pager').hidden = true; return renderExams(); }
   if (view === 'duty' || view === 'rota') return renderStaff();
   if (view === 'messages') { $('pager').hidden = true; return renderMessages(); }
@@ -1243,10 +1243,28 @@ $('range').onclick = () => { cursor = iso(new Date()); staffDay = view === 'duty
 // iPhone-on az Apple ezt nem engedi, ott a lépéseket mutatja meg. A „Most nem” után nem jön elő újra.
 const NO_INSTALL = 'orarend.noInstall';
 const IS_IOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-// a ⚙️ lapon bármikor újra elővehető
-const iosBox = el('div', 'pushbox');
-iosBox.append(el('b', '', 'Hozzáadás a főképernyőhöz'), el('p', '', 'Lépésenként megmutatjuk, hogyan kerül az app ikonja az iPhone kezdőképernyőjére.'),
-  Object.assign(el('button', 'primary', 'Mutasd a lépéseket'), { onclick: () => showIosSteps() }));
+const STANDALONE = matchMedia('(display-mode: standalone)').matches || !!navigator.standalone;
+// a ⚙️ lapon bármikor elővehető; Androidon a már telepített appban nincs rá szükség
+const CAN_INSTALL = IS_IOS || (/android/i.test(navigator.userAgent) && !STANDALONE);
+let installPrompt = null;   // a böngésző telepítő ablaka, ha felajánlja
+addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); installPrompt = ev; });
+addEventListener('appinstalled', () => { installPrompt = null; });
+async function addToHome() {
+  if (IS_IOS) return showIosSteps();
+  if (installPrompt) { const ev = installPrompt; installPrompt = null; return ev.prompt(); }   // egy esemény csak egyszer használható
+  const d = el('dialog'), ok = el('button', 'primary', 'Értem');
+  d.id = 'iosSteps';
+  ok.onclick = () => d.close();
+  d.onclose = () => d.remove();
+  d.append(el('h2', '', 'Hozzáadás Androidon'),
+    el('p', '', 'Nyisd meg a böngésző ⋮ menüjét, és válaszd a „Hozzáadás a kezdőképernyőhöz” vagy az „Alkalmazás telepítése” lehetőséget.'),
+    el('p', '', 'Ha nem találod, lehet, hogy az app már telepítve van: nézd meg az alkalmazások listájában.'), ok);
+  document.body.append(d); d.showModal();
+}
+const installBox = el('div', 'pushbox');
+installBox.append(el('b', '', 'Hozzáadás a főképernyőhöz'), el('p', '', 'Az app ikonja a telefon kezdőképernyőjére kerül, és onnan appként nyílik meg.'),
+  Object.assign(el('button', 'primary', IS_IOS ? 'Mutasd a lépéseket' : '⬇ Hozzáadás'), { onclick: addToHome }));
+
 function installHint() {
   if (matchMedia('(display-mode: standalone)').matches || navigator.standalone || store.get(NO_INSTALL) || location.hash) return;
   const box = $('install');
@@ -1261,10 +1279,7 @@ function installHint() {
     box.replaceChildren(head, add, later); box.hidden = false;
   };
   if (IS_IOS) card(showIosSteps);
-  addEventListener('beforeinstallprompt', ev => {
-    ev.preventDefault();
-    card(() => { ev.prompt(); box.hidden = true; });
-  });
+  addEventListener('beforeinstallprompt', () => card(() => { box.hidden = true; addToHome(); }));
   addEventListener('appinstalled', () => { box.hidden = true; });
 }
 // kis sematikus rajzok a lépésekhez: a telefon alja, a megosztási lista és a „Hozzáadás” képernyő (piros keret: ide koppints)
