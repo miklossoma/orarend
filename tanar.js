@@ -449,7 +449,11 @@ function walletMoves(who) {
     }
     return { date, start, amount: -amount, text: (city ? cityName(id) : (ITEMS[id] || POTIONS[id])?.name) || id, note: city ? 'építés a Városban' : 'vásárlás a Shopban' };
   });
-  return [...lessons, ...awards, ...spent].sort((a, b) => `${b.date} ${b.start}`.localeCompare(`${a.date} ${a.start}`));
+  const loot = Object.entries(held).filter(([key]) => key.startsWith('zsold|')).map(([key, amount]) => {
+    const [, date, start, foe] = key.split('|');
+    return { date, start, amount, text: foe, note: 'zsákmány a seregcsatából' };
+  });
+  return [...lessons, ...awards, ...spent, ...loot].sort((a, b) => `${b.date} ${b.start}`.localeCompare(`${a.date} ${a.start}`));
 }
 const walletSum = moves => moves.reduce((s, m) => s + m.amount, 0);
 function purseButton(who, empty) {

@@ -2,7 +2,7 @@
 // A főkönyv a pénztárca "held" bejegyzései közé kerül, így a meglévő Google-szkripttel eszközök között is összevezetődik.
 
 // ---------- főkönyv: 'vet|dátum|óra:perc|tárgy|egyedi' = ár · 'ital|bájital|egyedi' = 1 · 'harc|dátum|szörny|egyedi' = XP · 'pont|n' = 1 erő, 2 intelligencia · 'sereg|dátum|óra:perc|szint.fokozat|egyedi' = ingyen besorozott darab ----------
-const LEDGER = ['vet|', 'ital|', 'harc|', 'pont|', 'sereg|'];
+const LEDGER = ['vet|', 'ital|', 'harc|', 'pont|', 'sereg|', 'csata|', 'veszt|', 'zsold|'];   // csata = XP, veszt = elesett egység, zsold = zsákmány
 const isLedger = key => LEDGER.some(p => key.startsWith(p));
 const uid = () => Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
 const ledger = (who, kind) => Object.entries(walletState(who).held).filter(([k]) => k.startsWith(kind + '|')).map(([k, v]) => [k.split('|'), v]);
@@ -11,7 +11,7 @@ function record(who, key, value) {
 }
 const balance = who => walletSum(walletMoves(who));
 const bought = who => ledger(who, 'vet').map(([p]) => p[3]);
-const heroXp = who => ledger(who, 'harc').reduce((s, [, v]) => s + v, 0);
+const heroXp = who => [...ledger(who, 'harc'), ...ledger(who, 'csata')].reduce((s, [, v]) => s + v, 0);
 const heroPoints = who => ledger(who, 'pont').reduce((p, [, v]) => { p[v === 2 ? 'int' : 'str']++; return p; }, { str: 0, int: 0 });
 const potionCount = (who, id) => bought(who).filter(x => x === id).length - ledger(who, 'ital').filter(([p]) => p[1] === id).length;
 const wonToday = who => ledger(who, 'harc').some(([p]) => p[1] === iso(new Date()));
@@ -83,7 +83,8 @@ function cityArmy(who) {
     const [, tier, n] = p[3].split('.'), k = Math.min(+n, out[`${tier}.1`] || 0);
     add(`${tier}.1`, -k); add(`${tier}.2`, k);
   });
-  Object.keys(out).forEach(k => { if (!out[k]) delete out[k]; });
+  ledger(who, 'veszt').forEach(([p, n]) => add(p[3], -n));   // csatában elesettek
+  Object.keys(out).forEach(k => { if (out[k] <= 0) delete out[k]; });
   return out;
 }
 const upgradeCost = tier => UNIT_PRICE[tier - 1][1] - UNIT_PRICE[tier - 1][0];   // tizedtallér / egység
@@ -116,7 +117,7 @@ function cityGift(who) { if (isTest(who)) record(who, `${iso(new Date())}|${new 
 function cityReset(who) {
   if (!isTest(who)) return;
   const state = walletState(who);
-  for (const key of Object.keys(state.held)) if (key.includes('|varos.') || key.includes('|egys.') || key.includes('|fejl.') || key.startsWith('sereg|')) delete state.held[key];
+  for (const key of Object.keys(state.held)) if (key.includes('|varos.') || key.includes('|egys.') || key.includes('|fejl.') || key.startsWith('sereg|') || key.startsWith('csata|') || key.startsWith('veszt|') || key.startsWith('zsold|')) delete state.held[key];
   saveWallet(who, state); store.set(WARP_STORE, '0');
 }
 

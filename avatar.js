@@ -1068,9 +1068,34 @@ function openCity(who) {
     if (closed) return;
     stop = cityScene(stage, isTest(who), who);
     stage.querySelector('.cityback').onclick = leave;
+    if (isTest(who)) {   // a seregcsata egyelőre csak a próbaoktatónak látszik
+      const war = el('button', 'cityback citybattle', '🗡 Csata'); war.onclick = () => openArmyBattle(who); stage.append(war);
+    }
   }).catch(() => {
     const back = el('button', 'cityback', '‹ Vissza'); back.onclick = leave;
     stage.replaceChildren(el('p', 'cityerr', 'A város most nem tölthető be. Ellenőrizd az internetkapcsolatot.'), back);
+  });
+}
+
+// seregcsata a városból: a csata.js csak megnyitáskor töltődik be
+let battleLoading = null;
+const loadBattle = () => battleLoading ||= new Promise((done, fail) => {
+  const s = document.createElement('script'); s.src = 'csata.js'; s.onload = done;
+  s.onerror = () => { battleLoading = null; s.remove(); fail(new Error('csata.js')); };
+  document.head.append(s);
+});
+function openArmyBattle(who) {
+  if (document.querySelector('dialog.csata')) return;
+  const d = el('dialog', 'herosheet arenaview city csata'), stage = el('div', 'stage'), body = el('div');
+  d.style.borderImageSource = 'none'; d.setAttribute('aria-label', 'Seregcsata');
+  body.append(stage); d.append(body);
+  let stop = null, closed = false;
+  d.onclose = () => { closed = true; stop?.(); d.remove(); };
+  d.oncancel = e => { e.preventDefault(); d.close(); };
+  document.body.append(d); d.showModal();
+  loadBattle().then(() => { if (!closed) stop = battleStage(stage, who, () => d.close()); }).catch(() => {
+    const back = el('button', 'cityback', '‹ Vissza'); back.onclick = () => d.close();
+    stage.replaceChildren(el('p', 'cityerr', 'A csata most nem tölthető be. Ellenőrizd az internetkapcsolatot.'), back);
   });
 }
 
