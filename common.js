@@ -369,3 +369,22 @@ async function readCode(secret, value) {
   if ((await hmacSign(secret, `${lesson}|${t}`)).slice(0, 10) !== sig) return { lesson, error: 'átírt vagy hamis kód' };
   return { lesson, time: parseInt(t, 36) * 1000 };
 }
+
+// Szem ikon minden jelszómező mellett (az appban és az admin oldalon). Ez a fájl az értesítési szkriptbe is bemásolódik,
+// ott nincs document, ezért a feltétel.
+if (typeof document !== 'undefined') (() => {
+  const eye = off => '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">'
+    + '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>' + (off ? '<path d="M4 4l16 16"/>' : '') + '</svg>';
+  document.querySelectorAll('input[type=password]').forEach(input => {
+    const wrap = document.createElement('span'), button = document.createElement('button');
+    wrap.className = 'pwwrap'; button.type = 'button'; button.className = 'eye';
+    const set = show => {
+      input.type = show ? 'text' : 'password';
+      button.innerHTML = eye(show);
+      button.setAttribute('aria-label', show ? 'Jelszó elrejtése' : 'Jelszó megjelenítése');
+    };
+    input.before(wrap); wrap.append(input, button); set(false);
+    button.onclick = () => set(input.type === 'password');
+    input.form?.addEventListener('submit', () => set(false));   // belépéskor újra elrejtve
+  });
+})();

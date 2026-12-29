@@ -361,3 +361,7 @@ dialog.herosheet.ask{width:min(320px,88vw);text-align:center}
 #iosSteps{width:min(100% - 24px,420px);border:0;border-radius:16px;padding:18px;color:var(--blue)}#iosSteps::backdrop{background:#0009}
 #iosSteps h2{margin:0 0 8px;font-size:1.15rem}#iosSteps li{margin:6px 0}#iosSteps p{font-size:.85rem}
 .iosart svg{display:block;width:150px;max-width:100%;margin:6px auto 4px}#iosSteps{max-height:92vh;overflow:auto}
+
+/* jelszó megjelenítése */
+.pwwrap{display:flex;align-items:center;gap:6px}.pwwrap input{flex:1;min-width:0}.pwwrap:has(>input[hidden]){display:none}
+.pwwrap .eye{flex:none;width:44px;height:44px;margin:0;padding:0;display:flex;align-items:center;justify-content:center;background:#fff;border:1px solid var(--gold);border-radius:8px;color:var(--blue);cursor:pointer}
