@@ -1070,7 +1070,8 @@ function openCity(who) {
     stage.querySelector('.cityback').onclick = leave;
     if (isTest(who)) {   // a seregcsata egyelőre csak a próbaoktatónak látszik
       const war = el('button', 'cityback citybattle', '🗡 Csata'); war.onclick = () => openArmyBattle(who);
-      const map = el('button', 'cityback cityworld', '🗺 Térkép'); map.onclick = () => openWorld(who); stage.append(war, map);
+      const map = el('button', 'cityback cityworld', '🗺 Térkép'); map.onclick = () => openWorld(who); const help = el('button', 'cityback cityhelpbtn', '?'); help.onclick = () => gameHelp(stage, 'varos'); help.setAttribute('aria-label', 'Súgó');
+      stage.append(war, map, help);
     }
   }).catch(() => {
     const back = el('button', 'cityback', '‹ Vissza'); back.onclick = leave;
@@ -1100,6 +1101,39 @@ function openArmyBattle(who, opt) {
   });
 }
 
+// rövid súgó a város, a térkép és a seregcsata fölött (egyelőre a próbaoktatónak)
+const GAME_HELP = {
+  varos: ['Város', [
+    ['Építés', 'Koppints egy üres telekre. Először az Inasszállás kell, utána bármi. Építés 24 óra, fejlesztés 36 óra.'],
+    ['Sereg', 'A kész egységépületben hétfőnként új egységek gyűlnek: koppints az épületre, és sorozd be őket. Tallérért bármikor vehetsz is.'],
+    ['Kiszolgáló épületek', 'Ispotály: az elesettek egy része visszatér. Városháza: több tallér a győzelemért. Mágustorony: varázslatok és mana.'],
+    ['Gombok', '⚔ Sereg: a csapataid. 🗡 Csata: harc a seregeddel. 🗺 Térkép: kaland a világban.']]],
+  vilag: ['Világtérkép', [
+    ['Mozgás', 'Koppints a célra, majd még egyszer. A zöld nyilak ma elérhetők, a pirosak már nem. Húzással nézelődsz, két ujjal nagyítasz.'],
+    ['Lépés', 'Naponta 1000 jön, legfeljebb 2000 gyűlik össze.'],
+    ['Kincsek', 'Menj rájuk, és a tiéd. A fénycsóvás kincset őrzik, előbb le kell győznöd az őrt.'],
+    ['Helyek', 'Bányák és malmok: elfoglalva hetente hoznak tallért. Fogadó, város, tanya, mana-forrás: extra lépés. Őrtorony: felfedi a környéket.'],
+    ['Ellenfelek', 'Ha beléjük ütközöl, seregcsata kezdődik. Vereségnél visszakerülsz az előző helyedre.']]],
+  csata: ['Seregcsata', [
+    ['Lépés és támadás', 'Koppints egy mezőre vagy ellenfélre: előnézet. Még egy koppintás: végrehajtás.'],
+    ['Gombok', 'Vár: a kör végén lépsz. Véd: erősebb védelem. Auto: a gép játszik. 🏳 Vissza: visszavonulás (két koppintás).'],
+    ['Varázskönyv', 'A hősöd körönként egy varázslatot mondhat, amíg van manája.'],
+    ['Veszteség', 'Az elesettek eltűnnek a seregedből; az Ispotály egy részüket visszahozza.'],
+    ['Jutalom', 'Naponta egy győzelemért jár XP és tallér. Utána gyakorolhatsz, de a veszteség akkor is számít.']]],
+};
+function gameHelp(stage, topic) {
+  if (stage.querySelector('.gamehelp')) return;
+  const [title, rows] = GAME_HELP[topic], wrap = el('div', 'gamehelp'), box = el('div', 'gamehelpbox'), list = el('div', 'gamehelplist');
+  for (const [head, text] of rows) { const p = el('p'); p.append(el('strong', '', head), el('span', '', text)); list.append(p); }
+  const ok = el('button', 'cityok', 'Értem'); ok.onclick = () => wrap.remove();
+  box.append(el('h2', '', title), list, ok); wrap.append(box); stage.append(wrap);
+  // elforgatott képernyőn a lista ujjal húzva görög
+  let y = null, from = 0;
+  const pos = e => matchMedia('(orientation:portrait)').matches ? -e.clientX : e.clientY;
+  list.onpointerdown = e => { y = pos(e); from = list.scrollTop; list.setPointerCapture(e.pointerId); };
+  list.onpointermove = e => { if (y !== null) list.scrollTop = from - (pos(e) - y); };
+  list.onpointerup = list.onpointercancel = () => { y = null; };
+}
 // világtérkép a városból: a vilag.js nagy (képek), csak megnyitáskor töltődik be
 let worldLoading = null;
 const loadWorld = () => worldLoading ||= new Promise((done, fail) => {
