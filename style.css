@@ -390,5 +390,6 @@ dialog.city .stage{overflow:hidden;background:#1a1c42;touch-action:none}
 .cityrow{display:flex;align-items:center;gap:8px;border-top:1px solid #6e4526;padding:4px 0}
 .cityrow canvas{width:46px;height:58px;image-rendering:pixelated;flex:none}
 .cityrow div{flex:1;min-width:0;display:flex;flex-direction:column}.cityrow small{color:#f2e2bb}.cityrow small.dim{color:#c8b080}
+.citypanel h3{margin:10px 0 2px;font:700 1rem GrenzeGotisch,Georgia,serif;color:#ffd766}
 .cityok{flex:none;border:2px solid #c8942c;border-radius:8px;background:#6e4526;color:#ffe9a8;font:700 12px system-ui;padding:7px 8px;cursor:pointer}
 .cityok:disabled{opacity:.5;cursor:default}

@@ -26,19 +26,27 @@ function buy(who, id, price) {
 // ---------- a város épületei (ár tizedtallérban): 'vet|dátum|óra:perc|varos.szint.fokozat.telek|egyedi' ----------
 const CITY_HOURS = [24, 36];   // alap épület, fejlesztés
 const CITY_BUILDINGS = [['Inasszállás', 'Varázslóinas', 'Tanult inas', 10, 10], ['Őrtorony', 'Íjász', 'Rúnaíjász', 20, 15], ['Füvészkert', 'Füvesasszony', 'Alkimista', 30, 20],
-  ['Lovagudvar', 'Fegyvernök', 'Pajzsos varázslovag', 40, 30], ['Lángfészek', 'Főnix', 'Örök főnix', 60, 40], ['Csillagvizsgáló', 'Varázsló', 'Főmágus', 80, 60], ['Sárkánybarlang', 'Ifjú sárkány', 'Ősi sárkány', 110, 80]]
+  ['Lovagudvar', 'Fegyvernök', 'Pajzsos varázslovag', 40, 30], ['Lángfészek', 'Főnix', 'Örök főnix', 60, 40], ['Csillagvizsgáló', 'Varázsló', 'Főmágus', 80, 60], ['Sárkánybarlang', 'Ifjú sárkány', 'Ősi sárkány', 110, 80],
+  // kiszolgáló épületek: nincs előfeltételük
+  ['Városháza', 'Városháza', 'Tanácspalota', 50, 40], ['Ispotály', 'Ispotály', 'Nagyispotály', 40, 30], ['Kovácsműhely', 'Kovácsműhely', 'Rúnakovácsműhely', 30, 20], ['Mágustorony', 'Mágustorony', 'Nagy mágustorony', 0, 30]]
   .map(([name, a, b, p, q]) => ({ name, units: [a, b], price: [p, q] }));
+const UNIT_TIERS = 7, MAGE = 11;   // a Mágustorony alapja mindenkinél eleve áll
+const MAGE_PLOTS = [2, 1, 0, 3, 5, 6, 7, 8, 9, 10, 11];
 const cityName = id => { const [, tier, lv] = id.split('.'), b = CITY_BUILDINGS[tier - 1]; return b && `${b.name}${lv === '2' ? ' fejlesztése' : ''}`; };
 // a város a kiadásokból áll össze, így eszközök között a pénztárcával együtt szinkronizálódik
 function cityState(who) {
   const out = {};
+  let mageUp;
   ledger(who, 'vet').filter(([p]) => p[3].startsWith('varos.')).map(([p]) => {
     const [, tier, lv, plot] = p[3].split('.').map(Number);
     return { tier, lv, plot, at: new Date(`${p[1]}T${p[2]}:00`).getTime() };
   }).sort((a, b) => a.lv - b.lv || a.at - b.at).forEach(({ tier, lv, plot, at }) => {
     if (lv === 1) { if (!out[tier] && !Object.values(out).some(b => b.plot === plot)) out[tier] = { plot, 1: at }; }
+    else if (tier === MAGE) mageUp ||= at;
     else if (out[tier]) out[tier][2] ||= at;
   });
+  const taken = Object.values(out).map(b => b.plot);
+  out[MAGE] = { plot: MAGE_PLOTS.find(n => !taken.includes(n)), 1: 0, ...(mageUp && { 2: mageUp }) };
   return out;
 }
 // próbaoktatónak: előretekerhető óra, hogy az építés kipróbálható legyen
