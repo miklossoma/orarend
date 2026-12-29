@@ -37,18 +37,29 @@ function exams_() {
   return out.sheets;
 }
 
+// Tesztórák (ugyanazok, mint az appban): minden feliratkozott oktatónak; 2026.12.31. után maguktól elmaradnak
+const TEST_TITLES = ["Közös bevezető", "Hema szeminárium A vérkép elemzés rutinja", "Infektológia Bevezető szeminárium", "Hema szeminárium Sejtes terápiák", "Propedeutika ismétlés", "Hema gyak SCT", "Hema gyak acut leukaemia", "Hema gyak anaemia", "Ágyrajáró 1.", "Lázas beteg OSCE gyakorló", "Hema gyak kúra", "Hema gyak neutropenia"];
+const TEST_PLACES = ['Tanterem', 'Haynal terem', 'MSD terem', 'Baross 2. emelet', 'Könyvtár', 'B épület', 'G épület', 'Bőr klinika'];
+function testLessons_(date) {
+  const d = ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31'].indexOf(date);
+  if (d < 0) return [];
+  return [['08:00', '09:00'], ['12:00', '13:00'], ['18:00', '19:00']].map((t, n) => ({ date, start: t[0], end: t[1],
+    title: 'Teszt – ' + TEST_TITLES[d * 3 + n], place: TEST_PLACES[(d * 3 + n) % TEST_PLACES.length], teachers: [], allTeachers: true }));
+}
+
 // a nap adatai egyszer töltődnek be; ha a vizsgák nem elérhetők, az órák akkor is kimennek
 function day_() {
   const date = today_();
   let lessons = [], sheets = [], failed = [];
   try { lessons = lessons_().filter(e => e.date === date && e.title !== 'Ebédszünet'); } catch (err) { console.error(err); failed.push('órarend'); }
   try { sheets = exams_(); } catch (err) { console.error(err); failed.push('vizsgák'); }
+  lessons = lessons.concat(testLessons_(date));
   return { date, lessons, sheets, failed };
 }
 
 // egy oktató aznapi összefoglalója; null, ha nincs eseménye
 function summary_(teacher, day) {
-  const items = day.lessons.filter(e => teacherNames(e.teachers).includes(teacher)).map(e => ({
+  const items = day.lessons.filter(e => e.allTeachers || teacherNames(e.teachers).includes(teacher)).map(e => ({
     at: e.allDay ? '' : e.start,
     text: (e.allDay ? 'Egész nap: ' : e.start + '–' + e.end + ' ') + e.title + (e.place ? ' – ' + e.place : ''),
   }));
