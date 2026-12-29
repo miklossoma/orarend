@@ -29,6 +29,25 @@ const ROOMS = [
 ];
 const locate = place => ROOMS.find(([re]) => re.test(place.trim()))?.[1];
 
+// Integető, varázsló kalapos doktor / doktornő a térképen (hallgatóknak). Képsor: 4 képkocka × 2 alak, egy kocka 34×44 képpont.
+const DOKI_PNG = 'data:image/png;base64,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';
+function dokiMarker(x, y) {
+  const row = Math.random() < .5 ? 0 : 1;   // minden megnyitáskor véletlenül
+  const star = 'M0-5 1.4-1.7 5-1.5 2.3 .8 3.1 4.4 0 2.4-3.1 4.4-2.3 .8-5-1.5-1.4-1.7Z', colors = ['#ffe600', '#ff1493', '#00c8ff', '#2ee600', '#a020f0', '#ff6a00', '#ff1f1f'];
+  // telt, élénk szín sötét kerettel, hogy a hóban és a sötét tetőkön is kiugorjon
+  const shine = c => `<path d="${star}" fill="${c}" stroke="#14081f" stroke-width="1.6" stroke-linejoin="round"/><path d="${star}" fill="${c}"/><circle r=".7" fill="#fff"/>`;
+  // a pálca hegyéből szétszóródó csillagok, majd a figura körül felvillanók
+  const spray = Array.from({ length: 16 }, (_, i) => {
+    const a = i / 16 * 2 * Math.PI + (i % 3) * .25, r = 11 + (i * 7) % 15;
+    return `<g transform="translate(-15 -28)"><g class="dkstar" style="--x:${(Math.cos(a) * r).toFixed(1)}px;--y:${(Math.sin(a) * r).toFixed(1)}px;animation-delay:-${(i * .37 % 1.6).toFixed(2)}s">${shine(colors[i % 7])}</g></g>`;
+  }).join('');
+  const glint = [[16,-34],[19,-16],[-19,-8],[14,-3],[-8,-46],[20,-44],[-22,-40]].map(([px, py], i) =>
+    `<g transform="translate(${px} ${py})"><g class="dktwinkle" style="animation-delay:-${(i * .29).toFixed(2)}s">${shine(colors[(i + 2) % 7])}</g></g>`).join('');
+  const cx = Math.min(520, Math.max(100, x)), cy = Math.min(890, Math.max(170, y));   // ne lógjon le a térképről
+  return `<g class="doki" transform="translate(${cx} ${cy}) scale(3.4)"><ellipse cx="0" cy="0" rx="10" ry="2.2" fill="#000" opacity=".3"/>
+    <svg class="dkb" x="-18.5" y="-43" width="34" height="44" viewBox="0 ${row * 44} 34 44"><image class="dkf" href="${DOKI_PNG}" width="136" height="88"/></svg>${spray}${glint}</g>`;
+}
+
 async function showMap(place) {
   const room = locate(place), d = $('map');
   const svg = new DOMParser().parseFromString(await (await fetch('map.svg')).text(), 'image/svg+xml').documentElement;
@@ -40,7 +59,7 @@ async function showMap(place) {
   if (season === 'winter' && luck < .65) svg.classList.add(luck < .45 ? 'm-snowing' : 'm-raining');
   if (season === 'autumn' && luck < .6) svg.classList.add('m-raining');
   svg.querySelectorAll('[data-b]').forEach(n => n.classList.add(n.dataset.b === room.b ? 'hit' : 'dim'));
-  if (room.pin) {
+  if (room.pin && teacher) {
     const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
     for (const [k,v] of Object.entries({ cx:room.pin[0], cy:room.pin[1], r:11, class:'pin' })) c.setAttribute(k,v);
     svg.append(c);
@@ -50,6 +69,12 @@ async function showMap(place) {
   const where = room.text || (room.b === 'Bőr' ? 'Bőrklinika' : room.b + ' épület');
   d.replaceChildren(el('h3','',place), el('p','',where), svg, close);
   if (!d.open) d.showModal();
+  if (!teacher) {   // a hallgatóknál pont helyett a figura; a helyet a megjelenés után lehet kimérni
+    const house = svg.querySelector(`[data-b="${room.b}"]`);
+    const b = !room.pin && house?.getBBox();
+    const spot = room.pin ? [room.pin[0], room.pin[1] + 34] : b && [b.x + b.width / 2, b.y + b.height * .55];
+    if (spot) svg.insertAdjacentHTML('beforeend', dokiMarker(...spot));
+  }
 }
 
 function mapButton(place) {
