@@ -365,3 +365,20 @@ dialog.herosheet.ask{width:min(320px,88vw);text-align:center}
 /* jelszó megjelenítése */
 .pwwrap{display:flex;align-items:center;gap:6px}.pwwrap input{flex:1;min-width:0}.pwwrap:has(>input[hidden]){display:none}
 .pwwrap .eye{flex:none;width:44px;height:44px;margin:0;padding:0;display:flex;align-items:center;justify-content:center;background:#fff;border:1px solid var(--gold);border-radius:8px;color:var(--blue);cursor:pointer}
+
+/* város */
+.cityhit{position:absolute;left:6%;top:34%;width:17%;height:9%;border:0;background:none;cursor:pointer}
+dialog.city .stage{overflow:hidden;background:#1a1c42;touch-action:none}
+.citymap{display:block;image-rendering:pixelated;touch-action:none}
+.cityback,.citybar button,.citybar a{min-width:44px;height:38px;border:2px solid #6e4526;border-radius:8px;background:#f2e2bb;color:#3a2410;font:700 14px system-ui;padding:0 10px;cursor:pointer}
+.cityback{position:absolute;left:max(10px,env(safe-area-inset-top));top:8px}
+.citybar{position:absolute;bottom:8px;display:flex;gap:6px;align-items:center}
+.citytest{left:max(10px,env(safe-area-inset-top))}.citytest[hidden]{display:none}
+.cityzoom{right:max(10px,env(safe-area-inset-bottom))}
+.citybar a{min-width:22px;width:22px;height:22px;padding:0;border:0;border-radius:50%;background:#0008;color:#fff;font:italic 700 13px/22px Georgia,serif;text-align:center;text-decoration:none}
+.cityerr{color:#fff;text-align:center;margin:30vw 20px 0;font:1.1rem system-ui}
+@media (orientation:portrait){dialog.city .stage.leaving{animation:turnback .65s cubic-bezier(.5,0,.8,.5) forwards}}
+@media (orientation:landscape){dialog.city .stage.leaving{animation:closefield .4s ease-in forwards}}
+@keyframes turnback{from{transform:translate(-50%,-50%) rotate(90deg) scale(1)}to{transform:translate(-50%,-50%) rotate(0deg) scale(.45);opacity:0}}
+@keyframes closefield{to{transform:scale(.85);opacity:0}}
+@media (prefers-reduced-motion:reduce){dialog.city .stage.leaving{animation:none}}

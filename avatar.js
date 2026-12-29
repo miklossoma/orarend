@@ -149,6 +149,7 @@ function towerStatic() {
   paintCandles(g);
   paintTable(g);
   paintDoor(g);
+  paintCitySign(g);
   paintWeb(g, 0, 10, 1, 1, 42); paintWeb(g, 180, 10, -1, 1, 34); paintWeb(g, 126, 97, 1, 1, 9);
   return c;
 }
@@ -1036,8 +1037,42 @@ function heroLinks(who, chosen) {
   const door = document.createElement('button');
   door.type = 'button'; door.className = 'doorhit'; door.setAttribute('aria-label', 'Ajtó: harc');
   door.onclick = () => openBattle(who, chosen());
-  return [painting, chest, door];
+  const city = document.createElement('button');
+  city.type = 'button'; city.className = 'cityhit'; city.setAttribute('aria-label', 'Város megnyitása');
+  city.onclick = () => openCity(who);
+  return [painting, chest, door, city];
 }
+// ---------- a város: teljes képernyőn, álló telefonon elfordulva ----------
+let cityLoading = null;
+const loadCity = () => cityLoading ||= new Promise((done, fail) => {
+  const s = document.createElement('script'); s.src = 'city.js'; s.onload = done;
+  s.onerror = () => { cityLoading = null; s.remove(); fail(new Error('city.js')); };
+  document.head.append(s);
+});
+function openCity(who) {
+  if (document.querySelector('dialog.city')) return;
+  const d = el('dialog', 'herosheet arenaview city'), stage = el('div', 'stage');
+  d.style.borderImageSource = 'none'; d.setAttribute('aria-label', 'Város');
+  const body = el('div'); body.append(stage); d.append(body);
+  let stop = null, closed = false, leaving = false;
+  const leave = () => {
+    if (leaving) return; leaving = true;
+    stage.classList.add('leaving');
+    setTimeout(() => d.close(), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 650);
+  };
+  d.onclose = () => { closed = true; stop?.(); d.remove(); };
+  d.oncancel = e => { e.preventDefault(); leave(); };
+  document.body.append(d); d.showModal();
+  loadCity().then(() => {
+    if (closed) return;
+    stop = cityScene(stage, isTest(who));
+    stage.querySelector('.cityback').onclick = leave;
+  }).catch(() => {
+    const back = el('button', 'cityback', '‹ Vissza'); back.onclick = leave;
+    stage.replaceChildren(el('p', 'cityerr', 'A város most nem tölthető be. Ellenőrizd az internetkapcsolatot.'), back);
+  });
+}
+
 // a láda tartalma: ami megvan, de nincs rajtad; koppintásra felveszed
 function chestBox(who, change) {
   const hero = heroOf(who), chest = el('div', 'chest'), lid = document.createElement('canvas'), inside = el('div', 'loot');
