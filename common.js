@@ -99,7 +99,19 @@ async function fetchSheetRows(api, password) {
 }
 
 // elírt név javítása, és akik az órarendben (még) nem szerepelnek, de oktatók
-const fixName = s => String(s).replace(/(G\.\s*)Lénárt/g, '$1Lénárd').replace(/(N\.\s*)Zsusza/g, '$1Zsuzsa');
+const fixName = s => String(s).replace(/(G\.\s*)Lénárt/g, '$1Lénárd').replace(/(N\.\s*)Zsusza/g, '$1Zsuzsa').replace(/(P\.\s*)Gergő/g, '$1Gergely');
+// átnevezett oktató: a készüléken a régi néven mentett adatok (egyenleg, avatar, város, térkép) átkerülnek az új névre.
+// Az értesítés-feliratkozás marad a régin, így az app az új névvel újra feliratkozik.
+try {
+  const from = 'P. Gergő', to = 'P. Gergely';
+  for (const key of Object.keys(localStorage)) {
+    if (!key.startsWith('orarend.') || key === 'orarend.push') continue;
+    const value = localStorage.getItem(key), newKey = key.split(from).join(to), newValue = value.split(from).join(to);
+    if (newKey === key && newValue === value) continue;
+    localStorage.setItem(newKey, newValue);
+    if (newKey !== key) localStorage.removeItem(key);
+  }
+} catch {}
 const EXTRA_TEACHERS = ['A. Viktória', 'N. Balázs'];
 const teacherList = events => [...new Set([...teacherNames(events.filter(e => !e.allTeachers).flatMap(e => e.teachers)), ...EXTRA_TEACHERS])];
 
@@ -344,7 +356,7 @@ async function hiddenRows(file) {
 }
 // "Dr. Nagy Zsolt" és az órarendi "N. Zsolt" ugyanaz a személy
 function samePerson(full, short) {
-  const clean = s => lowHu(s).replace(/l[eé]n[aá]rt/g, m => m.slice(0, -1) + 'd').replace(/\(.*?\)/g, ' ').replace(/\b(prof|dr|phd|med|habil)\b\.?/g, ' ').split(/[\s.]+/).filter(Boolean);
+  const clean = s => lowHu(s).replace(/l[eé]n[aá]rt/g, m => m.slice(0, -1) + 'd').replace(/^((?:dr\.?\s*)?p\S*\s.*)gergő/, '$1gergely').replace(/\(.*?\)/g, ' ').replace(/\b(prof|dr|phd|med|habil)\b\.?/g, ' ').split(/[\s.]+/).filter(Boolean);
   const a = clean(full), b = clean(short);
   if (!a.length || !b.length) return false;
   if (a.join(' ') === b.join(' ')) return true;
