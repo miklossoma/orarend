@@ -35,17 +35,21 @@ function dokiMarker(x, y) {
   const row = Math.random() < .5 ? 0 : 1;   // minden megnyitáskor véletlenül
   const star = 'M0-5 1.4-1.7 5-1.5 2.3 .8 3.1 4.4 0 2.4-3.1 4.4-2.3 .8-5-1.5-1.4-1.7Z', colors = ['#ffe600', '#ff1493', '#00c8ff', '#2ee600', '#a020f0', '#ff6a00', '#ff1f1f'];
   // telt, élénk szín sötét kerettel, hogy a hóban és a sötét tetőkön is kiugorjon
-  const shine = c => `<path d="${star}" fill="${c}" stroke="#14081f" stroke-width="1.6" stroke-linejoin="round"/><path d="${star}" fill="${c}"/><circle r=".7" fill="#fff"/>`;
+  const shine = c => `<path d="${star}" fill="${c}" stroke="#14081f" stroke-width="1.1" stroke-linejoin="round"/><path d="${star}" fill="${c}"/><circle r=".7" fill="#fff"/>`;
   // a pálca hegyéből szétszóródó csillagok, majd a figura körül felvillanók
-  const spray = Array.from({ length: 16 }, (_, i) => {
-    const a = i / 16 * 2 * Math.PI + (i % 3) * .25, r = 11 + (i * 7) % 15;
-    return `<g transform="translate(-15 -28)"><g class="dkstar" style="--x:${(Math.cos(a) * r).toFixed(1)}px;--y:${(Math.sin(a) * r).toFixed(1)}px;animation-delay:-${(i * .37 % 1.6).toFixed(2)}s">${shine(colors[i % 7])}</g></g>`;
+  const spray = Array.from({ length: 8 }, (_, i) => {
+    const a = i / 8 * 2 * Math.PI + (i % 3) * .25, r = 9 + (i * 5) % 8;
+    return `<g transform="translate(-15 -28)"><g class="dkstar" style="--x:${(Math.cos(a) * r).toFixed(1)}px;--y:${(Math.sin(a) * r).toFixed(1)}px;animation-delay:-${(i * .59 % 2.4).toFixed(2)}s"><g transform="scale(.95)">${shine(colors[i % 7])}</g></g></g>`;
   }).join('');
-  const glint = [[16,-34],[19,-16],[-19,-8],[14,-3],[-8,-46],[20,-44],[-22,-40]].map(([px, py], i) =>
-    `<g transform="translate(${px} ${py})"><g class="dktwinkle" style="animation-delay:-${(i * .29).toFixed(2)}s">${shine(colors[(i + 2) % 7])}</g></g>`).join('');
-  const cx = Math.min(520, Math.max(100, x)), cy = Math.min(890, Math.max(170, y));   // ne lógjon le a térképről
-  return `<g class="doki" transform="translate(${cx} ${cy}) scale(3.4)"><ellipse cx="0" cy="0" rx="10" ry="2.2" fill="#000" opacity=".3"/>
-    <svg class="dkb" x="-18.5" y="-43" width="34" height="44" viewBox="0 ${row * 44} 34 44"><image class="dkf" href="${DOKI_PNG}" width="136" height="88"/></svg>${spray}${glint}</g>`;
+  const glint = [[15,-34],[-20,-10],[-6,-45]].map(([px, py], i) =>
+    `<g transform="translate(${px} ${py})"><g class="dktwinkle" style="animation-delay:-${(i * .9).toFixed(2)}s"><g transform="scale(.8)">${shine(colors[(i + 2) % 7])}</g></g></g>`).join('');
+  // megnyitáskor nagy, élénk csillagzápor, ami pár másodperc alatt elhalkul a fenti nyugodt szórásra
+  const burst = Array.from({ length: 16 }, (_, i) => {
+    const a = i / 16 * 2 * Math.PI + (i % 3) * .25, r = 11 + (i * 7) % 15;
+    return `<g transform="translate(-15 -28)"><g class="dkstar" style="--x:${(Math.cos(a) * r).toFixed(1)}px;--y:${(Math.sin(a) * r).toFixed(1)}px;animation-duration:1.6s;animation-delay:-${(i * .37 % 1.6).toFixed(2)}s">${shine(colors[i % 7])}</g></g>`;
+  }).join('');
+  return `<g class="doki" transform="translate(${x} ${y}) scale(2.27)"><ellipse cx="0" cy="0" rx="10" ry="2.2" fill="#000" opacity=".3"/>
+    <svg class="dkb" x="-18.5" y="-43" width="34" height="44" viewBox="0 ${row * 44} 34 44"><image class="dkf" href="${DOKI_PNG}" width="136" height="88"/></svg>${spray}${glint}<g class="dkburst">${burst}</g></g>`;
 }
 
 async function showMap(place) {
@@ -70,9 +74,9 @@ async function showMap(place) {
   d.replaceChildren(el('h3','',place), el('p','',where), svg, close);
   if (!d.open) d.showModal();
   if (!teacher) {   // a hallgatóknál pont helyett a figura; a helyet a megjelenés után lehet kimérni
-    const house = svg.querySelector(`[data-b="${room.b}"]`);
-    const b = !room.pin && house?.getBBox();
-    const spot = room.pin ? [room.pin[0], room.pin[1] + 34] : b && [b.x + b.width / 2, b.y + b.height * .55];
+    // kézzel kimért helyek (talppont), hogy a figura ne takarja az épületek betűjelét és az utcaneveket
+    const spot = room.pin ? (room.pin[1] < 400 ? [192, 336] : [186, 490])
+      : { A:[246, 412], Tx:[285, 175], G:[282, 350], B:[258, 688], 'Bőr':[390, 764] }[room.b];
     if (spot) svg.insertAdjacentHTML('beforeend', dokiMarker(...spot));
   }
 }
