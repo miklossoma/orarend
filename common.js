@@ -61,7 +61,7 @@ const LUNCH = /^(ebédszünet|lunch[\s-]*(break|time)?|mittag(s?pause|essen)?)$/
 const WEEKDAY = /^(hétfő|kedd|szerda|csütörtök|péntek|monday|tuesday|wednesday|thursday|friday|montag|dienstag|mittwoch|donnerstag|freitag)\b/i;
 function readBlock(rows, headRow) {
   const events = [], errors = [];
-  let date = null, time = null, lastSpan = null;
+  let date = null, time = null, lastSpan = null, spanHours = null, bareRow = 0;
   const lunches = [];
   // nem kötelező "Nyelv?" oszlop: az óra nyelve, ha eltér a blokkétól
   const langCol = (rows[headRow] || []).findIndex(c => /^\s*nyelv\??\s*$/i.test(String(c ?? '')));
@@ -77,14 +77,19 @@ function readBlock(rows, headRow) {
     const inB = !inA && /20\d\d|[a-záéíóöőúüű]{3}/i.test(b) ? parseSpan(b, year) : null;
     let span = inA || inB;
     // a tartomány alatti sorok (üres A, nincs saját időpont) ugyanarra az időszakra szólnak, más csoportnak
-    if (!span && !a && lastSpan && !parseRange(b) && (c || b) && expandGroup(d)) span = lastSpan;
+    const under = !span && !a && lastSpan && !lunchRow && (c || (b && !parseRange(b))) && expandGroup(d);
+    if (under) span = lastSpan;
     if (span) {
+      if (!under) spanHours = null;
       lastSpan = span; time = null;
+      // ha az időszak sorában nincs sem név, sem csoport, és alatta részletező sorok jönnek, azok váltják ki
+      if (under && bareRow) { for (let k = events.length - 1; k >= 0; k--) if (events[k].row === bareRow) events.splice(k, 1); }
       // ha nincs megnevezés, „Külső gyakorlat”; ha nincs csoport, mindenkinek szól
       const name = (inB ? c : c && !/^https?:\/\//.test(c) ? c : b && !parseRange(b) && !WEEKDAY.test(b) ? b : '') || 'Külső gyakorlat';
       const who = d ? expandGroup(d) : SUBGROUPS;
       if (!who) return errors.push(`${i+1}. sor: hibás csoport az időszaknál`);
-      const hours = parseRange(b);   // ha a „Mikor?” oszlopban óraidő is van, az jelenik meg
+      if (!under) bareRow = !d && name === 'Külső gyakorlat' ? i+1 : 0;
+      const hours = spanHours = parseRange(b) || spanHours;   // ha a „Mikor?” oszlopban óraidő is van, az jelenik meg
       for (let t = span.from; t <= span.to; t += 864e5) {
         const day = new Date(t);
         if (day.getUTCDay() % 6 === 0) continue;   // hétvégén nincs
