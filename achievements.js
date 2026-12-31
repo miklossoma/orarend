@@ -78,6 +78,48 @@ const ACH = [["Közös bevezető",
   "Hold"],
   ["Blokk lezáró megbeszélés",
   "Ariane–1"]];
+// az angol órarend óracímei, ugyanabban a sorrendben, mint az ACH lista
+const ACH_EN = [
+  'Introduction',
+  'Hema seminar (Routine blood count analysis)',
+  'Infect insights (seminar)',
+  'Hema lecture (Cellular therapies)',
+  'Propedeutics revival',
+  'Hema practice (SCT)',
+  'Hema practice (acute leukemia)',
+  'Hema practice (anemia)',
+  'Hema practice (bed hunting 1)',
+  'Patient with fever (OSCE prep)',
+  'Hema practice (One day clinic)',
+  'Hema practice (neutropenia)',
+  'Infect practice (UTI)',
+  'Infect practice (skin)',
+  'Infect practice (airway)',
+  'Infect seminar (FUO)',
+  'Hema practice (lymphoma)',
+  'Hema seminar (blood count cases)',
+  'Hema seminar (Myeloma)',
+  'Hema lecture (B signs, lymphadenomegaly)',
+  'Hema seminar (new VTE)',
+  'Infect practice (situation)',
+  'Hema seminar (AIHA/ITP)',
+  'Hema practice (bed hunting 2)',
+  '"ER 1"',
+  'Amusing infectology',
+  'Hema seminar (evaluation of pt w/thrombosis)',
+  '"ER 2"',
+  'Hema seminar (Hodgkin/NHL)',
+  'Infect seminar (Sepsis)',
+  'Hema practice (bed hunting 3)',
+  'Hema lecture (WBC abnormalities)',
+  'Hema seminar (CML/MPN)',
+  'Infect lecture (Infective endocarditis)',
+  'Bone marrow sampling',
+  'Bed hunting discussion',
+  'Hema seminar (coagulopathies)',
+  'Infect seminar (Nosocomial, multiresistant)',
+  'End of block discussion',
+];
 const ACH_STORE = 'orarend.ach', ACH_PENDING = 'orarend.achPending', ACH_MILE = 'orarend.achMile';
 // mérföldkövek: a saját órarend achievmentes órafajtáinak hányada; ikonjuk az ach.png végén
 const MILES = [
@@ -86,7 +128,11 @@ const MILES = [
   { id:'all', part:1, name:'Szupernóva', label:'Minden óra megvan' },
 ].map((m, k) => ({ ...m, icon: ACH.length + k }));
 const achKey = t => String(t).toLocaleLowerCase('hu').replace(/[^\p{L}\p{N}]/gu, '');
-const achIndex = title => ACH.findIndex(a => achKey(a[0]) === achKey(title.replace(/^Teszt – /, '')));   // a tesztóra is ad achievmentet
+const achIndex = title => {   // a tesztóra is ad achievmentet
+  const key = achKey(title.replace(/^Teszt – /, '')), hu = ACH.findIndex(a => achKey(a[0]) === key);
+  return hu >= 0 ? hu : ACH_EN.findIndex(t => achKey(t) === key);
+};
+const achTitle = i => (program === 'en' && ACH_EN[i]) || ACH[i][0];
 // az angol és a német órarend óracímeihez még nincs achievment, a jelenlétet viszont ott is be kell tudni olvasni
 const canScan = e => achIndex(e.title) >= 0 || (program !== 'hu' && e.title !== 'Ebédszünet');
 const lessonKey = e => `${e.date}|${e.start}|${e.title}`;
@@ -150,7 +196,7 @@ function renderAchievements() {
     const has = !!got[m.id];
     miles.append(achCard(m.icon, has, has ? m.name : '???', has ? m.label : `${m.label.replace(' megvan', '')}: ${Math.min(have, mileNeed(m, total))} / ${mileNeed(m, total)}`, ' mile'));
   });
-  ACH.forEach(([title, name], i) => grid.append(achCard(i, earned.has(i), earned.has(i) ? name : '???', earned.has(i) ? title : 'Még nem szerezted meg')));
+  ACH.forEach(([, name], i) => grid.append(achCard(i, earned.has(i), earned.has(i) ? name : '???', earned.has(i) ? achTitle(i) : 'Még nem szerezted meg')));
   $('list').replaceChildren(scanButton(), ...openRatings(), el('h2', 'achcount', `Achievements: ${have} / ${total}`),
     el('p', 'empty', 'Az eredményeid ezen a készüléken tárolódnak.'), miles, grid);
 }
@@ -268,7 +314,7 @@ function resumeScan() {
 }
 
 async function award(r) {
-  if (r.demo) { const n = Math.floor(Math.random() * ACH.length); return celebrate(n, 'Próba – ez nem kerül a gyűjteményedbe', ACH[n][1], ACH[n][0]); }
+  if (r.demo) { const n = Math.floor(Math.random() * ACH.length); return celebrate(n, 'Próba – ez nem kerül a gyűjteményedbe', ACH[n][1], achTitle(n)); }
   const done = achDone(), key = lessonKey(r.lesson), i = achIndex(r.lesson.title);
   if (i < 0) return toast('Beküldve. Ehhez az órához nem jár achievment.');
   if (key in done) return toast('Ezt az órát már teljesítetted.', i);
@@ -279,7 +325,7 @@ async function award(r) {
   store.set(ACH_MILE, JSON.stringify(got));
   render();
   const n = Object.keys(done).length;
-  if (n === 1 || n % 5 === 0) await celebrate(i, n === 1 ? 'Az első teljesített órád!' : `${n} teljesített óra!`, ACH[i][1], ACH[i][0]);
+  if (n === 1 || n % 5 === 0) await celebrate(i, n === 1 ? 'Az első teljesített órád!' : `${n} teljesített óra!`, ACH[i][1], achTitle(i));
   else toast(`Új achievment: ${ACH[i][1]}`, i);
   for (const m of reached) await celebrate(m.icon, 'Mérföldkő!', m.name, m.label);
 }

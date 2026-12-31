@@ -22,6 +22,7 @@ const langOf = e => e.lang || tcfg?.lang || 'magyar';
 const ROOMS = [
   [/^tanterem$/i, { b:'A', text:'A épület, földszint' }],
   [/^haynal/i, { b:'A', text:'A épület, 2. emelet, déli szárny', pin:[180,470] }],
+  [/^bdg\.?\s*["“”„]?\s*a\b/i, { b:'A' }], [/^bdg\.?\s*["“”„]?\s*b\b/i, { b:'B' }], [/^bdg\.?\s*["“”„]?\s*g\b/i, { b:'G' }], [/^tx bdg/i, { b:'Tx' }], [/^derma/i, { b:'Bőr' }],
   [/^msd/i, { b:'A', text:'A épület, 2. emelet, északi szárny', pin:[192,318] }],
   [/^baross 2/i, { b:'Tx', text:'Tx épület, 2. emelet' }],
   [/^könyvtár/i, { b:'B', text:'B épület, magasföldszint' }],

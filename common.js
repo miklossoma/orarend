@@ -27,10 +27,10 @@ const isAll = g => ['mind','mindenki','összes'].includes(g.toLocaleLowerCase('h
 const LETTERS = 'ABCDEFGH';
 const SUBGROUPS = [...LETTERS].flatMap(l => [l + '/1', l + '/2']);
 function expandGroup(s) {
-  let m = s.match(/^([A-H])\s*[-–]\s*([A-H])$/);
+  let m = s.match(/^([A-H])\s*[-–]\s*([A-H])$/);   // A-H; egy alcsoport: A/1 vagy A1
   if (m && m[1] <= m[2]) return SUBGROUPS.filter(g => g[0] >= m[1] && g[0] <= m[2]);
-  m = s.match(/^([A-H])(?:\/([12]))?$/);
-  return m ? (m[2] ? [s] : [s + '/1', s + '/2']) : null;
+  m = s.match(/^([A-H])(?:\/?([12]))?$/);
+  return m ? (m[2] ? [m[1] + '/' + m[2]] : [s + '/1', s + '/2']) : null;
 }
 function parseRange(s) {
   const m = s.match(/(\d{1,2}:\d{2})\s*[-–.]\s*(\d{1,2}:\d{2})/);
@@ -57,9 +57,12 @@ function parseSpan(text, year) {
   const from = Date.UTC(y1, m1-1, d1), to = Date.UTC(y2, m2-1, d2);
   return to > from && to - from <= 200*864e5 ? { from, to } : null;
 }
+const LUNCH = /^(ebédszünet|lunch[\s-]*(break|time)?|mittag(s?pause|essen)?)$/i;
+const WEEKDAY = /^(hétfő|kedd|szerda|csütörtök|péntek|monday|tuesday|wednesday|thursday|friday|montag|dienstag|mittwoch|donnerstag|freitag)\b/i;
 function readBlock(rows, headRow) {
   const events = [], errors = [];
   let date = null, time = null, lastSpan = null;
+  const lunches = [];
   // nem kötelező "Nyelv?" oszlop: az óra nyelve, ha eltér a blokkétól
   const langCol = (rows[headRow] || []).findIndex(c => /^\s*nyelv\??\s*$/i.test(String(c ?? '')));
   rows.forEach((r, i) => {
@@ -68,7 +71,7 @@ function readBlock(rows, headRow) {
     if (r[0] instanceof Date) { date = toDate(r[0]); time = null; lastSpan = null; }
     // többnapos (külső) gyakorlat: az A vagy a „Mikor?” oszlopban dátumtartomány, a neve a „Mi?” (vagy a „Mikor?”) oszlopban
     const year = date?.slice(0, 4) || String(rows.slice(0, headRow).flat().join(' ').match(/20\d\d/)?.[0] || '');
-    const lunchRow = /^(ebédszünet|lunch( break)?|mittagspause)$/i.test(b);
+    const lunchRow = LUNCH.test(b);
     const inA = a && !(r[0] instanceof Date) && !lunchRow ? parseSpan(a, year) : null;
     // a „Mikor?” oszlopban csak évszámmal együtt, hogy egy pontos írású időpont ne számítson dátumnak
     const inB = !inA && /20\d\d|[a-záéíóöőúüű]{3}/i.test(b) ? parseSpan(b, year) : null;
@@ -77,23 +80,26 @@ function readBlock(rows, headRow) {
     if (!span && !a && lastSpan && !parseRange(b) && (c || b) && expandGroup(d)) span = lastSpan;
     if (span) {
       lastSpan = span; time = null;
-      const name = (inB ? c : c && !/^https?:\/\//.test(c) ? c : b && !parseRange(b) ? b : '');
-      const who = expandGroup(d);
-      if (!name || !who) return errors.push(`${i+1}. sor: hiányzó név vagy csoport az időszaknál`);
+      // ha nincs megnevezés, „Külső gyakorlat”; ha nincs csoport, mindenkinek szól
+      const name = (inB ? c : c && !/^https?:\/\//.test(c) ? c : b && !parseRange(b) && !WEEKDAY.test(b) ? b : '') || 'Külső gyakorlat';
+      const who = d ? expandGroup(d) : SUBGROUPS;
+      if (!who) return errors.push(`${i+1}. sor: hibás csoport az időszaknál`);
       const hours = parseRange(b);   // ha a „Mikor?” oszlopban óraidő is van, az jelenik meg
       for (let t = span.from; t <= span.to; t += 864e5) {
         const day = new Date(t);
         if (day.getUTCDay() % 6 === 0) continue;   // hétvégén nincs
         events.push({ row: i+1, date: toDate(day), start: hours?.[0] || '00:00', end: hours?.[1] || '23:59', allDay: !hours, type: 'Külső gyakorlat',
-          title: name, link: /^https?:\/\/\S+$/.test(c) ? c : '', place: e, groups: who, groupText: d, teachers: f ? [f] : [], lang: '' });
+          title: name, link: /^https?:\/\/\S+$/.test(c) ? c : '', place: e, groups: who, groupText: d || 'mindenki', teachers: f ? [f] : [], lang: '' });
       }
       return;
     }
     if (a) lastSpan = null;
-    const lunch = /^(ebédszünet|lunch( break)?|mittagspause)$/i.test(b);
+    const lunch = LUNCH.test(b);
     if (!lunch && b) time = parseRange(b);
     if (!c && !lunch) return;
     const t = lunch ? parseRange(a) : time;
+    // óraidő nélkül beírt ebédszünet: az előtte és utána lévő órák közé kerül
+    if (lunch && !t && date) return void lunches.push({ row: i+1, date, after: events.length });
     const groups = lunch ? SUBGROUPS : expandGroup(d);
     const bad = [];
     if (!date) bad.push('nincs dátum');
@@ -108,8 +114,14 @@ function readBlock(rows, headRow) {
       groups, groupText: lunch ? 'mindenki' : d, teachers: f ? [f] : [],
       lang: langCol < 0 ? '' : String(r[langCol] ?? '').trim() });
   });
+  for (const l of lunches) {
+    const next = events.slice(l.after).find(e => e.date === l.date && !e.allDay);
+    const before = events.slice(0, l.after).filter(e => e.date === l.date && !e.allDay && (!next || e.end <= next.start)).map(e => e.end).sort().pop();
+    if (next && before && before < next.start) events.push({ row: l.row, date: l.date, start: before, end: next.start, type: '', title: 'Ebédszünet', link: '', place: '',
+      groups: SUBGROUPS, groupText: 'mindenki', teachers: [], lang: '' });
+  }
   events.sort((x,y) => (x.date+x.start).localeCompare(y.date+y.start));
-  const name = String(rows[0]?.[0] ?? '').match(/blokk\s*(\d+)/i);
+  const name = rows.slice(0, 3).map(r => String(r?.[0] ?? '')).join(' ').match(/blo(?:kk|ck)\s*(\d+)/i);
   return { events, errors, groups: SUBGROUPS, single: true, block: name ? 'Blokk ' + name[1] : '' };
 }
 

@@ -36,7 +36,7 @@ const WORDS = [
   ['Ebédszünet', 'Lunch break', 'Mittagspause'], ['egész nap', 'all day', 'ganztägig'], ['egész\nnap', 'all\nday', 'ganz-\ntägig'],
   ['Bezárás', 'Close', 'Schließen'], ['Mégse', 'Cancel', 'Abbrechen'], ['Csatlakozás (Zoom)', 'Join (Zoom)', 'Teilnehmen (Zoom)'],
   ['A térkép most nem tölthető be.', 'The map cannot be loaded right now.', 'Die Karte kann gerade nicht geladen werden.'],
-  ['Térkép', 'Map', 'Karte'], ['Mutasd', 'Show', 'Zeigen'], ['🗺️ Térkép', '🗺️ Map', '🗺️ Karte'], ['Bőrklinika', 'Dermatology Clinic', 'Hautklinik'],
+  ['Térkép', 'Map', 'Karte'], ['Mutasd', 'Show', 'Zeigen'], ['mindenki', 'everyone', 'alle'], ['🗺️ Térkép', '🗺️ Map', '🗺️ Karte'], ['Bőrklinika', 'Dermatology Clinic', 'Hautklinik'],
   ['Még nincs feltöltött segédanyag.', 'No materials have been uploaded yet.', 'Noch keine Materialien vorhanden.'],
   ['Általános segédanyagok', 'General materials', 'Allgemeine Materialien'],
   ['Videó', 'Video', 'Video'], ['Egyéb', 'Other', 'Sonstiges'], ['Link megnyitása', 'Open link', 'Link öffnen'], ['Megnyitás / mentés', 'Open / save', 'Öffnen / speichern'],

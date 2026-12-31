@@ -34,8 +34,9 @@ const PROGRAM_NAMES = ['magyar', 'angol', 'nemet'];
 const similar_ = () => [...files_(SHEET_TYPE), ...files_(XLSX_TYPE)].filter(f => /orarend|blokk/.test(plain_(f.getName())));
 
 function book_(program) {
-  const name = new RegExp('^orarend' + (program || 'magyar') + 'blokk(\\d+)$');
-  const nr = f => Number((plain_(f.getName()).match(name) || [])[1]);
+  // a blokkszám a „blokk” utáni első szám; utána állhat bármi (pl. orarend_angol_blokk_3_1 → 3)
+  const name = new RegExp('^\\s*orarend[\\W_]*' + (program || 'magyar') + '[\\W_]*blokk[\\W_]*(\\d+)');
+  const nr = f => Number((f.getName().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(name) || [])[1]);
   const best = files_(SHEET_TYPE).filter(f => nr(f))
     .sort((a, b) => nr(b) - nr(a) || b.getLastUpdated() - a.getLastUpdated())[0];
   if (!best) throw new Error('nincs tábla');
