@@ -37,29 +37,59 @@ function parseRange(s) {
   const r = m && [toTime(m[1]), toTime(m[2])];
   return r && r[0] && r[1] && r[1] > r[0] ? r : null;
 }
+// Dátumtartomány egy cellában (pl. külső gyakorlat): 2027.01.11-15, 2027.01.11. – 02.05., 2027.01.11-2027.01.22,
+// 2027. január 11-22., 11.01.2027 - 22.01.2027, 2027.01.11-től 01.22-ig. Évszám nélkül az addigi dátumok éve számít.
+const HU_MONTHS = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'szep', 'okt', 'nov', 'dec'];
+function parseSpan(text, year) {
+  const t = String(text).trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/(januar|februar|marcius|aprilis|majus|junius|julius|augusztus|szeptember|oktober|november|december|jan|febr?|marc?|apr|maj|jun|jul|aug|szept?|okt|nov|dec)\.?(?=\s*\d)/g,
+      name => HU_MONTHS.findIndex(m => name.startsWith(m)) + 1 + '.')
+    .replace(/(\d{1,2})\.(\d{1,2})\.(20\d\d)\.?/g, '$3.$2.$1.')   // nap.hónap.év → év.hónap.nap
+    .replace(/(20\d\d)-(\d\d)-(\d\d)/g, '$1.$2.$3.')
+    .replace(/\.?\s*-?\s*(tol|ig|kozott)(?![a-z])/g, ' ').replace(/\s+/g, ' ').trim();
+  const day = '(?:(20\\d\\d)\\s*[./]\\s*)?(\\d{1,2})\\s*[./]\\s*(\\d{1,2})\\.?';
+  const m = t.match(new RegExp(`^${day}(?:\\s*[-–—]+\\s*|\\s+)(?:${day}|(\\d{1,2})\\.?)$`));
+  if (!m) return null;
+  const y1 = +(m[1] || year), m1 = +m[2], d1 = +m[3], m2 = +(m[5] || m1), d2 = +(m[6] || m[7]);
+  const y2 = +(m[4] || (m2 < m1 ? y1 + 1 : y1));   // decemberből januárba nyúló időszak
+  const valid = (mo, d) => mo >= 1 && mo <= 12 && d >= 1 && d <= 31;
+  if (!y1 || !valid(m1, d1) || !valid(m2, d2)) return null;
+  const from = Date.UTC(y1, m1-1, d1), to = Date.UTC(y2, m2-1, d2);
+  return to > from && to - from <= 200*864e5 ? { from, to } : null;
+}
 function readBlock(rows, headRow) {
   const events = [], errors = [];
-  let date = null, time = null;
+  let date = null, time = null, lastSpan = null;
   // nem kötelező "Nyelv?" oszlop: az óra nyelve, ha eltér a blokkétól
   const langCol = (rows[headRow] || []).findIndex(c => /^\s*nyelv\??\s*$/i.test(String(c ?? '')));
   rows.forEach((r, i) => {
     if (i <= headRow) return;
     const [a, b, c, d, e, f] = [0,1,2,3,4,5].map(k => String(r[k] ?? '').trim());
-    if (r[0] instanceof Date) { date = toDate(r[0]); time = null; }
-    // többnapos külső gyakorlat: A oszlopban időszak (2027.01.11-15), B-ben a neve
-    const span = a.match(/^(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})\.?\s*[-–]\s*(?:(\d{1,2})\.\s*)?(\d{1,2})\.?$/);
-    if (span && b) {
-      const [, y, m1, d1, m2, d2] = span.map(Number);
-      const from = Date.UTC(y, m1-1, d1), to = Date.UTC(y, (m2 || m1)-1, d2), who = expandGroup(d);
-      if (!who || !(to >= from && to - from <= 62*864e5)) return errors.push(`${i+1}. sor: hibás időszak vagy csoport`);
-      for (let t = from; t <= to; t += 864e5) {
+    if (r[0] instanceof Date) { date = toDate(r[0]); time = null; lastSpan = null; }
+    // többnapos (külső) gyakorlat: az A vagy a „Mikor?” oszlopban dátumtartomány, a neve a „Mi?” (vagy a „Mikor?”) oszlopban
+    const year = date?.slice(0, 4) || String(rows.slice(0, headRow).flat().join(' ').match(/20\d\d/)?.[0] || '');
+    const lunchRow = /^(ebédszünet|lunch( break)?|mittagspause)$/i.test(b);
+    const inA = a && !(r[0] instanceof Date) && !lunchRow ? parseSpan(a, year) : null;
+    // a „Mikor?” oszlopban csak évszámmal együtt, hogy egy pontos írású időpont ne számítson dátumnak
+    const inB = !inA && /20\d\d|[a-záéíóöőúüű]{3}/i.test(b) ? parseSpan(b, year) : null;
+    let span = inA || inB;
+    // a tartomány alatti sorok (üres A, nincs saját időpont) ugyanarra az időszakra szólnak, más csoportnak
+    if (!span && !a && lastSpan && !parseRange(b) && (c || b) && expandGroup(d)) span = lastSpan;
+    if (span) {
+      lastSpan = span; time = null;
+      const name = (inB ? c : c && !/^https?:\/\//.test(c) ? c : b && !parseRange(b) ? b : '');
+      const who = expandGroup(d);
+      if (!name || !who) return errors.push(`${i+1}. sor: hiányzó név vagy csoport az időszaknál`);
+      const hours = parseRange(b);   // ha a „Mikor?” oszlopban óraidő is van, az jelenik meg
+      for (let t = span.from; t <= span.to; t += 864e5) {
         const day = new Date(t);
         if (day.getUTCDay() % 6 === 0) continue;   // hétvégén nincs
-        events.push({ row: i+1, date: toDate(day), start: '00:00', end: '23:59', allDay: true, type: 'Külső gyakorlat',
-          title: b, link: '', place: e, groups: who, groupText: d, teachers: f ? [f] : [], lang: '' });
+        events.push({ row: i+1, date: toDate(day), start: hours?.[0] || '00:00', end: hours?.[1] || '23:59', allDay: !hours, type: 'Külső gyakorlat',
+          title: name, link: /^https?:\/\/\S+$/.test(c) ? c : '', place: e, groups: who, groupText: d, teachers: f ? [f] : [], lang: '' });
       }
       return;
     }
+    if (a) lastSpan = null;
     const lunch = /^(ebédszünet|lunch( break)?|mittagspause)$/i.test(b);
     if (!lunch && b) time = parseRange(b);
     if (!c && !lunch) return;
