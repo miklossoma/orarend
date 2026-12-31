@@ -209,25 +209,39 @@ function checkCode(text) {
   return { url: url.href, lesson: { date: lesson.date, start: lesson.start, end: lesson.end, title: lesson.title, teacher: who } };
 }
 
+const FORM_TIME = 8000;   // ennyi idő alatt nem lehet kitölteni az űrlapot
+
 function confirmScan(r) {
   if (!r.demo) store.set(ACH_PENDING, JSON.stringify({ ...r, day: iso(new Date()) }));
   const d = $('scanner');
   const form = el('a', 'primary formlink', '1. Jelenléti űrlap megnyitása');
   form.href = r.url; form.target = '_blank'; form.rel = 'noopener';
-  const sent = el('button', 'primary', r.demo || achIndex(r.lesson.title) >= 0 ? '2. Beküldtem – kérem az achievmentet' : '2. Beküldtem'), later = el('button', 'ghostbtn', 'Később');
+  const sent = el('button', 'primary', '2. Beküldtem'), later = el('button', 'ghostbtn', 'Később');
   sent.disabled = true;
-  form.onclick = () => { sent.disabled = false; };
-  sent.onclick = async () => {
-    d.close(); store.set(ACH_PENDING, '');
+  // az űrlap után az appba visszatérve az achievment magától megérkezik; a „Beküldtem” gomb tartalék
+  let opened = r.opened || 0, done = false;
+  const cleanup = () => { document.removeEventListener('visibilitychange', back); removeEventListener('focus', back); };
+  const finish = async () => {
+    if (done) return;
+    done = true; cleanup(); d.close(); store.set(ACH_PENDING, '');
     const key = r.lesson.teacher ? allowRating(r.lesson) : null;
     await award(r);
     if (key) { render(); await openRating(key); render(); }
   };
+  // ha valaki pár másodpercen belül visszalép, az űrlapot még nem küldhette be
+  const back = () => { if (opened && d.open && document.visibilityState === 'visible' && Date.now() - opened >= FORM_TIME) finish(); };
+  form.onclick = () => {
+    sent.disabled = false; opened = Date.now();
+    if (!r.demo) store.set(ACH_PENDING, JSON.stringify({ ...r, opened, day: iso(new Date()) }));
+  };
+  sent.onclick = finish;
   later.onclick = () => d.close();
-  d.onclose = null;
+  d.onclose = cleanup;
   d.replaceChildren(el('h3', '', 'Kód beolvasva'), el('p', '', r.lesson.title),
-    el('p', 'empty', 'Küldd be a jelenléti űrlapot, majd térj vissza ide. A jelenlétet csak a beküldött űrlap igazolja.'), form, sent, later);
+    el('p', 'empty', 'Küldd be a jelenléti űrlapot, majd térj vissza ide: az achievment magától megérkezik. A jelenlétet csak a beküldött űrlap igazolja.'), form, sent, later);
   d.showModal();
+  document.addEventListener('visibilitychange', back); addEventListener('focus', back);
+  if (opened) { sent.disabled = false; back(); }   // az app időközben újraindult
 }
 
 // félbehagyott beküldés: ugyanazon a napon újraindítás után is folytatható
