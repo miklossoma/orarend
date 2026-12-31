@@ -76,7 +76,7 @@ async function showMap(place) {
   if (!teacher) {   // a hallgatóknál pont helyett a figura; a helyet a megjelenés után lehet kimérni
     // kézzel kimért helyek (talppont), hogy a figura ne takarja az épületek betűjelét és az utcaneveket
     const spot = room.pin ? (room.pin[1] < 400 ? [192, 336] : [186, 490])
-      : { A:[246, 412], Tx:[285, 175], G:[282, 350], B:[258, 688], 'Bőr':[390, 764] }[room.b];
+      : { A:[246, 412], Tx:[285, 175], G:[282, 350], B:[128, 644], 'Bőr':[390, 764] }[room.b];
     if (spot) svg.insertAdjacentHTML('beforeend', dokiMarker(...spot));
   }
 }
