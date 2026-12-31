@@ -7,7 +7,7 @@ const parse = s => new Date(s + 'T12:00:00');
 const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const addDays = (s,n) => { const d = parse(s); d.setDate(d.getDate()+n); return iso(d); };
 const monday = s => addDays(s, -((parse(s).getDay()+6)%7));
-const fmt = (s,o) => parse(s).toLocaleDateString('hu-HU', o);
+const fmt = (s,o) => parse(s).toLocaleDateString(LOCALE(), o);
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
 
 // oktatói mód: teacher = { name, email }, tcfg = az oktato.enc tartalma
@@ -25,7 +25,7 @@ const ROOMS = [
   [/^msd/i, { b:'A', text:'A épület, 2. emelet, északi szárny', pin:[192,318] }],
   [/^baross 2/i, { b:'Tx', text:'Tx épület, 2. emelet' }],
   [/^könyvtár/i, { b:'B', text:'B épület, magasföldszint' }],
-  [/^a ép/i, { b:'A' }], [/^b ép/i, { b:'B' }], [/^g ép/i, { b:'G' }], [/^bőr/i, { b:'Bőr' }],
+  [/^a ép|^(building|gebäude) a\b/i, { b:'A' }], [/^b ép|^(building|gebäude) b\b/i, { b:'B' }], [/^g ép|^(building|gebäude) g\b/i, { b:'G' }], [/^bőr|^dermatolog|^hautklinik/i, { b:'Bőr' }],
 ];
 const locate = place => ROOMS.find(([re]) => re.test(place.trim()))?.[1];
 
@@ -345,7 +345,7 @@ const unread = () => { const seen = readIds(); return myMessages().filter(m => !
 
 function messageCard(m, fresh) {
   const card = el('article', 'msg' + (fresh ? ' fresh' : ''));
-  const when = new Date(m.date).toLocaleString('hu-HU', { month:'long', day:'numeric', hour:'2-digit', minute:'2-digit' });
+  const when = new Date(m.date).toLocaleString(LOCALE(), { month:'long', day:'numeric', hour:'2-digit', minute:'2-digit' });
   card.append(el('small', '', `${when} · ${m.to ? (m.to.length ? 'Kiválasztott oktatóknak' : 'Minden oktatónak') : m.groups.length ? m.groups.join(', ') : 'Mindenkinek'}`));
   const p = el('p');
   m.text.split(/(https?:\/\/[^\s]+)/).forEach((part, i) => {
@@ -392,7 +392,7 @@ function showDetail(e) {
     if (value) { const p = el('p'); p.append(el('span','label',label+': '), value); d.append(p); }
   const worth = payLine(e); if (worth) d.append(worth);
   const won = achLine(e); if (won) d.append(won);
-  if (!teacher && achIndex(e.title) >= 0 && e.date === iso(new Date())) { const b = scanButton(); b.addEventListener('click', () => d.close()); d.append(b); }
+  if (!teacher && canScan(e) && e.date === iso(new Date())) { const b = scanButton(); b.addEventListener('click', () => d.close()); d.append(b); }
   if (e.link) { const l = el('a', 'link', 'Csatlakozás (Zoom)'); l.href = e.link; l.target = '_blank'; l.rel = 'noopener'; d.append(l); }
   if (locate(e.place)) d.append(mapButton(e.place));
   if (materialsFor(e.title).length) { const b = materialButton(e.title); b.addEventListener('click', () => d.close()); d.append(b); }
@@ -876,7 +876,7 @@ function tabRows() {
 // hallgatói beállítások: a választott csoport módosítása
 function groupBox() {
   const box = el('div', 'pushbox');
-  box.append(el('b', '', 'Csoportom'), el('p', '', mine.join(', ')), Object.assign(el('button', 'primary', 'Csoport módosítása'), { onclick: openPicker }));
+  box.append(el('b', '', 'Csoportom'), el('p', '', `${PROGRAMS[program].label} · ${mine.join(', ')}`), Object.assign(el('button', 'primary', 'Csoport módosítása'), { onclick: openPicker }));
   return box;
 }
 
@@ -973,7 +973,22 @@ function step(n) {
   render();
 }
 
+// képzésválasztó gombok a jelszó- és a csoportválasztó képernyő tetején
+let picked = program;
+function drawPrograms() {
+  for (const box of document.querySelectorAll('.programs')) box.replaceChildren(...Object.entries(PROGRAMS).map(([key, p]) => {
+    const b = el('button', 'prog' + (key === picked ? ' on' : ''), p.label);
+    b.type = 'button'; b.setAttribute('aria-pressed', String(key === picked));
+    b.onclick = () => {
+      picked = key; setLang(key);
+      if (!$('lock').hidden) { program = key; store.set(PROGRAM_KEY, key); }   // belépés előtt a választás rögtön érvényes
+      drawPrograms();
+    };
+    return b;
+  }));
+}
 function openPicker() {
+  picked = program; drawPrograms(); setLang(picked);
   $('groupList').replaceChildren(...data.groups.map(g => {
     const l = el('label'), i = el('input');
     i.type = data.single ? 'radio' : 'checkbox'; i.name = 'group'; i.value = g; i.checked = mine.includes(g);
@@ -987,17 +1002,32 @@ function openPicker() {
   $('picker').hidden = false; render(); scrollTo(0,0);
 }
 
-$('save').onclick = () => {
+$('save').onclick = async () => {
   const sel = [...$('groupList').querySelectorAll('input:checked')].map(i => i.value);
-  if (!sel.length) return alert('Válaszd ki a csoportodat!');
+  if (!sel.length) return alert(tr('Válaszd ki a csoportodat!'));
+  const before = program;
+  program = picked;
+  $('save').disabled = true;
+  const wasTeacher = teacher; teacher = null;
+  const ok = await useData(false);
+  $('save').disabled = false;
+  if (!ok) { teacher = wasTeacher; program = before; return alert(tr('Ehhez a képzéshez még nincs feltöltve órarend.')); }
+  store.set(PROGRAM_KEY, program);
   mine = sel; store.set(KEY, JSON.stringify(mine));
-  teacher = null; store.set(TEACHER, '');
+  store.set(TEACHER, '');
+  cursor = startDay(data.events);
   $('picker').hidden = true; render(); showPopup();
 };
+// a mai nap, a blokkon kívül a legközelebbi óranap
+function startDay(events) {
+  const today = iso(new Date());
+  if (!events.length || (today >= events[0].date && today <= events.at(-1).date)) return today;
+  return (events.find(e => e.date >= today) || events.at(-1)).date;
+}
 $('groupsBtn').onclick = openPicker;
 
 function showBadge() {
-  const block = [data.block, teacher && `${tcfg.lang} nyelvű`].filter(Boolean).join(' · ');
+  const block = data.block;
   $('block').textContent = teacher ? `${teacher.name} · ${block}` : block;
   $('block').hidden = !block;
 }
@@ -1060,6 +1090,8 @@ $('teacherGo').onclick = async () => {
   if (needsTestPw(name) && !await testPwOk($('testPw').value.trim())) return alert('Hibás próbafiók-jelszó.');
   $('testPw').value = '';
   teacher = { name, email }; store.set(TEACHER, JSON.stringify(teacher));
+  await useData(true);
+  sheetAsked = 0;
   if (isTest(name)) { resetTest(); recordHeld(); }
   const today = iso(new Date()), list = myEvents();
   cursor = list.some(e => e.date === today) ? today : (list.find(e => e.date > today) || list.at(-1))?.date || cursor;
@@ -1365,7 +1397,7 @@ function showIosSteps() {
 
 const PW = 'orarend.password';
 function askPassword(wrong) {
-  $('status').hidden = true; $('lock').hidden = false;
+  $('status').hidden = true; $('lock').hidden = false; drawPrograms();
   $('lockError').textContent = wrong ? 'Hibás jelszó, próbáld újra.' : '';
   render();
   return new Promise(resolve => {
@@ -1393,28 +1425,66 @@ const SHEET_TT = 'orarend.sheet';
 let sheetAsked = 0;
 const withTests = events => [...testLessons(), ...events.map(e => ({ ...e, teachers: e.teachers.map(fixName) }))].sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
 const passTag = async () => hmacSign(store.get(PW).normalize(), 'orarend-gyorstar');
-async function savedSheet() {
+async function savedSheet(p) {
   try {
-    const saved = JSON.parse(store.get(SHEET_TT));
+    const saved = JSON.parse(store.get(sheetKey(p)));
     if (saved.tag !== await passTag()) return null;
     const parsed = sheetTimetable(saved.rows);
     return parsed?.events.length ? parsed : null;
   } catch { return null; }
 }
+// az angol és a német órarend csak a Google Táblázatból jön; az utoljára letöltött változat itt is megmarad
+const sheetKey = p => p === 'hu' ? SHEET_TT : `${SHEET_TT}.${p}`;
+let sheetApi;
+async function timetableApi() {
+  if (sheetApi) return sheetApi;
+  const conf = await fetch('orarend.json', { cache: 'no-cache' });
+  const api = conf.ok ? (await conf.json()).api : '';
+  return sheetApi = /^https:\/\/script\.google\.com\//.test(api) ? api : undefined;
+}
+async function downloadSheet(p) {
+  const api = await timetableApi();
+  if (!api) return null;
+  const out = await fetchSheetRows(api, store.get(PW), PROGRAMS[p].table);
+  // a régi szkript a képzést nem ismeri, és mindig a magyart adja vissza: azt nem fogadjuk el angolnak vagy németnek
+  if (p !== 'hu' && out.program !== PROGRAMS[p].table) return null;
+  const fresh = out.ok && sheetTimetable(out.rows);
+  if (!fresh?.events.length) return null;
+  store.set(sheetKey(p), JSON.stringify({ tag: await passTag(), rows: out.rows }));
+  return fresh;
+}
+async function programData(p) {
+  try { return await savedSheet(p) || await downloadSheet(p); } catch { return null; }
+}
+let file;   // az orarend.enc tartalma (magyar tartalék)
+const huData = async () => await savedSheet('hu') || await readTimetable(file);
+const marked = (events, lang) => events.map(e => ({ ...e, lang: e.lang || lang }));
+// oktatónak mindhárom képzés órái, hallgatónak a választott képzésé
+async function buildData(forTeacher) {
+  const hu = !forTeacher && program !== 'hu' ? await programData(program) : await huData();
+  if (!hu) return null;
+  let events = hu.events;
+  if (forTeacher) for (const p of ['en', 'de']) {
+    const other = await savedSheet(p);
+    if (other) events = [...events, ...marked(other.events, p === 'en' ? 'angol' : 'német')];
+  }
+  return { ...hu, events: withTests(events) };
+}
+async function useData(forTeacher) {
+  const next = await buildData(forTeacher);
+  if (next) { data = next; setLang(forTeacher ? 'hu' : program); }
+  return !!next;
+}
 async function refreshTimetable() {
   if (!data || document.hidden || !$('lock').hidden || Date.now() - sheetAsked < 5 * 60000) return;
   sheetAsked = Date.now();
   try {
-    const conf = await fetch('orarend.json', { cache: 'no-cache' });
-    const api = conf.ok ? (await conf.json()).api : '';
-    if (!/^https:\/\/script\.google\.com\//.test(api)) return;   // nincs beállítva
-    const out = await fetchSheetRows(api, store.get(PW));
-    const fresh = out.ok && sheetTimetable(out.rows);
-    if (!fresh?.events.length) return;   // hibás vagy üres tábla: marad az eddigi
-    store.set(SHEET_TT, JSON.stringify({ tag: await passTag(), rows: out.rows }));
-    const events = withTests(fresh.events), bare = list => JSON.stringify(list.map(({ row, ...e }) => e));
-    if (bare(events) === bare(data.events)) return;
-    data = { ...fresh, events };
+    const forTeacher = !!teacher;
+    for (const p of forTeacher ? ['hu', 'en', 'de'] : [program]) await downloadSheet(p).catch(() => null);
+    const next = await buildData(forTeacher);
+    const bare = list => JSON.stringify(list.map(({ row, ...e }) => e));
+    if (!next || forTeacher !== !!teacher || bare(next.events) === bare(data.events)) return;
+    data = next;
     render();
     toast('Az órarend frissült.');
   } catch {}
@@ -1511,10 +1581,12 @@ function load() {
   return loading ||= (async () => {
     const res = await fetch('orarend.enc', { cache: 'no-cache' });
     if (!res.ok) throw new Error('Az órarend fájl nem található.');
-    const file = await unlock(await res.arrayBuffer());
-    data = await savedSheet() || await readTimetable(file);
-    if (!data.events.length) throw new Error(data.errors[0] || 'Az órarend üres.');
-    data.events = withTests(data.events);
+    file = await unlock(await res.arrayBuffer());
+    let next = await buildData(!!teacher);
+    // ha a választott képzés órarendje még nem érhető el, a magyar töltődik be
+    if (!next) { program = 'hu'; setLang('hu'); next = await buildData(!!teacher); }
+    if (!next.events.length) throw new Error(next.errors[0] || 'Az órarend üres.');
+    data = next;
     await loadMaterials();
     await loadMessages();
     $('status').hidden = true;
@@ -1567,19 +1639,19 @@ async function mailLink() {
   try { mine = JSON.parse(store.get(KEY)) || []; } catch { mine = []; }
   mine = mine.filter(g => data.groups.includes(g));
   const today = iso(new Date());
-  cursor = (data.events.find(e => e.date >= today) || data.events.at(-1)).date;
-  if (today >= data.events[0].date && today <= data.events.at(-1).date) cursor = today;
+  cursor = startDay(data.events);
   purgeTest();
   let saved; try { saved = JSON.parse(store.get(TEACHER)); } catch {}
   if (saved?.name && saved.name !== fixName(saved.name)) { saved.name = fixName(saved.name); store.set(TEACHER, JSON.stringify(saved)); }
   if (saved?.name) {
     try {
       tcfg = await loadTeacherConfig(store.get(TPW)); teacher = saved;
+      await useData(true);
       const list = myEvents();
       if (!list.some(e => e.date === today)) cursor = (list.find(e => e.date > today) || list.at(-1))?.date || cursor;
     } catch {}   // megváltozott jelszó: újra be kell lépni
   }
-  if (teacher) recordHeld();
+  if (teacher) recordHeld(); else setLang(program);
   if (teacher || mine.length) render(); else openPicker();
   pushSync();
   showPopup();

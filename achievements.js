@@ -87,6 +87,8 @@ const MILES = [
 ].map((m, k) => ({ ...m, icon: ACH.length + k }));
 const achKey = t => String(t).toLocaleLowerCase('hu').replace(/[^\p{L}\p{N}]/gu, '');
 const achIndex = title => ACH.findIndex(a => achKey(a[0]) === achKey(title.replace(/^Teszt – /, '')));   // a tesztóra is ad achievmentet
+// az angol és a német órarend óracímeihez még nincs achievment, a jelenlétet viszont ott is be kell tudni olvasni
+const canScan = e => achIndex(e.title) >= 0 || (program !== 'hu' && e.title !== 'Ebédszünet');
 const lessonKey = e => `${e.date}|${e.start}|${e.title}`;
 function achDone() { try { return JSON.parse(store.get(ACH_STORE)) || {}; } catch { return {}; } }
 
@@ -120,7 +122,7 @@ function achLine(e) {
 
 // kamera ikon a hallgató órái mellett (egész napos külső gyakorlathoz nincs jelenléti kód)
 function cameraIcon(e) {
-  if (teacher || e.allDay || achIndex(e.title) < 0 || lessonKey(e) in achDone()) return null;
+  if (teacher || e.allDay || !canScan(e) || lessonKey(e) in achDone()) return null;
   const today = e.date === iso(new Date()), b = el('button', 'camicon' + (today ? '' : ' off'), '📷');
   b.title = 'Jelenléti QR-kód beolvasása';
   b.setAttribute('aria-label', `Jelenléti QR-kód beolvasása: ${e.title}`);

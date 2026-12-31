@@ -60,7 +60,7 @@ function readBlock(rows, headRow) {
       }
       return;
     }
-    const lunch = b.toLocaleLowerCase('hu') === 'ebédszünet';
+    const lunch = /^(ebédszünet|lunch( break)?|mittagspause)$/i.test(b);
     if (!lunch && b) time = parseRange(b);
     if (!c && !lunch) return;
     const t = lunch ? parseRange(a) : time;
@@ -72,7 +72,7 @@ function readBlock(rows, headRow) {
     if (bad.length) return errors.push(`${i+1}. sor: ${bad.join(', ')}`);
     const link = /^https?:\/\/\S+$/.test(c) ? c : '';
     const title = lunch ? 'Ebédszünet' : c;
-    const type = /szeminárium/i.test(c) ? 'Szeminárium' : /\bgyak/i.test(c) ? 'Gyakorlat'
+    const type = /szeminárium|seminar/i.test(c) ? 'Szeminárium' : /\bgyak|\bpracti[cs]|praktikum/i.test(c) ? 'Gyakorlat'
       : !lunch && parseInt(t[1]) - parseInt(t[0]) >= 6 ? 'Külső gyakorlat' : '';   // egész napos óra
     events.push({ row: i+1, date, start: t[0], end: t[1], type, title, link, place: e,
       groups, groupText: lunch ? 'mindenki' : d, teachers: f ? [f] : [],
@@ -87,14 +87,14 @@ function readBlock(rows, headRow) {
 function sheetTimetable(rows) {
   const low = c => String(c ?? '').trim().toLocaleLowerCase('hu');
   const cells = rows.map(r => r.map(c => c?.d ? new Date(c.d + 'T00:00:00Z') : c));
-  const headRow = cells.findIndex(r => low(r[1]) === 'mikor?' && low(r[2]) === 'mi?');
+  const headRow = cells.findIndex(r => /^(mikor|when|wann)\?$/.test(low(r[1])) && /^(mi|what|was)\?$/.test(low(r[2])));
   return headRow >= 0 ? readBlock(cells, headRow) : null;
 }
 
 // Az órarend-szolgáltatás lekérdezése; a jelszó maga nem megy el, csak a belőle számolt ellenőrző érték
-async function fetchSheetRows(api, password) {
+async function fetchSheetRows(api, password, table = 'magyar') {
   const proof = await hmacSign(password.normalize(), 'orarend-tabla');
-  const res = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ a: 'timetable', proof }) });
+  const res = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ a: 'timetable', proof, program: table }) });
   return res.json();
 }
 

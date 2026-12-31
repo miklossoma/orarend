@@ -431,3 +431,8 @@ dialog.city .stage{overflow:hidden;background:#1a1c42;touch-action:none}
 .citybuys{display:flex;gap:6px}.citybuys .cityok{flex:1;padding:7px 4px}
 .citytest{gap:4px}.citybar.citytest button{font-size:12px;padding:0 6px}
 .cityrecruit .cityup,.cityabout>.cityup{margin-top:4px;width:100%}
+
+/* képzésválasztó a jelszó- és a csoportválasztó képernyőn */
+.programs{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:0 0 12px}
+.programs .prog{flex:1 1 90px;padding:9px 6px;border:2px solid #c3c8d8;border-radius:10px;background:#fff;color:#232f61;font:inherit;font-weight:700;cursor:pointer}
+.programs .prog.on{border-color:#232f61;background:#232f61;color:#fff}
