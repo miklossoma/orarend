@@ -209,13 +209,28 @@ function checkCode(text) {
   return { url: url.href, lesson: { date: lesson.date, start: lesson.start, end: lesson.end, title: lesson.title, teacher: who } };
 }
 
+// A reggeli összefoglaló e-mailhez: az űrlap „Óranapok” mezőjébe a hallgató hátralévő óranapjai kerülnek,
+// leiratkozáskor a NEM, visszairatkozáskor az IGEN. A mezőazonosítók az űrlap előre kitöltött linkjéből valók.
+const MAIL_FORM = {
+  url: 'https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=uJCuuvE5TUOrpmTr1YljVzV99iuoNM5Iszbxyhx1zupUQUlMQ0Q3RlNZMjZEVEZHNVhEVlk0WTlBNS4u',
+  ora: 'r24e62953149a4b6ea310087fab578d6d', days: 'r35f6b01c1a314a45b2666667c5e29540'
+};
+function withClassDays(href) {
+  const url = new URL(href);
+  if (url.searchParams.get('id') !== new URL(MAIL_FORM.url).searchParams.get('id')) return href;
+  const today = iso(new Date());   // a „nap:” előtag nélkül az Excel egyetlen dátumot átalakítana
+  const days = [...new Set(myEvents().filter(e => e.date >= today && e.title !== 'Ebédszünet').map(e => e.date))].sort();
+  return days.length ? `${href}&${MAIL_FORM.days}=${encodeURIComponent('nap:' + days.join(','))}` : href;
+}
+const mailOptLink = on => `${MAIL_FORM.url}&${MAIL_FORM.ora}=${encodeURIComponent(on ? 'Feliratkozás' : 'Leiratkozás')}&${MAIL_FORM.days}=${on ? 'IGEN' : 'NEM'}`;
+
 const FORM_TIME = 8000;   // ennyi idő alatt nem lehet kitölteni az űrlapot
 
 function confirmScan(r) {
   if (!r.demo) store.set(ACH_PENDING, JSON.stringify({ ...r, day: iso(new Date()) }));
   const d = $('scanner');
   const form = el('a', 'primary formlink', '1. Jelenléti űrlap megnyitása');
-  form.href = r.url; form.target = '_blank'; form.rel = 'noopener';
+  form.href = withClassDays(r.url); form.target = '_blank'; form.rel = 'noopener';
   const sent = el('button', 'primary', '2. Beküldtem'), later = el('button', 'ghostbtn', 'Később');
   sent.disabled = true;
   // az űrlap után az appba visszatérve az achievment magától megérkezik; a „Beküldtem” gomb tartalék

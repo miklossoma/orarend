@@ -996,6 +996,7 @@ async function checkAttendance(rows, secret) {
   for (const r of rows.slice(1)) {
     if (r.every(c => c === null || String(c).trim() === '')) continue;
     const cell = i => i < 0 ? '' : String(r[i] ?? '').trim();
+    if (/^(Le|Fel)iratkozás$/.test(cell(iValue))) continue;   // le- vagy feliratkozás a levélre, nem jelenlét
     const code = await readCode(secret, r[iValue]);
     const problems = code.error ? [code.error] : [];
     if (code.time) {

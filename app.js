@@ -863,15 +863,30 @@ function weekGrid(start, events, today) {
   return wrap;
 }
 
-// oktatói módban a menü két sor: a felső oldalra görgethető, az alsó áll; a hallgatóknál egy sor
+// a menü két sor: a felső oldalra görgethető, az alsó áll (hallgatóknál: üzenetek, achievements, beállítások)
 const TAB_BUTTONS = [...document.querySelectorAll('#tabs button')];
-function tabRows(staff) {
-  const nav = $('tabs'), split = !!nav.querySelector('.tabrow');
-  if (staff === split) return;
-  if (!staff) return nav.replaceChildren(...TAB_BUTTONS);
+function tabRows() {
+  const nav = $('tabs');
+  if (nav.querySelector('.tabrow')) return;
   const top = el('div', 'tabrow top'), bottom = el('div', 'tabrow bottom');
-  for (const b of TAB_BUTTONS) (['duty','rota','messages','ach'].includes(b.dataset.view) ? bottom : top).append(b);
+  for (const b of TAB_BUTTONS) (['duty','rota','messages','ach','settings'].includes(b.dataset.view) ? bottom : top).append(b);
   nav.replaceChildren(top, bottom);
+}
+
+// hallgatói beállítások: a választott csoport módosítása
+function groupBox() {
+  const box = el('div', 'pushbox');
+  box.append(el('b', '', 'Csoportom'), el('p', '', mine.join(', ')), Object.assign(el('button', 'primary', 'Csoport módosítása'), { onclick: openPicker }));
+  return box;
+}
+
+// le- és visszairatkozás a reggeli levélről: az előre kitöltött űrlapot a hallgatónak be kell küldenie
+function mailBox() {
+  const box = el('div', 'pushbox');
+  const link = (on, cls, text) => Object.assign(el('a', cls + ' formlink', text), { href: mailOptLink(on), target: '_blank', rel: 'noopener' });
+  box.append(el('b', '', 'Reggeli email'), el('p', '', 'A gomb megnyitja az űrlapot: a módosításhoz küldd be. Leiratkozás után újabb beolvasás nem kapcsolja vissza a levelet.'),
+    link(false, 'primary', 'Nem kérek reggeli összefoglaló emailt'), link(true, 'mailon', 'Mégis kérem a reggeli emailt'));
+  return box;
 }
 
 function render() {
@@ -882,11 +897,11 @@ function render() {
   $('list').replaceChildren();
   $('examNotice').hidden = true;
   if (picking) return;
-  $('tabs').classList.toggle('staff', !!teacher);
-  tabRows(!!teacher);
-  // a ⚙️ az oktatóknak mindig látszik, a hallgatóknak csak telefonon (hozzáadás a főképernyőhöz)
-  for (const v of ['duty','rota','exams','settings']) document.querySelector(`[data-view=${v}]`).hidden = !teacher && !(v === 'settings' && CAN_INSTALL);
-  if (!teacher && (['duty','rota','exams'].includes(view) || (view === 'settings' && !CAN_INSTALL))) view = 'day';
+  $('tabs').classList.add('staff');
+  tabRows();
+  for (const v of ['duty','rota','exams']) document.querySelector(`[data-view=${v}]`).hidden = !teacher;
+  document.querySelector('[data-view=settings]').hidden = false;
+  if (!teacher && ['duty','rota','exams'].includes(view)) view = 'day';
   document.body.classList.toggle('teacher', !!teacher);
   $('groupsBtn').textContent = teacher ? 'Váltás' : 'Csoportom';
   showBadge();
@@ -899,7 +914,7 @@ function render() {
   const on = $('tabs').querySelector('.on'), nav = on?.parentElement;
   if (on) { const a = on.getBoundingClientRect(), b = nav.getBoundingClientRect(); if (a.left < b.left) nav.scrollLeft -= b.left - a.left + 8; else if (a.right > b.right) nav.scrollLeft += a.right - b.right + 8; }
   const events = myEvents(), today = iso(new Date());
-  if (view === 'settings') { $('pager').hidden = true; $('list').append(...(teacher ? [pushBox, appBox] : []), ...(CAN_INSTALL ? [installBox] : [])); if (!teacher) return; if (pushConf === undefined) loadPushConf().then(drawPush); return drawPush(); }
+  if (view === 'settings') { $('pager').hidden = true; $('list').append(...(teacher ? [pushBox] : [groupBox(), mailBox()]), appBox, ...(CAN_INSTALL ? [installBox] : [])); if (!teacher) return; if (pushConf === undefined) loadPushConf().then(drawPush); return drawPush(); }
   if (view === 'exams') { $('pager').hidden = true; return renderExams(); }
   if (view === 'duty' || view === 'rota') return renderStaff();
   if (view === 'messages') { $('pager').hidden = true; return renderMessages(); }

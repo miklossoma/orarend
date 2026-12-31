@@ -359,6 +359,7 @@ dialog.herosheet.ask{width:min(320px,88vw);text-align:center}
 .pushbox{background:#fff;border:1px solid var(--gold);border-radius:12px;padding:12px;margin:12px 0;color:var(--blue)}
 .pushbox p{margin:6px 0;font-size:.85rem}.pushbox button{font:inherit;font-size:.85rem;margin:4px 8px 0 0;padding:8px 12px;border-radius:8px;border:1px solid var(--blue);background:#fff;color:var(--blue)}
 .pushbox button.primary{background:var(--blue);color:#fff}
+.pushbox .mailon{margin-top:8px;border:1px solid var(--blue);color:var(--blue);font-size:.85rem}
 
 .row.examrow{border-left-color:#c0392b}.examlabel{color:#c0392b;font-weight:700}
 .row.clash{position:relative;outline:2px solid #c0392b}
