@@ -141,14 +141,18 @@ async function fetchSheetRows(api, password, table = 'magyar') {
 }
 
 // elírt név javítása, és akik az órarendben (még) nem szerepelnek, de oktatók
-const fixName = s => String(s).replace(/(G\.\s*)Lénárt/g, '$1Lénárd').replace(/(N\.\s*)Zsusza/g, '$1Zsuzsa').replace(/(P\.\s*)Gergő/g, '$1Gergely');
+const fixName = s => String(s).replace(/(G\.\s*)Lénárt/g, '$1Lénárd').replace(/(N\.\s*)Zsusza/g, '$1Zsuzsa').replace(/Gergő(?!\p{L})/gu, 'Gergely')
+  .replace(/Bálintálint/g, 'Bálint').replace(/Zsoltolt/g, 'Zsolt').replace(/Klaudia(?=F\. )/g, 'Klaudia/')
+  .replace(/Nagy G(?!\p{L})\.?/gu, 'N. Géza').replace(/(^|[\/,;(]\s*)Kati(?=\s*($|[\/,;)]))/g, '$1K. Kati')
+  .replace(/Lancz(?!\p{L})(\s+Andrea)?(?!\s+\p{Lu})/gu, 'L. Andrea').replace(/Vereckei(?!\p{L})(\s+András)?(?!\s+\p{Lu})/gu, 'V. András');
 // átnevezett oktató: a készüléken a régi néven mentett adatok (egyenleg, avatar, város, térkép) átkerülnek az új névre.
 // Az értesítés-feliratkozás marad a régin, így az app az új névvel újra feliratkozik.
 try {
-  const from = 'P. Gergő', to = 'P. Gergely';
+  const renamed = ['P.', 'Sz.', 'V.'].map(i => [`${i} Gergő`, `${i} Gergely`]);
+  const rename = text => renamed.reduce((t, [from, to]) => t.split(from).join(to), text);
   for (const key of Object.keys(localStorage)) {
     if (!key.startsWith('orarend.') || key === 'orarend.push') continue;
-    const value = localStorage.getItem(key), newKey = key.split(from).join(to), newValue = value.split(from).join(to);
+    const value = localStorage.getItem(key), newKey = rename(key), newValue = rename(value);
     if (newKey === key && newValue === value) continue;
     localStorage.setItem(newKey, newValue);
     if (newKey !== key) localStorage.removeItem(key);
@@ -398,7 +402,7 @@ async function hiddenRows(file) {
 }
 // "Dr. Nagy Zsolt" és az órarendi "N. Zsolt" ugyanaz a személy
 function samePerson(full, short) {
-  const clean = s => lowHu(s).replace(/l[eé]n[aá]rt/g, m => m.slice(0, -1) + 'd').replace(/^((?:dr\.?\s*)?p\S*\s.*)gergő/, '$1gergely').replace(/\(.*?\)/g, ' ').replace(/\b(prof|dr|phd|med|habil)\b\.?/g, ' ').split(/[\s.]+/).filter(Boolean);
+  const clean = s => lowHu(fixName(s)).replace(/l[eé]n[aá]rt/g, m => m.slice(0, -1) + 'd').replace(/gergő(?!\p{L})/gu, 'gergely').replace(/\(.*?\)/g, ' ').replace(/\b(prof|dr|phd|med|habil)\b\.?/g, ' ').split(/[\s.]+/).filter(Boolean);
   const a = clean(full), b = clean(short);
   if (!a.length || !b.length) return false;
   if (a.join(' ') === b.join(' ')) return true;
