@@ -881,6 +881,19 @@ function groupBox() {
   return box;
 }
 
+// a feliratok nyelve; az órarendet (képzést) a csoportválasztónál lehet váltani
+function languageBox() {
+  const box = el('div', 'pushbox'), row = el('div', 'programs');
+  row.append(...Object.entries(PROGRAMS).map(([key, p]) => {
+    const on = key === studentLang(), b = el('button', 'prog' + (on ? ' on' : ''), p.label);
+    b.type = 'button'; b.setAttribute('aria-pressed', String(on));
+    b.onclick = () => { store.set(LANG_KEY, key); setLang(key); render(); };
+    return b;
+  }));
+  box.append(el('b', '', 'Az app nyelve'), el('p', '', 'Csak a feliratok nyelve változik, az órarend nem.'), row);
+  return box;
+}
+
 // le- és visszairatkozás a reggeli levélről: az előre kitöltött űrlapot a hallgatónak be kell küldenie
 function mailBox() {
   const box = el('div', 'pushbox');
@@ -915,7 +928,7 @@ function render() {
   const on = $('tabs').querySelector('.on'), nav = on?.parentElement;
   if (on) { const a = on.getBoundingClientRect(), b = nav.getBoundingClientRect(); if (a.left < b.left) nav.scrollLeft -= b.left - a.left + 8; else if (a.right > b.right) nav.scrollLeft += a.right - b.right + 8; }
   const events = myEvents(), today = iso(new Date());
-  if (view === 'settings') { $('pager').hidden = true; $('list').append(...(teacher ? [pushBox] : [groupBox(), mailBox()]), appBox, ...(CAN_INSTALL ? [installBox] : [])); if (!teacher) return; if (pushConf === undefined) loadPushConf().then(drawPush); return drawPush(); }
+  if (view === 'settings') { $('pager').hidden = true; $('list').append(...(teacher ? [pushBox] : [languageBox(), groupBox(), mailBox()]), appBox, ...(CAN_INSTALL ? [installBox] : [])); if (!teacher) return; if (pushConf === undefined) loadPushConf().then(drawPush); return drawPush(); }
   if (view === 'exams') { $('pager').hidden = true; return renderExams(); }
   if (view === 'duty' || view === 'rota') return renderStaff();
   if (view === 'messages') { $('pager').hidden = true; return renderMessages(); }
@@ -982,14 +995,14 @@ function drawPrograms() {
     b.type = 'button'; b.setAttribute('aria-pressed', String(key === picked));
     b.onclick = () => {
       picked = key; setLang(key);
-      if (!$('lock').hidden) { program = key; store.set(PROGRAM_KEY, key); }   // belépés előtt a választás rögtön érvényes
+      if (!$('lock').hidden) { program = key; store.set(PROGRAM_KEY, key); store.set(LANG_KEY, ''); }   // belépés előtt a választás rögtön érvényes
       drawPrograms();
     };
     return b;
   }));
 }
 function openPicker() {
-  picked = program; drawPrograms(); setLang(picked);
+  picked = teacher ? 'hu' : program; drawPrograms(); setLang(teacher ? 'hu' : studentLang());   // oktatónál mindig a magyar az alap; hallgatónál a mentett képzése
   $('groupList').replaceChildren(...data.groups.map(g => {
     const l = el('label'), i = el('input');
     i.type = data.single ? 'radio' : 'checkbox'; i.name = 'group'; i.value = g; i.checked = mine.includes(g);
@@ -1006,13 +1019,14 @@ function openPicker() {
 $('save').onclick = async () => {
   const sel = [...$('groupList').querySelectorAll('input:checked')].map(i => i.value);
   if (!sel.length) return alert(tr('Válaszd ki a csoportodat!'));
-  const before = program;
+  const before = program, lang = store.get(LANG_KEY);
   program = picked;
+  if (program !== before) store.set(LANG_KEY, '');   // másik képzésnél a feliratok is annak a nyelvén indulnak
   $('save').disabled = true;
   const wasTeacher = teacher; teacher = null;
   const ok = await useData(false);
   $('save').disabled = false;
-  if (!ok) { teacher = wasTeacher; program = before; return alert(tr('Ehhez a képzéshez még nincs feltöltve órarend.')); }
+  if (!ok) { teacher = wasTeacher; program = before; store.set(LANG_KEY, lang || ''); return alert(tr('Ehhez a képzéshez még nincs feltöltve órarend.')); }
   store.set(PROGRAM_KEY, program);
   mine = sel; store.set(KEY, JSON.stringify(mine));
   store.set(TEACHER, '');
@@ -1476,7 +1490,7 @@ async function buildData(forTeacher) {
 }
 async function useData(forTeacher) {
   const next = await buildData(forTeacher);
-  if (next) { data = next; setLang(forTeacher ? 'hu' : program); }
+  if (next) { data = next; setLang(forTeacher ? 'hu' : studentLang()); }
   return !!next;
 }
 async function refreshTimetable() {
@@ -1655,7 +1669,7 @@ async function mailLink() {
       if (!list.some(e => e.date === today)) cursor = (list.find(e => e.date > today) || list.at(-1))?.date || cursor;
     } catch {}   // megváltozott jelszó: újra be kell lépni
   }
-  if (teacher) recordHeld(); else setLang(program);
+  if (teacher) recordHeld(); else setLang(studentLang());
   if (teacher || mine.length) render(); else openPicker();
   pushSync();
   showPopup();

@@ -7,7 +7,10 @@ const PROGRAMS = {
 };
 const PROGRAM_KEY = 'orarend.program';
 let program = (() => { try { const p = localStorage.getItem(PROGRAM_KEY); return PROGRAMS[p] ? p : 'hu'; } catch { return 'hu'; } })();
-let uiLang = program;
+// a feliratok nyelve a beállításokban a képzéstől függetlenül is választható; alapból a képzés nyelve
+const LANG_KEY = 'orarend.lang';
+const studentLang = () => { try { const l = localStorage.getItem(LANG_KEY); return PROGRAMS[l] ? l : program; } catch { return program; } };
+let uiLang = studentLang();
 const LOCALE = () => PROGRAMS[uiLang].locale;
 
 // [magyar, angol, német]
@@ -26,7 +29,7 @@ const WORDS = [
   ['Melyik csoportokba tartozol?', 'Which groups are you in?', 'In welchen Gruppen bist du?'], ['Jelöld be mindet.', 'Tick all that apply.', 'Wähle alle zutreffenden.'],
   ['Mentés', 'Save', 'Speichern'], ['Válaszd ki a csoportodat!', 'Please choose your group!', 'Bitte wähle deine Gruppe!'],
   ['Ehhez a képzéshez még nincs feltöltve órarend.', 'No timetable has been uploaded for this programme yet.', 'Für diesen Studiengang wurde noch kein Stundenplan hochgeladen.'],
-  ['Képzés', 'Programme', 'Studiengang'], ['Csoport módosítása', 'Change group', 'Gruppe ändern'],
+  ['Képzés', 'Programme', 'Studiengang'], ['Az app nyelve', 'App language', 'Sprache der App'], ['Csak a feliratok nyelve változik, az órarend nem.', 'Only the labels change, not the timetable.', 'Nur die Beschriftungen ändern sich, nicht der Stundenplan.'], ['Csoport módosítása', 'Change group', 'Gruppe ändern'],
   ['Ezen a napon nincs órád itt.', 'You have no classes on this day.', 'An diesem Tag hast du keine Veranstaltungen.'],
   ['Ebben a hónapban nincs órád itt.', 'You have no classes this month.', 'In diesem Monat hast du keine Veranstaltungen.'],
   ['Az órarend frissült.', 'The timetable has been updated.', 'Der Stundenplan wurde aktualisiert.'],
@@ -149,4 +152,4 @@ new MutationObserver(list => {
     else translateTree(m.target);
   }
 }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS });
-setLang(program);
+setLang(studentLang());
