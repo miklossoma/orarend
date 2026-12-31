@@ -20,7 +20,7 @@ const langOf = e => e.lang || tcfg?.lang || 'magyar';
 
 // Helyszín -> épület a térképen. pin: szárny jelölése a térkép koordinátáiban
 const ROOMS = [
-  [/^tanterem$/i, { b:'A', text:'A épület, földszint' }],
+  [/^(tanterem|lecture hall)$/i, { b:'A', text:'A épület, földszint' }],
   [/^haynal/i, { b:'A', text:'A épület, 2. emelet, déli szárny', pin:[180,470] }],
   [/^bdg\.?\s*["“”„]?\s*a\b/i, { b:'A' }], [/^bdg\.?\s*["“”„]?\s*b\b/i, { b:'B' }], [/^bdg\.?\s*["“”„]?\s*g\b/i, { b:'G' }], [/^tx bdg/i, { b:'Tx' }], [/^derma/i, { b:'Bőr' }],
   [/^msd/i, { b:'A', text:'A épület, 2. emelet, északi szárny', pin:[192,318] }],
@@ -1042,8 +1042,11 @@ async function loadTeacherConfig(pw) {
   try { return JSON.parse(await (await decryptFile(buf, pw)).text()); }
   catch { throw new Error('Hibás oktatói jelszó.'); }
 }
-function showTeacherSet() {
-  const names = teacherList(data.events).sort((a,b) => a.localeCompare(b, 'hu'));
+async function showTeacherSet() {
+  // a névlistában mindhárom képzés oktatói szerepelnek, akkor is, ha az eszközön most csak az egyik órarend van betöltve
+  const all = [...data.events];
+  for (const p of ['hu', 'en', 'de']) all.push(...((p === 'hu' ? await huData().catch(() => null) : await programData(p))?.events || []).map(e => ({ ...e, teachers: e.teachers.map(fixName) })));
+  const names = teacherList(all).sort((a,b) => a.localeCompare(b, 'hu'));
   let saved = {}; try { saved = JSON.parse(store.get(TEACHER)) || {}; } catch {}
   if (testAlive()) names.push(TEST_TEACHER);
   $('teacherName').replaceChildren(new Option('Válassz…', ''), ...names.map(n => new Option(n, n)));
