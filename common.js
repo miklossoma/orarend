@@ -400,3 +400,39 @@ if (typeof document !== 'undefined') (() => {
     input.form?.addEventListener('submit', () => set(false));   // belépéskor újra elrejtve
   });
 })();
+
+// reggeli levelek: minden óranapra és alcsoportra egy kész levéltörzs, a kulcs „éééé-hh-nn|alcsoport” (a Google levélkészítő használja)
+const WEEKDAYS = ['vasárnap','hétfő','kedd','szerda','csütörtök','péntek','szombat'];
+function morningMails(events, materials, appUrl) {
+  const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const link = (url, text) => `<a href="${esc(url)}">${esc(text)}</a>`;
+  const material = m => {
+    if (m.url) return `<li>${link(m.url, m.name)}</li>`;
+    if (m.text) return `<li>${esc(m.name)}<ol>${m.text.split('\n').map(t => t.trim().replace(/^\d{1,3}[.)]\s+/, '')).filter(Boolean).map(t => `<li>${esc(t)}</li>`).join('')}</ol></li>`;
+    return `<li>${esc(m.name)} – ${link(appUrl, 'az appban nyitható meg')}</li>`;
+  };
+  const list = items => items.length ? `<ul>${items.map(material).join('')}</ul>` : '';
+  const general = materials.filter(m => !m.title);
+  const out = {};
+  for (const g of [...new Set(events.flatMap(e => e.groups))].filter(g => !isAll(g))) {
+    const mine = events.filter(e => e.title !== 'Ebédszünet' && e.groups.some(x => x === g || isAll(x)));
+    const days = [...new Set(mine.map(e => e.date))].sort();
+    days.forEach((date, i) => {
+      const left = days.length - i - 1;
+      const [y, mo, d] = date.split('-').map(Number);   // a Google-szkript nem ismeri a magyar dátumformát
+      const day = `${y}. ${MONTHS[mo - 1]} ${d}., ${WEEKDAYS[new Date(Date.UTC(y, mo - 1, d)).getUTCDay()]}`;
+      const lessons = mine.filter(e => e.date === date).sort((a, b) => a.start.localeCompare(b.start)).map(e =>
+        `<p><b>${e.allDay ? 'Egész nap' : `${e.start}–${e.end}`} · ${esc(e.title)}</b>`
+        + (e.place ? `<br>Helyszín: ${esc(e.place)}` : '')
+        + (e.teachers.length ? `<br>Oktató: ${esc(e.teachers.join(', '))}` : '')
+        + (e.link ? `<br>${link(e.link, 'Az óra linkje')}` : '')
+        + `</p>` + list(materials.filter(m => m.title === e.title)));
+      out[`${date}|${g}`] = `<p>${esc(day)} – a blokk ${i + 1}. napja, ${left ? `utána még ${left} nap van hátra.` : 'ez az utolsó nap.'}</p>`
+        + `<h3>Mai óráid</h3>${lessons.join('')}`
+        + (general.length ? `<h3>Általános segédanyagok</h3>${list(general)}` : '')
+        + `<p>${link(appUrl, 'Az app megnyitása')}</p>`
+        + `<p style="color:#777;font-size:12px">Ha nem kérsz több ilyen levelet: az appban Beállítások (fogaskerék) → „Nem kérek reggeli összefoglaló emailt”.</p>`;
+    });
+  }
+  return out;
+}

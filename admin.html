@@ -186,6 +186,13 @@
   <p><input id="ttUrl" type="url" placeholder="https://script.google.com/…/exec" style="width:100%;padding:10px;font:inherit"></p>
   <button id="ttSave" class="primary">Ellenőrzés és mentés</button>
   <div id="ttReport" role="status"></div>
+  <h2>Reggeli levelek</h2>
+  <p class="empty">Google-szkript, amely minden reggel a táblázat friss állapotából elkészíti a hallgatói leveleket.</p>
+  <button id="lCode" class="primary">Levélkészítő szkript másolása</button>
+  <textarea id="lText" rows="6" readonly hidden style="width:100%"></textarea>
+  <p><input id="lUrl" type="url" placeholder="A közzétett szkript címe (https://script.google.com/…/exec)" style="width:100%;padding:10px;font:inherit"></p>
+  <button id="lSave" class="primary">Cím mentése</button>
+  <p id="lReport" role="status"></p>
   <h2>Segédanyagok</h2>
   <p class="empty">Először írd be fent a jelszót (ugyanazt, amivel az órarendet titkosítottad).</p>
   <button id="mLoad" class="primary">Segédanyagok betöltése</button>
@@ -199,6 +206,7 @@
     <p id="mMsg" role="status"></p>
     <div id="mList"></div>
     <button id="mSave" class="primary">Lista letöltése (anyagok.enc)</button>
+    <button id="mMail" class="primary">Anyagok küldése a levélkészítőnek</button>
     <button id="mCsv" class="primary">Lista a reggeli e-mailhez (anyagok.csv) – ne töltsd fel a GitHubra</button>
     <p class="empty">Töltsd fel a GitHubra az anyagok.enc fájlt és az újonnan letöltött a-….enc fájlokat, a nevük változtatása nélkül. Ha jelszót cserélsz, a segédanyagokat újra fel kell venni.</p>
   </div>
@@ -343,7 +351,8 @@ $('mLoad').onclick = async () => {
       const conf = await get('orarend.json');
       if (conf) { const out = await fetchSheetRows(JSON.parse(new TextDecoder().decode(conf)).api, pw); if (out.ok) sheet = sheetTimetable(out.rows); }
     } catch {}
-    const titles = [...new Set((sheet?.events.length ? sheet : await readTimetable(xlsx)).events.map(e => e.title))].filter(t => t !== 'Ebédszünet').sort((a,b) => a.localeCompare(b, 'hu'));
+    mailEvents = (sheet?.events.length ? sheet : await readTimetable(xlsx)).events;
+    const titles = [...new Set(mailEvents.map(e => e.title))].filter(t => t !== 'Ebédszünet').sort((a,b) => a.localeCompare(b, 'hu'));
     items = list; mPw = pw;
     $('mTitle').replaceChildren(new Option('Általános (nem kötődik órához)', ''), new Option('TÉTELSOR', '#tetelsor'), ...titles.map(t => new Option(t, t)));
     $('mForm').hidden = false; listItems();
@@ -400,7 +409,45 @@ $('mAdd').onclick = async () => {
   $('mName').value = $('mUrl').value = $('mFile').value = $('mText').value = '';
   $('mMsg').textContent = 'Hozzáadva. A végén töltsd le a listát.';
 };
-$('mSave').onclick = async () => save(await encryptFile(new TextEncoder().encode(JSON.stringify(items)), mPw), 'anyagok.enc');
+$('mSave').onclick = async () => { save(await encryptFile(new TextEncoder().encode(JSON.stringify(items)), mPw), 'anyagok.enc'); await sendMaterials(true); };
+let mailEvents = [];
+// az anyaglista átadása a levélkészítő szkriptnek (ha már be van állítva)
+async function sendMaterials(quiet) {
+  const conf = await fetch('levelek.json', { cache: 'no-cache' });
+  const api = conf.ok ? (await conf.json()).api : '';
+  if (!api) return quiet || alert('A levélkészítő még nincs beállítva (Reggeli levelek rész).');
+  const proof = await hmacSign(mPw.normalize(), 'levelek-anyagok');
+  const list = items.filter(m => m.title !== '#tetelsor').map(({ title, name, url, text, file }) => ({ title, name, url, text, file }));
+  let out;
+  try { out = await (await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ a: 'materials', proof, list }) })).json(); }
+  catch { out = { ok: false, error: 'a szolgáltatás nem válaszol' }; }
+  alert(out.ok ? `A levélkészítő megkapta az anyaglistát (${out.count} anyag).` : 'Az anyaglista nem jutott el a levélkészítőhöz: ' + out.error);
+}
+$('mMail').onclick = () => sendMaterials(false);
+$('lCode').onclick = async () => {
+  const say = text => $('lReport').textContent = text;
+  try {
+    const text = async name => { const r = await fetch(name, { cache: 'no-cache' }); if (!r.ok) throw new Error(`A ${name} fájl hiányzik a tárhelyről.`); return r.text(); };
+    const [template, timetable, common] = await Promise.all(['levelek-szolgaltatas.gs', 'orarend-szolgaltatas.gs', 'common.js'].map(text));
+    const a = timetable.indexOf('const SHEET_TYPE'), b = timetable.indexOf('// a táblázatot legfeljebb percenként');
+    if (a < 0 || b < 0 || !common.includes('function morningMails')) throw new Error('A tárhelyen lévő fájlok nem egyforma változatúak. Töltsd fel újra mindet.');
+    const code = [template.replace("'__APP__'", JSON.stringify(new URL('./', location.href).href)),
+      "const FILE = 'orarend_magyar_blokk_4';", timetable.slice(a, b), common].join('\n');
+    $('lText').value = code; $('lText').hidden = false;
+    try { await navigator.clipboard.writeText(code); say('A kód a vágólapon van.'); }
+    catch { $('lText').select(); say('Jelöld ki és másold ki a fenti mező teljes tartalmát.'); }
+  } catch (err) { say('Nem sikerült: ' + err.message); }
+};
+$('lSave').onclick = async () => {
+  const api = val('lUrl'), say = text => $('lReport').textContent = text;
+  if (!val('tToken')) return alert('Írd be fent a GitHub hozzáférési kulcsot.');
+  if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(api)) return alert('A cím https://script.google.com/… kezdetű és /exec végű legyen.');
+  try {
+    const old = await gh('levelek.json');
+    await put('levelek.json', new Blob([JSON.stringify({ api })]), old?.sha);
+    say('Elmentve. Egy-két perc múlva lent, a Segédanyagoknál küldd el az anyaglistát.');
+  } catch (err) { say('Nem sikerült: ' + err.message); }
+};
 // a Google-táblázat "Anyagok" lapjához: óra | megnevezés | link | fájlnév | típus
 $('mCsv').onclick = () => {
   const cell = v => '"' + String(v || '').replace(/"/g, '""') + '"';

@@ -218,9 +218,9 @@ const MAIL_FORM = {
 function withClassDays(href) {
   const url = new URL(href);
   if (url.searchParams.get('id') !== new URL(MAIL_FORM.url).searchParams.get('id')) return href;
-  const today = iso(new Date());   // a „nap:” előtag nélkül az Excel egyetlen dátumot átalakítana
+  const today = iso(new Date());   // az alcsoport dönti el, melyik levelet kapja; az előtag miatt az Excel szövegként kezeli
   const days = [...new Set(myEvents().filter(e => e.date >= today && e.title !== 'Ebédszünet').map(e => e.date))].sort();
-  return days.length ? `${href}&${MAIL_FORM.days}=${encodeURIComponent('nap:' + days.join(','))}` : href;
+  return days.length ? `${href}&${MAIL_FORM.days}=${encodeURIComponent(`cs:${mine[0]};nap:${days.join(',')}`)}` : href;
 }
 const mailOptLink = on => `${MAIL_FORM.url}&${MAIL_FORM.ora}=${encodeURIComponent(on ? 'Feliratkozás' : 'Leiratkozás')}&${MAIL_FORM.days}=${on ? 'IGEN' : 'NEM'}`;
 
