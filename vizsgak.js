@@ -22,9 +22,44 @@ function examDate(month, day, today) {
     .sort((a, b) => Math.abs(Date.parse(a) - now) - Math.abs(Date.parse(b) - now))[0];
 }
 
+// OSCE fülek („… OSCE” a fül neve): soronként egy vizsga. A oszlop: dátum, mellette az időpont, utána a beosztás
+// szerinti oszlopok nevekkel. A fejléc az első dátumos sor fölött van; az „Ellenőr” a tőle balra lévő feladathoz tartozik.
+const OSCE_MINUTES = 90;
+function osceExams(sheet, name) {
+  const rows = sheet.rows, at = (r, c) => String(rows[r]?.[c] ?? '').trim();
+  const timeCol = r => [1, 2, 3].find(c => timeOf(at(r, c)));
+  const first = rows.findIndex((row, r) => toDate(at(r, 0)) && timeCol(r));
+  if (first < 0) return [];
+  let head = first - 1;
+  while (head >= 0 && rows[head].filter(v => String(v ?? '').trim()).length < 3) head--;
+  const column = c => at(head, c).replace(/\(.*?\)/g, '').replace(/\s+/g, ' ').trim();
+  const roleOf = c => {
+    if (!/^ellenor/.test(plain(column(c)))) return column(c);
+    let k = c - 1;
+    while (k > 0 && (!column(k) || /^ellenor/.test(plain(column(k))))) k--;
+    return column(k) ? `Ellenőr – ${column(k)}` : column(c);
+  };
+  const about = plain(`${sheet.name} ${rows.slice(0, first).flat().join(' ')}`);
+  const lang = /angol|english/.test(plain(sheet.name)) ? 'Angol' : /nemet|german|deutsch/.test(plain(sheet.name)) ? 'Német'
+    : /magyar/.test(plain(sheet.name)) ? 'Magyar' : /angol|english/.test(about) && !/magyar nyelv/.test(about) ? 'Angol' : /\bnemet (proped|osce|vizsga)/.test(about) ? 'Német' : 'Magyar';
+  const found = [];
+  for (let r = first; r < rows.length; r++) {
+    const date = toDate(at(r, 0)), tc = timeCol(r);
+    if (!date || !tc) continue;
+    const roles = [];
+    rows[r].forEach((v, c) => { if (c > tc && String(v ?? '').trim() && isExamMe(String(v), name)) roles.push(roleOf(c)); });
+    if (!roles.length) continue;
+    const time = timeOf(at(r, tc)), [h, m] = time.split(':').map(Number), end = h * 60 + m + OSCE_MINUTES;
+    found.push({ date, time, end: `${pad(Math.floor(end / 60) % 24)}:${pad(end % 60)}`, title: `${lang} OSCE vizsga`,
+      role: [...new Set(roles.filter(Boolean))].join(', '), group: '', others: [] });
+  }
+  return found;
+}
+
 function findExams(sheets, name, today) {
   const found = [];
   for (const sheet of sheets) {
+    if (plain(sheet.name).includes('osce')) { found.push(...osceExams(sheet, name)); continue; }
     const rows = sheet.rows, at = (r, c) => String(rows[r]?.[c] ?? '').trim();
     const anchors = [];
     rows.forEach((row, r) => row.forEach((v, c) => {
@@ -72,6 +107,7 @@ const examPractical = e => examFinal(e) && plain(e.role).startsWith('gyak');
 function examPay(e) {
   const foreign = /angol|nemet|english|german/.test(plain(e.title));
   if (examPractical(e)) return 5;
+  if (plain(e.title).includes('osce')) return foreign ? 30 : 20;
   if (examFinal(e)) return foreign ? 30 : 20;
   return plain(e.title).includes('blokk') ? (foreign ? 15 : 10) : 0;
 }
@@ -98,7 +134,7 @@ function recordExams() {
 function examCard(e, mark) {
   const card = el('div', 'examcard' + (mark ? ' ' + mark : ''));
   if (mark) card.append(el('em', '', mark === 'gone' ? 'Törölve vagy megváltozott' : 'Új vagy módosult'));
-  card.append(el('b', '', fmt(e.date, { month: 'long', day: 'numeric', weekday: 'long' }) + (e.time ? ` · ${e.time}` : '')), el('strong', '', e.title),
+  card.append(el('b', '', fmt(e.date, { month: 'long', day: 'numeric', weekday: 'long' }) + (e.time ? ` · ${e.time}${e.end ? '–' + e.end : ''}` : '')), el('strong', '', e.title),
     el('small', '', [e.group, e.role && !examPractical(e) && `beosztás: ${e.role}`].filter(Boolean).join(' · ')));
   if (examPractical(e)) card.append(el('span', 'practical', 'Gyakorlati vizsga'));
   if (examFinal(e) && e.others.length) card.append(el('small', '', 'Együtt: ' + e.others.join(', ')));

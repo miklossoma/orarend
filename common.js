@@ -163,7 +163,7 @@ try {
     if (newKey !== key) localStorage.removeItem(key);
   }
 } catch {}
-const EXTRA_TEACHERS = ['A. Viktória', 'N. Balázs'];
+const EXTRA_TEACHERS = ['A. Viktória', 'L. Júlia', 'N. Balázs'];
 const teacherList = events => [...new Set([...teacherNames(events.filter(e => !e.allTeachers).flatMap(e => e.teachers)), ...EXTRA_TEACHERS])];
 
 // A "Kivel?" cella nevei külön-külön: "A. Béla/C. Dóra", "E. Ferenc (G. Hanna), I. János"
