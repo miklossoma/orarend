@@ -15,6 +15,12 @@ const LOCALE = () => PROGRAMS[uiLang].locale;
 
 // [magyar, angol, német]
 const WORDS = [
+  ['Mentés másik telefonra', 'Move to another phone', 'Auf ein anderes Handy übertragen'],
+  ['A kód a megszerzett achievementjeidet őrzi. Tedd el például magadnak küldött üzenetben, és az új telefonon illeszd be alul.', 'The code stores the achievements you have earned. Keep it, for example in a message to yourself, and paste it below on your new phone.', 'Der Code speichert deine erworbenen Achievements. Bewahre ihn z. B. in einer Nachricht an dich selbst auf und füge ihn unten auf dem neuen Handy ein.'],
+  ['Mentési kód készítése', 'Create backup code', 'Sicherungscode erstellen'], ['Kód másolása', 'Copy code', 'Code kopieren'], ['Visszaállítás kódból', 'Restore from code', 'Aus Code wiederherstellen'],
+  ['Mentési kód', 'Backup code', 'Sicherungscode'], ['Ide másold a mentési kódot', 'Paste your backup code here', 'Sicherungscode hier einfügen'],
+  ['Még nincs menthető achievment.', 'No achievements to save yet.', 'Noch keine Achievements zum Sichern.'], ['A kód a vágólapra került.', 'Code copied.', 'Code kopiert.'],
+  ['Jelöld ki és másold ki a kódot.', 'Select and copy the code.', 'Markiere und kopiere den Code.'], ['Hibás vagy hiányos kód.', 'Wrong or incomplete code.', 'Falscher oder unvollständiger Code.'], ['Ezek már mind megvannak.', 'You already have all of these.', 'Die hast du bereits alle.'],
   ['Belgyógyászat 5. év', 'Internal Medicine, Year 5', 'Innere Medizin, 5. Jahr'],
   ['Csoportom', 'My group', 'Meine Gruppe'], ['Napi', 'Day', 'Tag'], ['Heti', 'Week', 'Woche'], ['Havi', 'Month', 'Monat'],
   ['Anyagok', 'Materials', 'Materialien'], ['Tételsor', 'Exam topics', 'Prüfungsthemen'], ['Üzenetek', 'Messages', 'Nachrichten'],
@@ -91,6 +97,7 @@ const WORDS = [
 ];
 // változó részt tartalmazó feliratok: [minta, angol, német]; a $1… a magyar szöveg megfelelő darabja
 const PATTERNS = [
+  [/^Visszaállítva: (\d+) óra$/, 'Restored: $1 classes', 'Wiederhergestellt: $1 Veranstaltungen'],
   [/^(.+) mutatása a térképen$/, 'Show $1 on the map', '$1 auf der Karte zeigen'],
   [/^Blokk (\d+)$/, 'Block $1', 'Block $1'],
   [/^(.+) · Mindenkinek$/, '$1 · To everyone', '$1 · An alle'],

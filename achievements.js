@@ -398,3 +398,69 @@ function celebrate(i, headline, name, sub, target) {
   timer = setTimeout(leave, calm ? 5000 : 6200);   // a berepülés után még 5 másodperc
   });
 }
+
+// ---------- mentés másik telefonra: a megszerzett achievementek rövid, bemásolható kódban ----------
+// Óránként 5 bájt (nap, kezdés, achievment sorszáma), a végén a mérföldkövek és egy ellenőrző összeg.
+const SAVE_HEAD = 'BGY1-', SAVE_EPOCH = Date.UTC(2026, 0, 1);
+const saveMin = t => { const m = /(\d{1,2})[:.](\d{2})/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : 0xFFFF; };
+const saveSum = b => b.reduce((a, x) => (a * 31 + x) & 0xFFFF, 7);
+function saveCode() {
+  const out = [];
+  for (const [key, i] of Object.entries(achDone())) {
+    const [date, start] = key.split('|'), day = Math.round((Date.parse(date) - SAVE_EPOCH) / 864e5), min = saveMin(start);
+    if (day >= 0 && day <= 0xFFFF) out.push(day >> 8, day & 255, min >> 8, min & 255, i);
+  }
+  const got = mileDone();
+  out.push(MILES.reduce((bits, m, k) => bits | (got[m.id] ? 1 << k : 0), 0));
+  const sum = saveSum(out); out.push(sum >> 8, sum & 255);
+  return SAVE_HEAD + btoa(String.fromCharCode(...out)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+// hozzáadja a kódban lévőket a meglévőkhöz; a hozzáadottak száma, hibás kódnál -1
+function loadCode(text) {
+  const clean = String(text).replace(/\s+/g, '');
+  const at = clean.toUpperCase().indexOf(SAVE_HEAD);
+  if (at < 0) return -1;
+  let b;
+  try { b = [...atob(clean.slice(at + SAVE_HEAD.length).replace(/-/g, '+').replace(/_/g, '/'))].map(c => c.charCodeAt(0)); } catch { return -1; }
+  if (b.length < 3 || (b.length - 3) % 5 || saveSum(b.slice(0, -2)) !== (b.at(-2) << 8 | b.at(-1))) return -1;
+  const done = achDone(), events = myEvents();
+  const same = (date, min, i) => Object.entries(done).some(([k, v]) => { const [d, s] = k.split('|'); return d === date && saveMin(s) === min && v === i; });
+  let added = 0;
+  for (let p = 0; p + 5 <= b.length - 3; p += 5) {
+    const date = new Date(SAVE_EPOCH + (b[p] << 8 | b[p + 1]) * 864e5).toISOString().slice(0, 10), min = b[p + 2] << 8 | b[p + 3], i = b[p + 4];
+    if (!ACH[i] || same(date, min, i)) continue;
+    const lesson = events.find(e => e.date === date && saveMin(e.start) === min && achIndex(e.title) === i);
+    const start = min === 0xFFFF ? '' : `${String(min / 60 | 0).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+    done[lesson ? lessonKey(lesson) : `${date}|${start}|${ACH[i][0]}`] = i; added++;
+  }
+  store.set(ACH_STORE, JSON.stringify(done));
+  const got = mileDone(), bits = b.at(-3);
+  MILES.forEach((m, k) => { if (bits >> k & 1 && !got[m.id]) got[m.id] = Date.now(); });
+  store.set(ACH_MILE, JSON.stringify(got));
+  return added;
+}
+function backupBox() {
+  const box = el('div', 'pushbox savebox');
+  const area = (label, read) => { const a = document.createElement('textarea'); a.rows = 3; a.readOnly = read; a.setAttribute('aria-label', label); a.spellcheck = false; return a; };
+  const out = area('Mentési kód', true), in_ = area('Ide másold a mentési kódot', false);
+  out.hidden = true; in_.placeholder = tr('Ide másold a mentési kódot');
+  const make = el('button', 'primary', 'Mentési kód készítése'), copy = el('button', 'mailon', 'Kód másolása'), load = el('button', 'mailon', 'Visszaállítás kódból');
+  copy.hidden = true;
+  make.onclick = () => {
+    if (!Object.keys(achDone()).length) return toast('Még nincs menthető achievment.');
+    out.value = saveCode(); out.hidden = copy.hidden = false;
+  };
+  copy.onclick = async () => {
+    try { await navigator.clipboard.writeText(out.value); toast('A kód a vágólapra került.'); }
+    catch { out.focus(); out.select(); toast('Jelöld ki és másold ki a kódot.'); }
+  };
+  load.onclick = () => {
+    const n = loadCode(in_.value);
+    if (n < 0) return toast('Hibás vagy hiányos kód.');
+    in_.value = '';
+    toast(n ? `Visszaállítva: ${n} óra` : 'Ezek már mind megvannak.');
+  };
+  box.append(el('b', '', 'Mentés másik telefonra'), el('p', '', 'A kód a megszerzett achievementjeidet őrzi. Tedd el például magadnak küldött üzenetben, és az új telefonon illeszd be alul.'),
+    make, out, copy, in_, load);
+  return box;
+}

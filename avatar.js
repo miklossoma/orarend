@@ -1071,7 +1071,8 @@ function openCity(who) {
     if (isTest(who)) {   // a seregcsata egyelőre csak a próbaoktatónak látszik
       const war = el('button', 'cityback citybattle', '🗡 Csata'); war.onclick = () => openArmyBattle(who);
       const map = el('button', 'cityback cityworld', '🗺 Térkép'); map.onclick = () => openWorld(who); const help = el('button', 'cityback cityhelpbtn', '?'); help.onclick = () => gameHelp(stage, 'varos'); help.setAttribute('aria-label', 'Súgó');
-      stage.append(war, map, help);
+      const cards = el('button', 'cityback citycards', '🃏 Aréna'); cards.onclick = () => openCardArena(who);
+      stage.append(war, map, help, cards);
     }
   }).catch(() => {
     const back = el('button', 'cityback', '‹ Vissza'); back.onclick = leave;
@@ -1098,6 +1099,28 @@ function openArmyBattle(who, opt) {
   loadBattle().then(() => { if (!closed) stop = battleStage(stage, who, () => d.close(), opt); }).catch(() => {
     const back = el('button', 'cityback', '‹ Vissza'); back.onclick = () => d.close();
     stage.replaceChildren(el('p', 'cityerr', 'A csata most nem tölthető be. Ellenőrizd az internetkapcsolatot.'), back);
+  });
+}
+
+// kártyajáték (egyelőre csak a próbaoktatónak); a fájlok csak megnyitáskor töltődnek be
+let cardLoading = null;
+const loadCards = () => cardLoading ||= ['kartyak.js', 'kartya-motor.js', 'kartya-kepek.js', 'kartya-arena.js'].reduce((p, src) => p.then(() => new Promise((done, fail) => {
+  if (document.querySelector(`script[src="${src}"]`)) return done();
+  const s = document.createElement('script'); s.src = src; s.onload = done;
+  s.onerror = () => { s.remove(); fail(new Error(src)); };
+  document.head.append(s);
+})), Promise.resolve()).catch(e => { cardLoading = null; throw e; });
+function openCardArena(who) {
+  if (document.querySelector('dialog.cards')) return;
+  const d = el('dialog', 'cards'), stage = el('div', 'stage');
+  d.setAttribute('aria-label', 'Kártyaaréna'); d.append(stage);
+  let stop = null, closed = false;
+  d.onclose = () => { closed = true; stop?.(); d.remove(); };
+  d.oncancel = e => { e.preventDefault(); d.close(); };
+  document.body.append(d); d.showModal();
+  loadCards().then(() => { if (!closed) stop = kartyaArena(stage, who, () => d.close()); }).catch(() => {
+    const back = el('button', 'cityback', '‹ Vissza'); back.onclick = () => d.close();
+    stage.replaceChildren(el('p', 'cityerr', 'Az aréna most nem tölthető be. Ellenőrizd az internetkapcsolatot.'), back);
   });
 }
 

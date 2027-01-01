@@ -436,3 +436,9 @@ dialog.city .stage{overflow:hidden;background:#1a1c42;touch-action:none}
 .programs{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:0 0 12px}
 .programs .prog{flex:1 1 90px;padding:9px 6px;border:2px solid #c3c8d8;border-radius:10px;background:#fff;color:#232f61;font:inherit;font-weight:700;cursor:pointer}
 .programs .prog.on{border-color:#232f61;background:#232f61;color:#fff}
+/* kártyaaréna */
+.citycards{left:calc(max(10px,env(safe-area-inset-top)) + 436px)}
+dialog.cards{width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#171228;overflow:hidden}
+dialog.cards .stage{position:relative;width:100%;height:100%}
+dialog.cards .cityback{position:absolute}
+.savebox textarea{width:100%;box-sizing:border-box;margin:8px 0;padding:8px;border:2px solid #c3c8d8;border-radius:10px;font:13px ui-monospace,monospace;word-break:break-all;resize:vertical}

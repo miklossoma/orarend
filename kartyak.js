@@ -1,0 +1,70 @@
+// KÁRTYAJÁTÉK – LAPOK. Új lap vagy kiegészítő felvételéhez elég ezt a fájlt szerkeszteni.
+//
+// Lap:  { id:'egyedi', nev:'Név', ar:mana, t:támadás, e:élet,      (varázslatnál t és e nincs)
+//         ritkasag:'alap'|'ritka'|'epikus'|'legendas', kep:'u0' (egységkép) | 'm0' (kórokozó) | '🔥' | 'kepek/valami.png',
+//         kulcs:['vedo','roham','ujjaszuletes','mereg','rezisztens','regeneral'],
+//         cel:'ellenseg'|'barat'        (ha kijátszáskor célpontot kell választani)
+//         hatas:[{ mikor:'kijatszas'|'korvege'|'halal', mit:'sebez'|'gyogyit'|'fagyaszt'|'huz'|'erosit'|'idez',
+//                  kire:'cel'|'ellenfelek'|'ellenseg-egysegek'|'sajat-egysegek'|'szomszedok'|'sajat-hos'|'ellenseg-hos'|'veletlen-ellenseg',
+//                  mennyi:2, mitIdez:'lap-id' }],
+//         szoveg:'A lapon olvasható leírás' }
+//
+// Kiegészítő: KARTYA.kiegeszito({ id:'tel', nev:'Téli kiegészítő', lapok:[ ...lapok ] });
+// A győzelemért kapott lapok a gyűjthető (gyujtheto ≠ false) kiegészítőkből jönnek.
+'use strict';
+const KARTYA = {
+  keszletek: [], lapok: {}, ellenfelek: [],
+  kiegeszito(k) {
+    this.keszletek.push(k);
+    for (const l of k.lapok) {
+      if (this.lapok[l.id]) throw new Error('Kétszer szereplő lapazonosító: ' + l.id);
+      this.lapok[l.id] = { kulcs: [], hatas: [], ...l, keszlet: k.id, tipus: l.t === undefined ? 'varazslat' : 'egyseg', gyujtheto: k.gyujtheto !== false && l.gyujtheto !== false };
+    }
+  },
+  // ebből a lapból legfeljebb ennyi lehet a gyűjteményben és a pakliban
+  maxPeldany(id) { return this.lapok[id]?.ritkasag === 'legendas' ? 1 : 2; },
+};
+// szabályok egy helyen
+KARTYA.szabaly = { hosElet: 20, pakli: 20, helyek: 4, maxMana: 8, maxKez: 7, kezdoLap: 3 };
+
+KARTYA.kiegeszito({ id: 'alap', nev: 'Alapkészlet', lapok: [
+  { id: 'inas', nev: 'Varázslóinas', ar: 1, t: 1, e: 2, ritkasag: 'alap', kep: 'u0', szoveg: '' },
+  { id: 'tanult', nev: 'Tanult inas', ar: 2, t: 2, e: 2, ritkasag: 'alap', kep: 'u1', cel: 'ellenseg', hatas: [{ mikor: 'kijatszas', mit: 'sebez', kire: 'cel', mennyi: 1 }], szoveg: 'Kijátszáskor 1 sebzés.' },
+  { id: 'ijasz', nev: 'Íjász', ar: 2, t: 2, e: 1, ritkasag: 'alap', kep: 'u2', kulcs: ['roham'], szoveg: 'Azonnal támadhat.' },
+  { id: 'fuves', nev: 'Füvesasszony', ar: 3, t: 1, e: 4, ritkasag: 'alap', kep: 'u4', hatas: [{ mikor: 'korvege', mit: 'gyogyit', kire: 'szomszedok', mennyi: 1 }], szoveg: 'Köröd végén gyógyítja a szomszédait (+1).' },
+  { id: 'alkimista', nev: 'Alkimista', ar: 3, t: 2, e: 3, ritkasag: 'ritka', kep: 'u5', kulcs: ['mereg'], szoveg: 'Mérgez: akit megsebez, körönként még 1-et veszít.' },
+  { id: 'fegyvernok', nev: 'Fegyvernök', ar: 4, t: 3, e: 6, ritkasag: 'alap', kep: 'u6', kulcs: ['vedo'], szoveg: 'Védő: előbb őt kell támadni.' },
+  { id: 'fonix', nev: 'Főnix', ar: 5, t: 4, e: 4, ritkasag: 'epikus', kep: 'u8', kulcs: ['ujjaszuletes'], szoveg: 'Egyszer feltámad 2 élettel.' },
+  { id: 'varazslo', nev: 'Varázsló', ar: 6, t: 5, e: 5, ritkasag: 'epikus', kep: 'u10', szoveg: '' },
+  { id: 'sarkany', nev: 'Ifjú sárkány', ar: 8, t: 8, e: 8, ritkasag: 'legendas', kep: 'u12', szoveg: 'A legerősebb lapod.' },
+  { id: 'gyogyitas', nev: 'Gyógyítás', ar: 2, ritkasag: 'alap', kep: '✚', cel: 'barat', hatas: [{ mikor: 'kijatszas', mit: 'gyogyit', kire: 'cel', mennyi: 5 }], szoveg: '+5 életerő a hősödnek vagy egy egységednek.' },
+  { id: 'jegnyil', nev: 'Jégnyíl', ar: 2, ritkasag: 'alap', kep: '❄️', cel: 'ellenseg', hatas: [{ mikor: 'kijatszas', mit: 'sebez', kire: 'cel', mennyi: 2 }, { mikor: 'kijatszas', mit: 'fagyaszt', kire: 'cel' }], szoveg: '2 sebzés, és a célpont egy körig nem támad.' },
+  { id: 'tuzgolyo', nev: 'Tűzgolyó', ar: 4, ritkasag: 'ritka', kep: '🔥', cel: 'ellenseg', hatas: [{ mikor: 'kijatszas', mit: 'sebez', kire: 'cel', mennyi: 6 }], szoveg: '6 sebzés egy ellenfélnek.' },
+  { id: 'tuzvihar', nev: 'Tűzvihar', ar: 6, ritkasag: 'epikus', kep: '🌋', hatas: [{ mikor: 'kijatszas', mit: 'sebez', kire: 'ellenfelek', mennyi: 3 }], szoveg: '3 sebzés minden ellenfélnek.' },
+] });
+
+// a gép lapjai: nem gyűjthetők
+KARTYA.kiegeszito({ id: 'korok', nev: 'Kórokozók', gyujtheto: false, lapok: [
+  { id: 'mssa', nev: 'MSSA', ar: 1, t: 1, e: 2, kep: 'm0', szoveg: '' },
+  { id: 'mssa2', nev: 'MSSA-telep', ar: 2, t: 2, e: 3, kep: 'm0', szoveg: '' },
+  { id: 'mrsa', nev: 'MRSA', ar: 3, t: 3, e: 3, kep: 'm1', kulcs: ['rezisztens'], szoveg: 'Rezisztens: a varázslatok fele sebzést okoznak.' },
+  { id: 'blast', nev: 'Blaszt', ar: 3, t: 2, e: 3, kep: 'm2', hatas: [{ mikor: 'halal', mit: 'idez', mitIdez: 'klon' }], szoveg: 'Halálakor osztódik.' },
+  { id: 'klon', nev: 'Klón', ar: 1, t: 1, e: 1, kep: 'm2', szoveg: '' },
+  { id: 'covid', nev: 'COVID-19', ar: 4, t: 3, e: 4, kep: 'm3', hatas: [{ mikor: 'kijatszas', mit: 'fagyaszt', kire: 'veletlen-ellenseg' }], szoveg: 'Megbetegít egy egységet: az egy körig nem támad.' },
+  { id: 'tumor', nev: 'Pancreasrák', ar: 5, t: 3, e: 8, kep: 'm4', kulcs: ['vedo'], szoveg: 'Védő.' },
+  { id: 'cre', nev: 'CRE', ar: 7, t: 6, e: 8, kep: 'm5', kulcs: ['rezisztens', 'regeneral'], szoveg: 'Rezisztens, és körönként 2-t regenerál.' },
+  { id: 'laz', nev: 'Láz', ar: 2, kep: '🌡️', hatas: [{ mikor: 'kijatszas', mit: 'sebez', kire: 'ellenseg-hos', mennyi: 2 }], szoveg: '2 sebzés a hősnek.' },
+  { id: 'gyulladas', nev: 'Gyulladás', ar: 4, kep: '💥', hatas: [{ mikor: 'kijatszas', mit: 'sebez', kire: 'ellenseg-egysegek', mennyi: 2 }], szoveg: '2 sebzés minden egységednek.' },
+] });
+
+// a gép ellenfelei, nehézségi sorrendben; a pakli: { lap-id: darab }
+KARTYA.ellenfelek = [
+  { id: 'mssa', nev: 'MSSA-raj', elet: 20, hatter: 'ret', kep: 'm0', pakli: { mssa: 3, mssa2: 8, mrsa: 6, laz: 3 } },
+  { id: 'mrsa', nev: 'MRSA-banda', elet: 22, hatter: 'mocsar', kep: 'm1', pakli: { mssa2: 6, mrsa: 8, tumor: 2, laz: 2, gyulladas: 2 } },
+  { id: 'blast', nev: 'Blasztok', elet: 24, hatter: 'mocsar', kep: 'm2', pakli: { mssa2: 3, mrsa: 2, blast: 8, tumor: 3, gyulladas: 2, laz: 2 } },
+  { id: 'covid', nev: 'COVID-19 hullám', elet: 22, hatter: 'ho', kep: 'm3', pakli: { mssa2: 5, mrsa: 5, covid: 6, tumor: 1, laz: 2, gyulladas: 1 } },
+  { id: 'cre', nev: 'CRE – a végső ellenfél', elet: 30, hatter: 'atok', kep: 'm5', pakli: { mssa2: 2, mrsa: 5, covid: 4, tumor: 3, cre: 4, gyulladas: 2 } },
+];
+// kezdő gyűjtemény (20 lap); a többit győzelmekkel lehet megszerezni
+KARTYA.kezdo = { inas: 2, tanult: 2, ijasz: 2, fuves: 2, alkimista: 2, fegyvernok: 2, gyogyitas: 2, jegnyil: 2, tuzgolyo: 1, fonix: 1, varazslo: 1, tuzvihar: 1 };
+if (typeof module !== 'undefined') module.exports = KARTYA;
