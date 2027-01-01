@@ -153,7 +153,7 @@ p{max-width:520px;margin:0 auto 8px}
 .meccs .lap .nv,.meccs .lap .hat,.meccs .lap .lr{color:#160a02}
 .meccs .lap.mehet{box-shadow:0 0 0 2.5px #7dffa2,0 0 14px 2px #5dff8a,0 6px 12px #000d}
 .meccs .lap.halvany{filter:saturate(.75) brightness(.9)}
-.meccs #kez .lap.draga{filter:grayscale(.75) brightness(.62)}
+.meccs #kez .lap.draga{filter:saturate(.6) brightness(.84)}
 /* a hősök képe nagyobb, hogy az avatár jól látszódjon */
 .meccs #sh img,.meccs #eh img{height:clamp(44px,17cqh,70px);width:auto;max-width:100%;object-fit:contain;image-rendering:pixelated}
 /* pakli: hátlapos kupac */
