@@ -1,5 +1,6 @@
 // Telefoncsere az adminon keresztül, szerver nélkül.
 // Régi telefon QR (adatok) + új telefon QR (eszközazonosító) → az admin aláírt QR-t ad, amely csak az új telefonon, egyszer használható.
+// Elveszett telefonnál az admin az új telefon QR-kódjára órákat ír jóvá (ugyanilyen aláírt, egyszer használható kóddal).
 // A titkos kulcs csak az admin böngészőjében van; a tárhelyen (atvitel.json) csak a nyilvános párja.
 const ATV = { regi: 'BGYT1:', uj: 'BGYN1:', valasz: 'BGYA1:', ervenyes: 10 * 60000 };
 const atvAlg = { name: 'ECDSA', namedCurve: 'P-256' }, atvSig = { name: 'ECDSA', hash: 'SHA-256' };
@@ -20,7 +21,18 @@ async function atvAnswer(oldText, newText, privJwk) {
   if (!newText.startsWith(ATV.uj)) throw new Error('A második nem az új telefon kódja.');
   const data = await atvUnpack(atvBytes(oldText.slice(ATV.regi.length))), to = await atvUnpack(atvBytes(newText.slice(ATV.uj.length)));
   if (!atvFresh(data.t) || !atvFresh(to.t)) throw new Error('Az egyik kód 10 percnél régebbi (vagy rossz a telefon órája). Kérj újat.');
-  const body = await atvPack({ ...data, to: to.id, t: Date.now() });
+  return atvSign({ ...data, to: to.id, t: Date.now() }, privJwk);
+}
+// admin: óraszám jóváírása az új telefon kódjára
+async function atvGrant(newText, count, privJwk) {
+  if (!newText.startsWith(ATV.uj)) throw new Error('Ez nem az új telefon kódja.');
+  if (!Number.isInteger(count) || count < 1 || count > 60) throw new Error('Az órák száma 1 és 60 között legyen.');
+  const to = await atvUnpack(atvBytes(newText.slice(ATV.uj.length)));
+  if (!atvFresh(to.t)) throw new Error('A kód 10 percnél régebbi (vagy rossz a telefon órája). Kérj újat.');
+  return atvSign({ g: count, m: to.m || 0, to: to.id, t: Date.now() }, privJwk);
+}
+async function atvSign(data, privJwk) {
+  const body = await atvPack(data);
   const key = await crypto.subtle.importKey('jwk', privJwk, atvAlg, false, ['sign']);
   return ATV.valasz + atvB64(body) + '.' + atvB64(await crypto.subtle.sign(atvSig, key, body));
 }

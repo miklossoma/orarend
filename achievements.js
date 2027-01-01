@@ -466,30 +466,51 @@ async function clearProgress() {
   if (testStudent()) { store.set(DIAK_STORE, ''); await loadCards(); KARTYA_TAR.torol(TEST_STUDENT); }
 }
 async function showNewPhone() {
-  await atvShow('Új telefon', 'Mutasd az adminnak. Utána olvasd be az ő kódját.', ATV.uj + atvB64(await atvPack({ id: deviceId(), t: Date.now() })));
+  await atvShow('Új telefon', 'Mutasd az adminnak. Utána olvasd be az ő kódját.', ATV.uj + atvB64(await atvPack({ id: deviceId(), m: testStudent() ? 1 : 0, t: Date.now() })));
 }
-// az admin kódjának feldolgozása: a telefonon lévő állást lecseréli
+// jóváírás: a saját órarend már véget ért, még hiányzó órái, időrendben (próba módban a jövőbeliek is)
+function creditLessons(count) {
+  const done = achDone(), got = new Set(Object.keys(done).map(k => achIndex(k.split('|')[2]))), now = Date.now();
+  let added = 0;
+  for (const e of [...myEvents()].sort((a, b) => `${a.date} ${a.start}`.localeCompare(`${b.date} ${b.start}`))) {
+    const i = achIndex(e.title);
+    if (added >= count || i < 0 || got.has(i) || !(testStudent() || new Date(`${e.date}T${e.end}:00`).getTime() <= now)) continue;
+    done[lessonKey(e)] = i; got.add(i); added++;
+  }
+  store.set(achStore(ACH_STORE), JSON.stringify(done));
+  const { total, have } = achProgress(), miles = mileDone();
+  MILES.forEach(m => { if (total && have >= mileNeed(m, total)) miles[m.id] ||= now; });
+  store.set(achStore(ACH_MILE), JSON.stringify(miles));
+  return added;
+}
+// az admin kódjának feldolgozása: átvitelnél a telefonon lévő állást lecseréli, jóváírásnál hozzáad
 async function applyTransfer(text) {
   const res = await fetch('atvitel.json', { cache: 'no-cache' });
   if (!res.ok) throw new Error('Az átvitel még nincs beállítva (admin oldal).');
   const data = await atvVerify(text, (await res.json()).pub, deviceId());
   if (!!data.m !== testStudent()) throw new Error('Próba módban készült kód csak próba módban tölthető be, és fordítva.');
+  if (data.g) {
+    const added = creditLessons(data.g);
+    if (!added) throw new Error('Nincs jóváírható óra az órarendedben.');
+    deviceId(true);
+    return { added, asked: data.g };
+  }
   await clearProgress();
   const n = loadCode(data.s);
   if (data.m) { store.set(DIAK_STORE, JSON.stringify(data.d)); await loadCards(); KARTYA_TAR.csere(TEST_STUDENT, data.k); }
   deviceId(true);   // ezzel a kód elhasználódott
-  return n;
+  return { added: n };
 }
 async function scanAdminCode() {
   const text = await atvScan('Az admin kódja', ATV.valasz);
   if (!text) return;
-  try { const n = await applyTransfer(text); render(); toast(`Átvitel kész: ${n} óra`); }
+  try { const { added, asked } = await applyTransfer(text); render(); toast(!asked ? `Átvitel kész: ${added} óra` : added < asked ? `Jóváírva: ${added} óra a ${asked} órából` : `Jóváírva: ${added} óra`); }
   catch (err) { alert(tr(err.message)); }
 }
 function transferBox() {
   const box = el('div', 'pushbox savebox');
   const btn = (cls, text, on) => Object.assign(el('button', cls, text), { type: 'button', onclick: () => on().catch(err => alert(tr(err.message))) });
-  box.append(el('b', '', 'Telefoncsere'), el('p', '', 'Az eredményeidet új telefonra csak az oktatásszervező segítségével viheted át. Mindkét telefon legyen nálad.'),
+  box.append(el('b', '', 'Telefoncsere'), el('p', '', 'Az eredményeidet új telefonra csak az oktatásszervező segítségével viheted át. Mindkét telefon legyen nálad. Ha a régi elveszett, az „Új telefon” kódot mutasd.'),
     btn('primary', 'Régi telefon: QR-kód mutatása', showOldPhone), btn('primary', 'Új telefon: QR-kód mutatása', showNewPhone), btn('mailon', 'Az admin kódjának beolvasása', scanAdminCode));
   return box;
 }

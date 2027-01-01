@@ -227,6 +227,11 @@
   <ol><li>A hallgató a régi telefonján: ⚙️ → Telefoncsere → „Régi telefon”.</li><li>Az új telefonján: „Új telefon”.</li><li>Olvasd be sorban a kettőt, majd ő beolvassa a tőled kapott kódot.</li><li>Végül nyomja meg a régi telefonon az „Átvitel kész: törlés” gombot.</li></ol>
   <button id="xGo" class="primary">Csere indítása</button>
   <p id="xMsg" role="status"></p>
+  <h3>Órák jóváírása (elveszett vagy elromlott telefon)</h3>
+  <p class="empty">A hallgató az új telefonján: ⚙️ → Telefoncsere → „Új telefon”. A kód az órarendje már megtartott, még hiányzó óráit írja jóvá, időrendben. A tallért és a lapokat az órákból újra megszerezheti.</p>
+  <p><label>Jóváírandó órák száma: <input id="xCount" type="number" min="1" max="60" inputmode="numeric" class="field" style="width:6em"></label></p>
+  <button id="xGrant" class="primary">Jóváírás indítása</button>
+  <p id="xGrantMsg" role="status"></p>
 </div>
 </main>
 <script src="vendor/read-excel-file.min.js"></script>
@@ -1119,6 +1124,15 @@ $('xGo').onclick = async () => {
   const newText = await atvScan('2/2: az új telefon kódja', ATV.uj); if (!newText) return;
   try { await atvShow('Kód az új telefonra', 'A hallgató az új telefonon: „Az admin kódjának beolvasása”.', await atvAnswer(oldText, newText, xPriv())); }
   catch (err) { $('xMsg').textContent = err.message; }
+};
+$('xGrant').onclick = async () => {
+  $('xGrantMsg').textContent = '';
+  if (!xPriv()) return alert('Előbb hozd létre az átviteli kulcsot.');
+  const count = Number($('xCount').value);
+  if (!Number.isInteger(count) || count < 1 || count > 60) return alert('Írd be az órák számát (1–60).');
+  const newText = await atvScan('Az új telefon kódja', ATV.uj); if (!newText) return;
+  try { await atvShow(`Jóváírás: ${count} óra`, 'A hallgató az új telefonon: „Az admin kódjának beolvasása”.', await atvGrant(newText, count, xPriv())); $('xCount').value = ''; }
+  catch (err) { $('xGrantMsg').textContent = err.message; }
 };
 </script>
 </body>
