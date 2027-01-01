@@ -54,7 +54,7 @@ KARTYA.kiegeszito({ id: 'korok', nev: 'Kórokozók', gyujtheto: false, lapok: [
   { id: 'tumor', nev: 'Pancreasrák', ar: 5, t: 3, e: 8, kep: 'e_tumor', kulcs: ['vedo'], szoveg: 'Védő: amíg él, a hős nem támadható.' },
   { id: 'cre', nev: 'CRE', ar: 7, t: 6, e: 8, kep: 'e_cre', kulcs: ['rezisztens', 'regeneral'], szoveg: 'Rezisztens, és körönként 2-t regenerál.' },
   { id: 'laz', nev: 'Láz', ar: 2, kep: 'e_laz', hatas: [{ mikor: 'kijatszas', mit: 'sebez', kire: 'ellenseg-hos', mennyi: 2 }], szoveg: '2 sebzés a hősnek.' },
-  { id: 'gyulladas', nev: 'Gyulladás', ar: 4, kep: 'e_gyulladas', hatas: [{ mikor: 'kijatszas', mit: 'sebez', kire: 'ellenseg-egysegek', mennyi: 2 }], szoveg: '2 sebzés minden egységednek.' },
+  { id: 'gyulladas', nev: 'Citokinvihar', ar: 4, kep: 'e_gyulladas', hatas: [{ mikor: 'kijatszas', mit: 'sebez', kire: 'ellenseg-egysegek', mennyi: 2 }], szoveg: '2 sebzés minden egységednek.' },
 ] });
 
 // a gép ellenfelei, nehézségi sorrendben; a pakli: { lap-id: darab }
