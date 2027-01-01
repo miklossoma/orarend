@@ -123,7 +123,8 @@ const MOTOR = (K => {
     const h = keres(a, u);
     if (!h || h.s !== a.soron || !h.x.kesz || h.x.fagy || h.x.t <= 0 || a.gyoztes !== null) return [];
     const o = 1 - h.s, t = a.j[o].tabla, vedok = t.filter(x => van(x, 'vedo'));
-    return vedok.length ? vedok.map(x => ({ u: x.u })) : [...t.map(x => ({ u: x.u })), { hos: o }];
+    // Védő: csak a hőst óvja, az egységek közben is támadhatók
+    return vedok.length ? t.map(x => ({ u: x.u })) : [...t.map(x => ({ u: x.u })), { hos: o }];
   }
   const egyezik = (c, d) => c && d && c.hos === d.hos && c.u === d.u;
   // végrehajt egy lépést; hibás lépésnél false, és nem változik semmi

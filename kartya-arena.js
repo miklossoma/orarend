@@ -84,6 +84,15 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .lap .lr{top:82%;font-size:11cqw;font-weight:500}
 .lap .lr::first-letter{color:#b3200f}
 /* feliratok vége */
+/* hatás a név alatt – csak elég nagy lapon, hogy olvasható legyen */
+.lap .hat{display:none}
+@container (min-width:90px){
+.lap .nv,.lap.keretes .nv{top:62.8%;font-size:10cqw;line-height:1.2}
+.lap .nv.rov{font-size:8.5cqw}
+.lap .hat{display:block;position:absolute;left:15%;right:15%;top:72%;z-index:2;text-wrap:balance;font:500 7.8cqw/1.05 GrenzeGotisch,Georgia,serif;color:#2a1708;text-shadow:none}
+.lap .lr{top:85%;font-size:8.5cqw}
+}
+/* hatás vége */
 /* meccs */
 .meccs{display:grid;flex:1;min-height:0;gap:4px;padding:4px 6px calc(4px + var(--pb,env(safe-area-inset-bottom,0px)));grid-template:"eh" auto "et" 1fr "koz" auto "st" 1fr "sh" auto "kez" 1fr "info" 52px / 100%}
 .hos{display:flex;align-items:center;gap:10px;justify-content:center;border-radius:12px;background:#0b0816b8;border:2px solid #6a5a8c;padding:4px 10px;white-space:nowrap;overflow:hidden}
@@ -126,9 +135,16 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 h3{max-width:760px;margin:10px auto 8px;font-size:14px;color:#ffd98a}
 p{max-width:520px;margin:0 auto 8px}
 @media (prefers-reduced-motion:reduce){.szam,.lapfel{animation-duration:.01s}.hely .lap{transition:none}}
+/* Kör vége: homokórás pecsét, a jobb oldalon fent */
+#vege{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:78px;height:78px;flex:none;padding:0;border-radius:50%;border:3px solid #ffd766;background:radial-gradient(circle at 35% 30%,#d8503f,#8e1f1f 70%,#5a1010);box-shadow:0 0 0 2px #5a3a10,0 4px 8px #000a;color:#fff2d0;font:700 13px/1 GrenzeGotisch,Georgia,serif}
+#vege::before{content:"";width:28px;height:32px;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 32'%3E%3Cpath d='M6 5H22C22 12 17 14 16 16C17 18 22 20 22 27H6C6 20 11 18 12 16C11 14 6 12 6 5Z' fill='%23fff2d0'/%3E%3Cpath d='M9 9H19C17 12 15 13 14 15C13 13 11 12 9 9ZM8 26C9 22 12 21 14 19C16 21 19 22 20 26Z' fill='%23e0a43a'/%3E%3Cpath d='M4 3.5H24M4 28.5H24' stroke='%23ffd766' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E")}
+#vege:disabled{filter:grayscale(.8) brightness(.7)}
+@container arena (orientation:landscape){#koz{justify-content:flex-start;padding-top:2px}}
+.varazs{position:absolute;width:120px;height:120px;object-fit:contain;image-rendering:pixelated;transform:translate(-50%,-50%);z-index:9;pointer-events:none;animation:elo .25s;filter:drop-shadow(0 0 8px #000a)}
+/* kör vége vége */
 </style><div class="kep"></div>`;
   const kep = root.querySelector('.kep');
-  let el = true, A = null, ellen = null, valasztas = null, foglalt = false, jatekSzam = 0;
+  let el = true, A = null, ellen = null, valasztas = null, foglalt = false, jatekSzam = 0, mozog = {};
   const varj = ms => new Promise(r => setTimeout(r, ms));
   const $ = q => root.querySelector(q);
   const kepUrl = k => KARTYA_KEPEK[k] || (/\.(png|jpe?g|webp|svg)$/i.test(k) ? k : null);
@@ -137,7 +153,8 @@ p{max-width:520px;margin:0 auto 8px}
   function lapHtml(id, x, extra = '', attr = '') {
     const l = KARTYA.lapok[id], egys = l.tipus === 'egyseg';
     const jel = x ? [x.fagy && '❄️', x.mereg && '☠️', l.kulcs.includes('vedo') && '🛡️', l.kulcs.includes('ujjaszuletes') && !x.feltamadt && '✨', l.kulcs.includes('regeneral') && '➕'].filter(Boolean) : [];
-    return `<div class="lap ${l.ritkasag || ''} ${l.gyujtheto ? 'keretes' : ''} ${extra}" ${attr} title="${l.nev}: ${l.szoveg}"><div class="mk">${rajz(l.kep)}</div><div class="nv${/[A-Z]{3}/.test(l.nev) ? ' rov' : ''}">${l.nev}</div>` +
+    return `<div class="lap ${l.ritkasag || ''} ${l.gyujtheto ? 'keretes' : ''} ${extra}" ${attr} title="${l.nev}: ${l.szoveg}"><div class="mk">${x && mozog[x.u] > Date.now() && mozgoKep(id) ? `<img src="${mozgoKep(id)}" alt="">` : rajz(l.kep)}</div><div class="nv${/[A-Z]{3}/.test(l.nev) ? ' rov' : ''}">${l.nev}</div>` +
+      (l.szoveg ? `<div class="hat">${l.szoveg}</div>` : '') +
       (x ? '' : `<div class="gomb ar">${l.ar}</div>${egys ? '' : '<div class="lr">varázslat</div>'}`) +
       (egys ? `<div class="gomb t">${x ? x.t : l.t}</div><div class="gomb e ${x && x.e < x.max ? 'serult' : ''}">${x ? x.e : l.e}</div>` : '') +
       (jel.length ? `<div class="jel">${jel.map(j => `<span>${j}</span>`).join('')}</div>` : '') + '</div>';
@@ -164,7 +181,7 @@ p{max-width:520px;margin:0 auto 8px}
     t.innerHTML = `<h2>Szabályok</h2><p>Nyersz, ha az ellenfél hőse 0 életerőre fogy. A tied ${S.hosElet} életerővel indul.</p>
 <p>A manád körönként eggyel nő (legfeljebb ${S.maxMana}). A lapok bal felső száma az ár.</p>
 <p>Az asztalon legfeljebb ${S.helyek} egység lehet. A frissen kijátszott egység csak a következő körtől támad. Koppints a zölden világító egységre, majd a célpontra.</p>
-<p>🛡️ védő: előbb őt kell támadni · ✨ egyszer feltámad · ☠️ mérgezett · ❄️ fagyott · ➕ regenerál</p>
+<p>🛡️ védő: amíg él, a hőse nem támadható · ✨ egyszer feltámad · ☠️ mérgezett · ❄️ fagyott · ➕ regenerál</p>
 <p>Minden győzelemért új lapot kapsz, egy ellenfél első legyőzéséért kettőt.</p><button class="g" data-a="bezar">Rendben</button>`;
     kep.append(t);
   }
@@ -196,7 +213,7 @@ p{max-width:520px;margin:0 auto 8px}
   }
   // ---------- meccs ----------
   function harc(i) {
-    jatekSzam++; ellen = KARTYA.ellenfelek[i]; valasztas = null; foglalt = false; hatter(ellen.hatter);
+    jatekSzam++; mozog = {}; ellen = KARTYA.ellenfelek[i]; valasztas = null; foglalt = false; hatter(ellen.hatter);
     A = MOTOR.uj({ paklik: [KARTYA_TAR.betolt(ki).pakli, ellen.pakli], elet: [KARTYA.szabaly.hosElet, ellen.elet], mag: Math.random() * 1e9 | 0 });
     kep.innerHTML = fej(ellen.nev, 'felad', '<button class="g" data-a="sugo">?</button>') +
       '<div class="meccs"><div class="hos" id="eh" data-hos="1"></div><div class="tabla" id="et"></div><div id="koz"><div id="uzenet"></div><button class="g f" id="vege" data-a="vege">Kör vége</button></div><div class="tabla" id="st"></div><div class="hos" id="sh" data-hos="0"></div><div id="kez"></div><div id="info"></div></div>';
@@ -253,6 +270,23 @@ p{max-width:520px;margin:0 auto 8px}
     d.style.cssText += `position:absolute;left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px`;
     kep.append(d); setTimeout(() => d.remove(), 1000);
   }
+  const MOZGAS = 2600;
+  const asztalon = () => A.j.flatMap(j => j.tabla.filter(Boolean).map(x => x.u));
+  const mozgoKep = id => matchMedia('(prefers-reduced-motion:reduce)').matches ? null : KARTYA_KEPEK[KARTYA.lapok[id].kep + '_a'];
+  function elevenit(u) {
+    mozog[u] = Date.now() + MOZGAS;
+    setTimeout(() => {   // lejárt: visszaáll állóképre, újrarajzolás nélkül
+      const img = root.querySelector(`[data-u="${u}"] .mk img`), x = A && MOTOR.keres(A, u);
+      if (img && x && mozog[u] <= Date.now()) img.src = KARTYA_KEPEK[KARTYA.lapok[x.x.id].kep];
+    }, MOZGAS + 50);
+  }
+  function varazsol(id, r) {
+    const src = mozgoKep(id); if (!src) return;
+    const d = document.createElement('img'); d.className = 'varazs'; d.src = src; d.alt = '';
+    const t = r || hely($('.meccs'));
+    d.style.left = (t.left + t.width / 2) + 'px'; d.style.top = (t.top + t.height / 2) + 'px';
+    kep.append(d); setTimeout(() => d.remove(), 1300);
+  }
   async function vegrehajt(m) {
     const sz = jatekSzam, s = A.soron;
     const helyek = () => { const t = {}; root.querySelectorAll('[data-u]').forEach(e => t['u' + e.dataset.u] = hely(e)); root.querySelectorAll('[data-hos]').forEach(e => t['h' + e.dataset.hos] = hely(e)); return t; };
@@ -261,18 +295,18 @@ p{max-width:520px;margin:0 auto 8px}
       const a = $(`[data-u="${m.u}"]`), c = celE(m.cel);
       if (a && c) { const p = hely(a), q = hely(c); a.style.zIndex = 5; a.style.transform = `translate(${(q.left - p.left + (q.width - p.width) / 2) * .7}px,${(q.top - p.top + (q.height - p.height) / 2) * .7}px)`; await varj(230); }
     }
-    if (m.l === 'kijatsz') {
-      // a kijátszott lap középen felvillan, és csak ilyenkor mozog
-      const id = A.j[s].kez[m.i], d = document.createElement('div'); d.className = 'lapfel'; d.innerHTML = lapHtml(id); d.firstChild.style.width = '100%';
-      const img = d.querySelector('.mk img'), mozgo = KARTYA_KEPEK[KARTYA.lapok[id].kep + '_a'];
-      if (img && mozgo && !matchMedia('(prefers-reduced-motion:reduce)').matches) img.src = mozgo;
-      kep.append(d); await varj(1300); d.remove();
+    if (m.l === 'kijatsz' && s === 1) {
+      const d = document.createElement('div'); d.className = 'lapfel'; d.innerHTML = lapHtml(A.j[1].kez[m.i]); d.firstChild.style.width = '100%';
+      kep.append(d); await varj(750); d.remove();
     }
     if (!el || sz !== jatekSzam) return false;
+    const voltak = asztalon(), lapId = m.l === 'kijatsz' ? A.j[s].kez[m.i] : null;
     if (!MOTOR.lep(A, m)) return false;
+    for (const u of asztalon()) if (!voltak.includes(u)) elevenit(u);
     const esem = A.esemeny;
     rajzol(m.l === 'vege' ? (A.soron === 0 ? 'Te jössz!' : 'Az ellenfél köre') : undefined);
     const utana = helyek(), hol = c => { const k = c.hos !== undefined ? 'h' + c.hos : 'u' + c.u; return utana[k] || elotte[k]; };
+    if (lapId && KARTYA.lapok[lapId].tipus !== 'egyseg') varazsol(lapId, m.cel && hol(m.cel));
     for (const e of esem) {
       if (e.e === 'sebez') szam(hol(e.cel), '−' + e.n, '#ff6a55');
       else if (e.e === 'gyogyit') szam(hol(e.cel), '+' + e.n, '#6dff8f');
@@ -335,6 +369,10 @@ p{max-width:520px;margin:0 auto 8px}
     if (!A || foglalt || A.gyoztes !== null) return;
     const u = e.target.closest('[data-u]'), h = e.target.closest('[data-hos]'), k = e.target.closest('[data-k]');
     const cel = u ? { u: +u.dataset.u } : h ? { hos: +h.dataset.hos } : null;
+    if (valasztas?.u !== undefined && cel?.hos === 1 && !celE(cel)?.classList.contains('cel')) {
+      const vedo = A.j[1].tabla.find(x => x && KARTYA.lapok[x.id].kulcs.includes('vedo'));
+      if (vedo && MOTOR.tamadCelok(A, valasztas.u).length) { $('#info').innerHTML = `<div><b>Előbb ezt kell legyőznöd: ${KARTYA.lapok[vedo.id].nev}</b> (Védő). Amíg él, a hős nem támadható.</div>`; return; }
+    }
     if (cel && celE(cel)?.classList.contains('cel')) return lepes(valasztas.i !== undefined ? { l: 'kijatsz', i: valasztas.i, cel } : { l: 'tamad', u: valasztas.u, cel });
     if (k) valasztas = valasztas?.i === +k.dataset.k ? null : { i: +k.dataset.k };
     else if (u) valasztas = valasztas?.u === +u.dataset.u ? null : { u: +u.dataset.u };
