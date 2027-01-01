@@ -224,7 +224,7 @@ function drawAchPage() {
 }
 
 // ---------- próbaoktató: kitalált adatokkal, csak ezen az eszközön; TEST_UNTIL után magától eltűnik ----------
-const TEST_TEACHER = 'T. Teszt', TEST_UNTIL = '2027-01-03';
+const TEST_TEACHER = 'T. Teszt', TEST_UNTIL = '2027-03-31';
 const isTest = who => who === TEST_TEACHER;
 const testAlive = () => iso(new Date()) <= TEST_UNTIL;
 // 15 féle elismerés (két mérföldkő is jár érte), 1–4 darabbal

@@ -35,10 +35,11 @@ const KARTYA_TAR = (() => {
     if (d.var.db <= 0) delete d.var;
     ment(); return true;
   }
-  return { betolt, ment, jutalom, sorsol, valaszt, db };
+  const torol = ki => { delete (memoria ||= mind())[ki]; ment(); };
+  return { betolt, ment, jutalom, sorsol, valaszt, db, torol };
 })();
 
-function kartyaArena(helyE, ki, kilep) {
+function kartyaArena(helyE, ki, kilep, opt) {
   const host = document.createElement('div'); helyE.replaceChildren(host);
   const root = host.attachShadow({ mode: 'open' });
   root.innerHTML = `<style>
@@ -52,6 +53,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .g:disabled{opacity:.45;cursor:default}
 .g.f{background:#8a5a14}
 .gorget{flex:1;overflow:auto;padding:6px 12px calc(16px + var(--pb,env(safe-area-inset-bottom,0px)))}
+.penz{min-width:80px;text-align:right;color:#ffd98a;font-size:18px}
 .lista{display:flex;flex-direction:column;gap:8px;max-width:520px;margin:0 auto}
 .ell{display:flex;align-items:center;gap:12px;text-align:left;padding:8px 12px}
 .ell img{width:52px;height:52px;object-fit:contain;image-rendering:pixelated}
@@ -230,15 +232,53 @@ p{max-width:520px;margin:0 auto 8px}
   const fej = (cim, vissza, jobb = '') => `<div class="fej"><button class="g" data-a="${vissza}">‹ Vissza</button><h2>${cim}</h2>${jobb || '<span style="width:80px"></span>'}</div>`;
   const hatter = h => kep.style.backgroundImage = h ? `linear-gradient(${h === 'ej' ? '#0c081877,#0c081877' : '#0c081866,#0c081866'}),url(${KARTYA_KEPEK['bg_' + h]})` : '';
 
+  // egy ellenfél legfeljebb kétszer ad lapot
+  const JUTALMAS = 2;
+  // a hallgatónál az ellenfelek a beolvasott órákkal is nyílnak
+  const diak = typeof TEST_STUDENT === 'string' && ki === TEST_STUDENT;
+  const oraKell = i => diak ? Math.max(0, diakNeed(i)) : 0;
+  const oraMegvan = i => !diak || diakLessons().have >= oraKell(i);
+  const nyitvaE = (d, i) => (i === 0 || !!d.legyozott[KARTYA.ellenfelek[i - 1].id]) && oraMegvan(i);
+  // ---------- shop (hallgatóknak): az összes lap és a pörgetés ----------
+  function bolt() {
+    jatekSzam++; A = null; foglalt = false; hatter('ej');
+    const d = KARTYA_TAR.betolt(ki), gorg = $('.gorget')?.scrollTop, itt = !!$('.bolt');
+    let hiany = 0;
+    const csoport = KARTYA.keszletek.filter(k => k.gyujtheto !== false).map(k => {
+      const lapok = k.lapok.map(l => KARTYA.lapok[l.id]).filter(l => l.gyujtheto).sort((a, b) => a.ar - b.ar);
+      const van = lapok.reduce((s, l) => s + Math.min(d.gy[l.id] || 0, KARTYA.maxPeldany(l.id)), 0), ossz = lapok.reduce((s, l) => s + KARTYA.maxPeldany(l.id), 0);
+      hiany += ossz - van;
+      return `<h3>${k.nev} – ${van}/${ossz}</h3><div class="racs">` + lapok.map(l => {
+        const t = Math.min(d.gy[l.id] || 0, KARTYA.maxPeldany(l.id));
+        return `<div>${lapHtml(l.id, null, t ? '' : 'nincs', `data-a="leiras" data-id="${l.id}"`)}<div class="db"><span style="margin:auto;opacity:${t ? 1 : .6}">${t ? `${t}/${KARTYA.maxPeldany(l.id)}` : 'hiányzik'}</span></div></div>`;
+      }).join('') + '</div>';
+    }).join('');
+    const penz = diakBalance(), ar = DIAK.porgetes, lehet = penz >= ar && hiany > 0 && !d.var;
+    kep.innerHTML = fej('🛒 Shop', 'kilep', `<b class="penz">🪙 ${penz}</b>`) +
+      `<div class="gorget bolt"><div class="lista">${d.var ? '<button class="g f" data-a="sorsol">🎁 Új lap vár rád – válassz!</button>' : ''}<button class="g f" data-a="porget" ${lehet ? '' : 'disabled'}>🎰 Pörgetés – ${ar} tallér</button>` +
+      `<p style="text-align:center">${!hiany ? 'Minden lapot összegyűjtöttél!' : `Még ${hiany} lap hiányzik.${penz < ar ? ' Tallért az órák achievementjeiért kapsz.' : ''}`}</p></div>` +
+      `<p id="leiras" style="text-align:center">Koppints egy lapra a leírásához.</p>${csoport}</div>`;
+    if (itt) $('.gorget').scrollTop = gorg;
+  }
+  function porget() {
+    const d = KARTYA_TAR.betolt(ki);
+    if (d.var || !diakSpend()) return;
+    KARTYA_TAR.jutalom(ki, 1);
+    bolt();
+    sorsKepernyo(null);
+  }
+
   // ---------- menü ----------
   function menu() {
+    if (opt?.bolt) return bolt();
     jatekSzam++; A = null; foglalt = false; hatter('ej');
     const d = KARTYA_TAR.betolt(ki), n = KARTYA_TAR.db(d.pakli);
-    let nyitva = true;
     const sorok = KARTYA.ellenfelek.map((e, i) => {
-      const s = `<button class="g ell" data-a="harc" data-i="${i}" ${nyitva && n === KARTYA.szabaly.pakli ? '' : 'disabled'}>${rajz(e.kep)}<span>${e.nev}<small>${!nyitva ? 'Előbb győzd le az előzőt' : `${e.elet} életerő${d.legyozott[e.id] ? ' · legyőzve ' + d.legyozott[e.id] + '×' : ' · még nem győzted le'}`}</small></span></button>`;
-      nyitva = !!d.legyozott[e.id];
-      return s;
+      const nyitva = nyitvaE(d, i), gyozelem = d.legyozott[e.id] || 0;
+      const mi = !(i === 0 || d.legyozott[KARTYA.ellenfelek[i - 1].id]) ? 'Előbb győzd le az előzőt'
+        : !oraMegvan(i) ? `🔒 A ${oraKell(i)}. órától (most: ${diakLessons().have})`
+        : `${e.elet} életerő · ${gyozelem < JUTALMAS ? `még ${JUTALMAS - gyozelem} győzelem ad lapot` : 'több lapot nem ad'}`;
+      return `<button class="g ell" data-a="harc" data-i="${i}" ${nyitva && n === KARTYA.szabaly.pakli ? '' : 'disabled'}>${rajz(e.kep)}<span>${e.nev}<small>${mi}</small></span></button>`;
     }).join('');
     kep.innerHTML = fej('🃏 Aréna', 'kilep', '<button class="g" data-a="sugo">?</button>') +
       `<div class="gorget"><div class="lista">${d.var ? '<button class="g f" data-a="sorsol">🎁 Új lap vár rád – válassz!</button>' : ''}<button class="g f" data-a="gyujtemeny">📚 Gyűjtemény és pakli (${n}/${KARTYA.szabaly.pakli})</button>${n === KARTYA.szabaly.pakli ? '' : '<p>A harchoz állíts össze egy teljes paklit.</p>'}${sorok}</div></div>`;
@@ -250,7 +290,7 @@ p{max-width:520px;margin:0 auto 8px}
 <p>A manád körönként eggyel nő (legfeljebb ${S.maxMana}). A lapok bal felső száma az ár.</p>
 <p>Az asztalon legfeljebb ${S.helyek} egység lehet. A frissen kijátszott egység csak a következő körtől támad. Koppints a zölden világító egységre, majd a célpontra.</p>
 <p>🛡️ védő: amíg él, a hőse nem támadható · ✨ egyszer feltámad · ☠️ mérgezett · ❄️ fagyott · ➕ regenerál</p>
-<p>Győzelem után három lapot sorsol a játék, és egyet elvihetsz. Egy ellenfél első legyőzéséért kétszer választhatsz.</p><button class="g" data-a="bezar">Rendben</button>`;
+<p>Győzelem után három lapot sorsol a játék, és egyet elvihetsz. Egy ellenfél legyőzése kétszer ad új lapot, utána már nem.</p><button class="g" data-a="bezar">Rendben</button>`;
     kep.append(t);
   }
   // ---------- gyűjtemény ----------
@@ -429,20 +469,21 @@ p{max-width:520px;margin:0 auto 8px}
   }
   function vegeKepernyo() {
     const gy = A.gyoztes === 0, i = KARTYA.ellenfelek.indexOf(ellen);
+    let jutalmazva = true;
     if (gy) {
-      const d = KARTYA_TAR.betolt(ki), elso = !d.legyozott[ellen.id];
-      d.legyozott[ellen.id] = (d.legyozott[ellen.id] || 0) + 1; KARTYA_TAR.ment();
-      KARTYA_TAR.jutalom(ki, elso ? 2 : 1);
-      if (sorsKepernyo(i)) return;
+      const d = KARTYA_TAR.betolt(ki), eddig = d.legyozott[ellen.id] || 0;
+      d.legyozott[ellen.id] = eddig + 1; KARTYA_TAR.ment();
+      if (eddig < JUTALMAS) { KARTYA_TAR.jutalom(ki, 1); if (sorsKepernyo(i)) return; }
+      jutalmazva = eddig < JUTALMAS;
     }
     const t = document.createElement('div'); t.className = 'takaro';
     t.innerHTML = `<h2>${gy ? '🏆 Győzelem!' : A.gyoztes === -1 ? 'Döntetlen' : 'Vereség'}</h2>` +
-      (gy ? '<p>Már minden lapot összegyűjtöttél.</p>' : '<p>Próbáld újra, vagy alakíts a paklidon.</p>') + tovabbGombok(i, gy);
+      (gy ? `<p>${jutalmazva ? 'Már minden lapot összegyűjtöttél.' : 'Ezért az ellenfélért már nem jár lap.'}</p>` : '<p>Próbáld újra, vagy alakíts a paklidon.</p>') + tovabbGombok(i, gy);
     kep.append(t);
   }
   const tovabbGombok = (i, gy) => {
-    const kov = gy && i + 1 < KARTYA.ellenfelek.length;
-    return `<div class="sor"><button class="g" data-a="menu">Aréna</button>` +
+    const kov = gy && i + 1 < KARTYA.ellenfelek.length && oraMegvan(i + 1);
+    return `<div class="sor"><button class="g" data-a="menu">${opt?.bolt ? 'Shop' : 'Aréna'}</button>` +
       (i === null ? '' : `<button class="g f" data-a="harc" data-i="${kov ? i + 1 : i}">${kov ? 'Következő ellenfél' : 'Újra'}</button>`) + '</div>';
   };
   // ---------- sorsolás: három lap pörög ki, egyet lehet elvinni ----------
@@ -516,6 +557,7 @@ p{max-width:520px;margin:0 auto 8px}
       if (a === 'elvisz') return elvisz(g);
       if (a === 'sorsol') return sorsKepernyo(null);
       if (a === 'gyujtemeny') return gyujtemeny();
+      if (a === 'porget') return porget();
       if (a === 'auto') { kiegeszit(); return gyujtemeny(); }
       if (a === 'le' || a === 'fel') {
         const d = KARTYA_TAR.betolt(ki), id = g.dataset.id;

@@ -364,7 +364,7 @@ function paintGhost(g, t) {
   g.globalAlpha = a * 2.4; box(g, x - 1, y - 2, 2, 3, '#141230'); box(g, x + 4, y - 2, 2, 3, '#141230'); box(g, x + 1, y + 4, 3, 3, '#141230');
   g.restore();
 }
-function paintTower(g, base, t, now, stars, hero) {
+function paintTower(g, base, t, now, stars, hero, cityShown = true) {
   g.clearRect(0, 0, TW, TH);
   const sky = skyState(now);
   paintSky(g, sky, t, now, stars);
@@ -381,7 +381,7 @@ function paintTower(g, base, t, now, stars, hero) {
   CANDLES.forEach(([x, y], i) => { glow(g, x, y - 3, 15 + Math.sin(t * 8 + i * 2), '#ffb23c', .36); flame(g, x, y, t, i * .37); });
   paintBubbles(g, t);
   paintSpiders(g, t);
-  paintCityDoor(g, t);
+  if (cityShown) paintCityDoor(g, t);
   hero?.(g, t);   // az avatár
   // szempár a gerendák sötétjében
   if (t % 7 < 5 && (t % 2.3) > .15) { for (const x of [118, 122]) dot(g, x, 16, '#c8ff5a'); }
@@ -398,7 +398,8 @@ function towerScene(chosen = () => '', who = '') {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, start = performance.now();
   let last = -1e9, shown = false, at = 0;
   const wizard = avatarPainter(), scene = document.createElement('div');
-  const hero = (c, t) => { paintChest(c, 30, 236, !!scene.querySelector('.painting.open')); if (chosen()) wizard(c, chosen(), t, heroOf(who).gear); };
+  const pupil = who === TEST_STUDENT;   // a hallgató szobájában nincs láda és városajtó
+  const hero = (c, t) => { if (!pupil) paintChest(c, 30, 236, !!scene.querySelector('.painting.open')); if (chosen()) wizard(c, chosen(), t, heroOf(who).gear); };
   // a licenc megköveteli a forrás linkjét: egy apró jel a kép sarkában
   const source = document.createElement('a');
   source.className = 'meteo'; source.href = 'https://open-meteo.com/'; source.target = '_blank'; source.rel = 'noopener'; source.textContent = 'i';
@@ -408,9 +409,9 @@ function towerScene(chosen = () => '', who = '') {
     if (canvas.isConnected) shown = true; else if (shown) return;
     requestAnimationFrame(tick);   // előre kérjük a következő képkockát, hogy egy hiba se állíthassa le az animációt
     loadWeather();
-    if (ms - last >= (calm ? 60000 : 83)) { last = ms; at = Math.max(0, ms - start) / 1000; paintTower(g, base, at, new Date(), stars, hero); }
+    if (ms - last >= (calm ? 60000 : 83)) { last = ms; at = Math.max(0, ms - start) / 1000; paintTower(g, base, at, new Date(), stars, hero, !pupil); }
   };
-  paintTower(g, base, 0, new Date(), stars, hero);
+  paintTower(g, base, 0, new Date(), stars, hero, !pupil);
   requestAnimationFrame(tick);
   scene.className = 'towerbox';
   const frame = document.createElement('div');
@@ -1092,6 +1093,8 @@ function heroLinks(who, chosen) {
   const city = document.createElement('button');
   city.type = 'button'; city.className = 'cityhit'; city.setAttribute('aria-label', 'Város megnyitása');
   city.onclick = () => openCity(who);
+  // a hallgatónak nincs városa és felszerelése: az ajtó a kártyaarénába visz
+  if (who === TEST_STUDENT) { door.setAttribute('aria-label', 'Ajtó: Harc'); door.onclick = () => openCardArena(who); return [door]; }
   return [painting, chest, door, city];
 }
 // ---------- a város: teljes képernyőn, álló telefonon elfordulva ----------
@@ -1162,15 +1165,15 @@ const loadCards = () => cardLoading ||= ['kartyak.js', 'kartya-motor.js', 'karty
   s.onerror = () => { s.remove(); fail(new Error(src)); };
   document.head.append(s);
 })), Promise.resolve()).catch(e => { cardLoading = null; throw e; });
-function openCardArena(who) {
+function openCardArena(who, opt) {
   if (document.querySelector('dialog.cards')) return;
   const d = el('dialog', 'cards'), stage = el('div', 'stage');
   d.setAttribute('aria-label', 'Kártyaaréna'); d.append(stage);
   let stop = null, closed = false;
-  d.onclose = () => { closed = true; stop?.(); d.remove(); };
+  d.onclose = () => { closed = true; stop?.(); d.remove(); if (who === TEST_STUDENT) render(); };
   d.oncancel = e => { e.preventDefault(); d.close(); };
   document.body.append(d); d.showModal();
-  loadCards().then(() => { if (!closed) stop = kartyaArena(stage, who, () => d.close()); }).catch(() => {
+  loadCards().then(() => { if (!closed) stop = kartyaArena(stage, who, () => d.close(), opt); }).catch(() => {
     const back = el('button', 'cityback', '‹ Vissza'); back.onclick = () => d.close();
     stage.replaceChildren(el('p', 'cityerr', 'Az aréna most nem tölthető be. Ellenőrizd az internetkapcsolatot.'), back);
   });

@@ -928,7 +928,7 @@ function render() {
   const on = $('tabs').querySelector('.on'), nav = on?.parentElement;
   if (on) { const a = on.getBoundingClientRect(), b = nav.getBoundingClientRect(); if (a.left < b.left) nav.scrollLeft -= b.left - a.left + 8; else if (a.right > b.right) nav.scrollLeft += a.right - b.right + 8; }
   const events = myEvents(), today = iso(new Date());
-  if (view === 'settings') { $('pager').hidden = true; $('list').append(...(teacher ? [languageBox(), pushBox] : [languageBox(), groupBox(), backupBox(), mailBox()]), appBox, ...(CAN_INSTALL ? [installBox] : [])); if (!teacher) return; if (pushConf === undefined) loadPushConf().then(drawPush); return drawPush(); }
+  if (view === 'settings') { $('pager').hidden = true; $('list').append(...(teacher ? [languageBox(), pushBox] : [languageBox(), ...(testStudent() ? [testStudentBox()] : []), groupBox(), backupBox(), mailBox()]), appBox, ...(CAN_INSTALL ? [installBox] : [])); if (!teacher) return; if (pushConf === undefined) loadPushConf().then(drawPush); return drawPush(); }
   if (view === 'exams') { $('pager').hidden = true; return renderExams(); }
   if (view === 'duty' || view === 'rota') return renderStaff();
   if (view === 'messages') { $('pager').hidden = true; return renderMessages(); }
@@ -1043,7 +1043,7 @@ $('groupsBtn').onclick = openPicker;
 
 function showBadge() {
   const block = data.block;
-  $('block').textContent = teacher ? `${teacher.name} · ${block}` : block;
+  $('block').textContent = teacher ? `${teacher.name} · ${block}` : testStudent() ? `${TEST_STUDENT} · ${block}` : block;
   $('block').hidden = !block;
 }
 
@@ -1062,7 +1062,7 @@ async function showTeacherSet() {
   for (const p of ['hu', 'en', 'de']) all.push(...((p === 'hu' ? await huData().catch(() => null) : await programData(p))?.events || []).map(e => ({ ...e, teachers: e.teachers.map(fixName) })));
   const names = teacherList(all).sort((a,b) => a.localeCompare(b, 'hu'));
   let saved = {}; try { saved = JSON.parse(store.get(TEACHER)) || {}; } catch {}
-  if (testAlive()) names.push(TEST_TEACHER);
+  if (testAlive()) names.push(TEST_TEACHER, TEST_STUDENT);
   $('teacherName').replaceChildren(new Option('Válassz…', ''), ...names.map(n => new Option(n, n)));
   $('teacherName').value = names.includes(saved.name) ? saved.name : '';
   $('teacherName').onchange();
@@ -1084,7 +1084,7 @@ $('teacherOut').onclick = async () => {
     try { pushConf || await loadPushConf(); tcfg ||= await loadTeacherConfig(store.get(TPW)); await Promise.race([pushRemove(), new Promise((_, no) => setTimeout(no, 4000))]); }
     catch { try { await (await (await navigator.serviceWorker.ready).pushManager.getSubscription())?.unsubscribe(); } catch {} store.set(PUSH, ''); }
   }
-  store.set(TPW, ''); store.set(TEACHER, ''); store.set(VIEW, 'day'); store.set('orarend.tcache', ''); store.set(DUTY_FILE, ''); store.set(DUTY_MAIL, ''); store.set(EXAMS, ''); store.set(EXAMS_SEEN, ''); exams = { at: 0, busy: false, state: '' };
+  store.set(TPW, ''); store.set(TEACHER, ''); store.set(DIAK_FLAG, ''); store.set(VIEW, 'day'); store.set('orarend.tcache', ''); store.set(DUTY_FILE, ''); store.set(DUTY_MAIL, ''); store.set(EXAMS, ''); store.set(EXAMS_SEEN, ''); exams = { at: 0, busy: false, state: '' };
   location.reload();
 };
 $('teacherLogin').onsubmit = async ev => {
@@ -1097,7 +1097,7 @@ $('teacherLogin').onsubmit = async ev => {
   showTeacherSet();
 };
 // a próbafióknak külön jelszava lehet (az admin oldalon állítható be)
-const needsTestPw = name => isTest(name) && !!tcfg?.test;
+const needsTestPw = name => (isTest(name) || name === TEST_STUDENT) && !!tcfg?.test;
 $('teacherName').onchange = () => { $('testPw').hidden = !needsTestPw($('teacherName').value); $('testPw').value = ''; };
 const testPwOk = async pw => { try { await decryptFile(Uint8Array.from(atob(tcfg.test), c => c.charCodeAt(0)).buffer, pw); return true; } catch { return false; } };
 
@@ -1107,6 +1107,8 @@ $('teacherGo').onclick = async () => {
   if (email && !$('teacherMail').checkValidity()) return alert('Az e-mail-cím nem tűnik érvényesnek.');
   if (needsTestPw(name) && !await testPwOk($('testPw').value.trim())) return alert('Hibás próbafiók-jelszó.');
   $('testPw').value = '';
+  if (name === TEST_STUDENT) return enterTestStudent();
+  store.set(DIAK_FLAG, '');
   teacher = { name, email }; store.set(TEACHER, JSON.stringify(teacher));
   await useData(true);
   sheetAsked = 0;
@@ -1330,6 +1332,22 @@ async function projection() {
   again.onclick = () => showQr(e).catch(err => alert('A QR-kód nem készült el: ' + err.message));
   $('list').replaceChildren(el('p', '', `${e.title} – ${l.o}`), again);
   again.onclick();
+}
+
+// próba hallgató: az oktatói névsorból választható, de onnantól csak a hallgatói felületek látszanak
+async function enterTestStudent() {
+  const was = teacher; teacher = null;
+  if (!await useData(false)) { teacher = was; return alert('A hallgatói órarend most nem tölthető be.'); }
+  store.set(TEACHER, ''); store.set(DIAK_FLAG, '1'); setLang(studentLang());
+  if (!mine.some(g => data.groups.includes(g))) { mine = [data.groups[0]]; store.set(KEY, JSON.stringify(mine)); }
+  view = 'ach'; achPage = ''; store.set(VIEW, view); cursor = startDay(data.events);
+  $('picker').hidden = true; render(); scrollTo(0, 0);
+}
+function testStudentBox() {
+  const box = el('div', 'pushbox');
+  box.append(el('b', '', 'Próba mód'), el('p', '', 'T. Teszt hallgatóként nézed az appot.'),
+    Object.assign(el('button', 'primary', 'Kilépés a próba módból'), { onclick: () => { store.set(DIAK_FLAG, ''); achPage = ''; render(); scrollTo(0, 0); } }));
+  return box;
 }
 
 $('tabs').onclick = e => {

@@ -136,7 +136,9 @@ const achTitle = i => (program === 'en' && ACH_EN[i]) || ACH[i][0];
 // az angol és a német órarend óracímeihez még nincs achievment, a jelenlétet viszont ott is be kell tudni olvasni
 const canScan = e => achIndex(e.title) >= 0 || (program !== 'hu' && e.title !== 'Ebédszünet');
 const lessonKey = e => `${e.date}|${e.start}|${e.title}`;
-function achDone() { try { return JSON.parse(store.get(ACH_STORE)) || {}; } catch { return {}; } }
+// a próba hallgató gyűjteménye külön tárolódik, hogy a készülék igazi achievementjeit ne érintse
+const achStore = key => testStudent() ? key + '.teszt' : key;
+function achDone() { try { return JSON.parse(store.get(achStore(ACH_STORE))) || {}; } catch { return {}; } }
 
 function achIcon(i, size) {
   const s = el('span', 'achicon' + (i === MILES[2].icon ? ' star' : ''));
@@ -154,7 +156,7 @@ function achProgress() {
   return { earned, total: mineTypes.size, have: [...earned].filter(i => mineTypes.has(i)).length };
 }
 const mileNeed = (m, total) => Math.ceil(total * m.part - 1e-9);
-function mileDone() { try { return JSON.parse(store.get(ACH_MILE)) || {}; } catch { return {}; } }
+function mileDone() { try { return JSON.parse(store.get(achStore(ACH_MILE))) || {}; } catch { return {}; } }
 
 // az óra mellett: hallgatónál a megszerzett achievment, oktatónál az, amit a hallgatók az óráért kapnak (koppintásra az animáció)
 function achLine(e) {
@@ -190,6 +192,7 @@ function achCard(icon, has, name, sub, cls = '') {
 
 function renderAchievements() {
   if (teacher) return renderTeacherAchievements();
+  if (testStudent()) return renderDiakAchievements();
   const { earned, total, have } = achProgress(), got = mileDone();
   const miles = el('div', 'achgrid miles'), grid = el('div', 'achgrid');
   MILES.forEach(m => {
@@ -318,11 +321,11 @@ async function award(r) {
   const done = achDone(), key = lessonKey(r.lesson), i = achIndex(r.lesson.title);
   if (i < 0) return toast('Beküldve. Ehhez az órához nem jár achievment.');
   if (key in done) return toast('Ezt az órát már teljesítetted.', i);
-  done[key] = i; store.set(ACH_STORE, JSON.stringify(done));
+  done[key] = i; store.set(achStore(ACH_STORE), JSON.stringify(done));
   const { total, have } = achProgress(), got = mileDone();
   const reached = MILES.filter(m => !got[m.id] && total && have >= mileNeed(m, total));
   reached.forEach(m => got[m.id] = Date.now());
-  store.set(ACH_MILE, JSON.stringify(got));
+  store.set(achStore(ACH_MILE), JSON.stringify(got));
   render();
   const n = Object.keys(done).length;
   if (n === 1 || n % 5 === 0) await celebrate(i, n === 1 ? 'Az első teljesített órád!' : `${n} teljesített óra!`, ACH[i][1], achTitle(i));
@@ -433,10 +436,10 @@ function loadCode(text) {
     const start = min === 0xFFFF ? '' : `${String(min / 60 | 0).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
     done[lesson ? lessonKey(lesson) : `${date}|${start}|${ACH[i][0]}`] = i; added++;
   }
-  store.set(ACH_STORE, JSON.stringify(done));
+  store.set(achStore(ACH_STORE), JSON.stringify(done));
   const got = mileDone(), bits = b.at(-3);
   MILES.forEach((m, k) => { if (bits >> k & 1 && !got[m.id]) got[m.id] = Date.now(); });
-  store.set(ACH_MILE, JSON.stringify(got));
+  store.set(achStore(ACH_MILE), JSON.stringify(got));
   return added;
 }
 function backupBox() {
