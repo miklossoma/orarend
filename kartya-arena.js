@@ -32,12 +32,33 @@ const KARTYA_TAR = (() => {
     const d = betolt(ki);
     if (!d.var?.lapok?.includes(id)) return false;
     d.gy[id] = (d.gy[id] || 0) + 1; d.var.db--; d.var.lapok = null;
+    if (szinkronos(ki)) record(ki, `lap|${id}|${uid()}`, 1);
     if (d.var.db <= 0) delete d.var;
     ment(); return true;
   }
+  // Az oktatók lapjai és győzelmei a pénztár főkönyvébe is bekerülnek, így a többi eszközükre is átjutnak.
+  // A pakli összeállítása eszközönként marad.
+  const szinkronos = ki => ki !== TEST_STUDENT && typeof record === 'function';
+  function osszevet(ki) {
+    if (!szinkronos(ki)) return;
+    const d = betolt(ki), held = walletState(ki).held, lapok = {}, gyoz = {};
+    for (const k of Object.keys(held)) { const [fajta, id] = k.split('|'); if (fajta === 'lap') lapok[id] = (lapok[id] || 0) + 1; else if (fajta === 'gyoz') gyoz[id] = (gyoz[id] || 0) + 1; }
+    for (const l of Object.values(KARTYA.lapok).filter(l => l.gyujtheto)) {
+      const alap = KARTYA.kezdo[l.id] || 0, van = lapok[l.id] || 0, uj = (d.gy[l.id] || 0) - alap - van;   // a még be nem jegyzett lapok
+      for (let i = 1; i <= uj; i++) record(ki, `lap|${l.id}|regi${van + i}`, 1);
+      const ossz = Math.min(KARTYA.maxPeldany(l.id), alap + van + Math.max(0, uj));
+      if (ossz > (d.gy[l.id] || 0)) d.gy[l.id] = ossz;
+    }
+    for (const e of KARTYA.ellenfelek) {
+      const itt = d.legyozott[e.id] || 0;
+      for (let i = 1; i <= Math.min(itt, 2); i++) if (!(`gyoz|${e.id}|${i}` in held)) record(ki, `gyoz|${e.id}|${i}`, 1);
+      if ((gyoz[e.id] || 0) > itt) d.legyozott[e.id] = gyoz[e.id];
+    }
+    ment();
+  }
   const torol = ki => { delete (memoria ||= mind())[ki]; ment(); };
   const csere = (ki, d) => { (memoria ||= mind())[ki] = d; ment(); };
-  return { betolt, ment, jutalom, sorsol, valaszt, db, torol, csere };
+  return { betolt, ment, jutalom, sorsol, valaszt, db, torol, csere, osszevet };
 })();
 
 function kartyaArena(helyE, ki, kilep, opt) {
@@ -338,6 +359,11 @@ p{max-width:520px;margin:0 auto 8px}
   // ---------- menü ----------
   function menu() {
     if (opt?.bolt) return bolt();
+    if (opt?.porget) {   // az oktatói Shop polcáról: csak a sorsolás
+      hatter('ej'); kep.innerHTML = fej('🎁 Pörgetés', 'kilep');
+      if (!sorsKepernyo(null)) kilep();
+      return;
+    }
     jatekSzam++; A = null; foglalt = false; hatter('ej');
     const d = KARTYA_TAR.betolt(ki), n = KARTYA_TAR.db(d.pakli);
     const sorok = KARTYA.ellenfelek.map((e, i) => {
@@ -542,7 +568,7 @@ p{max-width:520px;margin:0 auto 8px}
     if (typeof stat === 'function') stat(`csata-${gy ? 'nyert' : A.gyoztes === -1 ? 'dontetlen' : 'vesztett'}-${ellen.id}`);
     if (gy) {
       const d = KARTYA_TAR.betolt(ki), eddig = d.legyozott[ellen.id] || 0;
-      d.legyozott[ellen.id] = eddig + 1; KARTYA_TAR.ment();
+      d.legyozott[ellen.id] = eddig + 1; KARTYA_TAR.ment(); KARTYA_TAR.osszevet(ki);
       if (eddig < JUTALMAS) { KARTYA_TAR.jutalom(ki, 1); if (sorsKepernyo(i)) return; }
       jutalmazva = eddig < JUTALMAS;
     }
@@ -611,7 +637,7 @@ p{max-width:520px;margin:0 auto 8px}
     if (!KARTYA_TAR.valaszt(ki, id)) return;
     if (sorsKepernyo(i)) return;
     t.className = 'takaro sorsolas';
-    t.innerHTML = `<h2>A gyűjteményedbe került</h2><div class="sor">${lapHtml(id)}</div><p>A pakliba a Gyűjtemény oldalon teheted be.</p>` + tovabbGombok(i, true);
+    t.innerHTML = `<h2>A gyűjteményedbe került</h2><div class="sor">${lapHtml(id)}</div><p>A pakliba a Gyűjtemény oldalon teheted be.</p>` + (opt?.porget ? '<div class="sor"><button class="g f" data-a="kilep">Vissza a Shopba</button></div>' : tovabbGombok(i, true));
     const mozgo = mozgoKep(id); if (mozgo) t.querySelector('.mk').innerHTML = `<img src="${mozgo}" alt="">`;
   }
   // ---------- koppintások ----------

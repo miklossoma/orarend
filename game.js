@@ -2,7 +2,7 @@
 // A főkönyv a pénztárca "held" bejegyzései közé kerül, így a meglévő Google-szkripttel eszközök között is összevezetődik.
 
 // ---------- főkönyv: 'vet|dátum|óra:perc|tárgy|egyedi' = ár · 'ital|bájital|egyedi' = 1 · 'harc|dátum|szörny|egyedi' = XP · 'pont|n' = 1 erő, 2 intelligencia · 'sereg|dátum|óra:perc|szint.fokozat|egyedi' = ingyen besorozott darab ----------
-const LEDGER = ['vet|', 'ital|', 'harc|', 'pont|', 'sereg|', 'csata|', 'veszt|', 'zsold|'];   // csata = XP, veszt = elesett egység, zsold = zsákmány
+const LEDGER = ['vet|', 'ital|', 'harc|', 'pont|', 'sereg|', 'csata|', 'veszt|', 'zsold|', 'lap|', 'gyoz|'];   // csata = XP, veszt = elesett egység, zsold = zsákmány, lap = kártyalap, gyoz = legyőzött kártyaellenfél
 const isLedger = key => LEDGER.some(p => key.startsWith(p));
 const uid = () => Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
 const ledger = (who, kind) => Object.entries(walletState(who).held).filter(([k]) => k.startsWith(kind + '|')).map(([k, v]) => [k.split('|'), v]);
@@ -694,10 +694,13 @@ const SHELF_SPOTS = [[9, 62, 66], [119, 169, 73], [116, 172, 104], [10, 82, 109]
   [14, 32, 227], [39, 57, 227], [64, 82, 227], [14, 32, 264], [39, 57, 264], [64, 82, 264], [100, 170, 224], [100, 170, 260],
   [8, 172, 320], [14, 70, 362], [10, 74, 394], [8, 76, 428], [94, 146, 366], [118, 170, 408], [8, 172, 462]];
 // az összes árut véletlen sorrendben, egyenletesen szétosztva rakjuk fel
-function stockShelves(ids) {
+function stockShelves(ids, cards = []) {
   const goods = [...ids];
   for (let i = goods.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [goods[i], goods[j]] = [goods[j], goods[i]]; }
   const room = SHELF_SPOTS.map(([x0, x1]) => Math.floor((x1 - x0) / 15.5)), count = room.map(() => 0);
+  // a kártyalapok mindig a felrakott áruk közé kerülnek
+  const places = room.reduce((a, b) => a + b, 0) - cards.length;
+  for (const card of cards) goods.splice(Math.floor(Math.random() * Math.min(goods.length + 1, places)), 0, card);
   for (let left = Math.min(goods.length, room.reduce((a, b) => a + b, 0)), i = 0; left; i = (i + 1) % room.length) if (count[i] < room[i]) { count[i]++; left--; }
   const placed = [];
   SHELF_SPOTS.forEach(([x0, x1, y], i) => {
@@ -707,6 +710,46 @@ function stockShelves(ids) {
   return placed;
 }
 
+// ---------- kártyalap a polcon: koppintásra tallérért pörgetés, három lapból egy választható ----------
+const CARD_PRICE = 20, SHELF_CARDS = ['lap:0', 'lap:1', 'lap:2', 'lap:3', 'lap:4', 'lap:5', 'lap:6'];
+function paintShelfCard(g, x, y) {
+  box(g, x + 2, y + 1, 12, 16, '#1a0f2e'); box(g, x + 3, y + 2, 10, 14, '#ffd766'); box(g, x + 4, y + 3, 8, 12, '#4c2a8a');
+  box(g, x + 4, y + 3, 8, 1, '#7a52c4'); box(g, x + 4, y + 3, 1, 12, '#6a44b0');
+  for (let i = 0; i < 4; i++) { box(g, x + 7 - i, y + 5 + i, 2 + i * 2, 1, '#ffd766'); box(g, x + 7 - i, y + 12 - i, 2 + i * 2, 1, '#ffd766'); }
+  box(g, x + 7, y + 8, 2, 2, '#c0303a'); dot(g, x + 5, y + 4, '#fff3c4');
+}
+function cardIcon(size) {
+  const c = document.createElement('canvas'); c.width = 16; c.height = 18;
+  paintShelfCard(c.getContext('2d'), 0, 0);
+  Object.assign(c.style, { width: `${size}px`, height: `${size * 18 / 16}px`, imageRendering: 'pixelated' });
+  return c;
+}
+// a másik eszközön szerzett lapokhoz előbb a pénztárat vezetjük össze; lassú vagy hiányzó netnél nem várunk sokat
+const cardSync = who => who === TEST_STUDENT ? Promise.resolve() : Promise.race([syncWallet(who), new Promise(done => setTimeout(done, 3000))]);
+async function openCardSpin(who, onBuy) {
+  try { await Promise.all([loadCards(), cardSync(who)]); } catch { return toast('Az aréna most nem tölthető be. Ellenőrizd az internetkapcsolatot.'); }
+  if (document.querySelector('dialog.ask, dialog.cards')) return;
+  KARTYA_TAR.osszevet(who);
+  const state = KARTYA_TAR.betolt(who);
+  if (state.var) return openCardArena(who, { porget: true });   // már kifizetett vagy megnyert, még ki nem választott lap
+  const missing = Object.values(KARTYA.lapok).filter(l => l.gyujtheto && (state.gy[l.id] || 0) < KARTYA.maxPeldany(l.id)).length;
+  const d = el('dialog', 'herosheet ask'), row = el('div', 'askrow'), poor = balance(who) < CARD_PRICE;
+  d.style.borderImageSource = `url(${walletFrame()})`;
+  const take = pixelButton('pix ok', 'Pörgetés', () => {
+    d.close();
+    if (!buy(who, 'lap', CARD_PRICE)) return;
+    KARTYA_TAR.jutalom(who, 1); onBuy(); openCardArena(who, { porget: true });
+  });
+  take.disabled = poor || !missing;
+  row.append(pixelButton('pix back', 'Vissza', () => d.close()), take);
+  d.append(el('h2', '', 'Új kártyalap'), cardIcon(72), el('p', 'heroname', missing ? 'Három lapból egyet választhatsz.' : 'Minden lapot összegyűjtöttél!'),
+    el('p', 'price', `${thaler(CARD_PRICE)} arany tallér`),
+    el('p', 'heroname', `Pénztárcád: ${thaler(balance(who))}${poor && missing ? ' · nincs rá elég' : ''}`), row);
+  d.onclose = () => d.remove();
+  d.onclick = ev => { if (ev.target === d) d.close(); };
+  document.body.append(d);
+  d.showModal();
+}
 function openShop(who, tab, onBuy) {
   const d = el('dialog', 'herosheet'), body = el('div');
   d.style.borderImageSource = `url(${walletFrame()})`;
@@ -749,20 +792,24 @@ function shopPage(who) {
   const canvas = scene.querySelector('canvas'), frame = el('div', 'frame'), wares = el('canvas', 'wares');
   wares.width = TW; wares.height = SHOP_H;
   canvas.replaceWith(frame); frame.append(canvas, wares);
-  const placed = stockShelves([...Object.keys(ITEMS), ...Object.keys(POTIONS)]), g = wares.getContext('2d');
+  const placed = stockShelves([...Object.keys(ITEMS), ...Object.keys(POTIONS)], SHELF_CARDS), g = wares.getContext('2d');
   // a már megvett tárgy halványabb, zöld pipával
   const restock = () => {
     purse.update(); g.clearRect(0, 0, TW, SHOP_H);
     const owned = new Set(heroOf(who).owned);
     for (const { id, x, y } of placed) {
+      if (id.startsWith('lap:')) { paintShelfCard(g, x, y); continue; }
       const icon = POTIONS[id] ? potionIcon(id) : itemIcon(id);
       g.globalAlpha = owned.has(id) ? .5 : 1; g.drawImage(icon, x, y); g.globalAlpha = 1;
       if (owned.has(id)) { line(g, x + 11, y + 13, x + 13, y + 15, '#7aff6a'); line(g, x + 13, y + 15, x + 17, y + 11, '#7aff6a'); }
     }
   };
   for (const { id, x, y } of placed) {
-    const b = pixelButton('warehit', '', () => openWare(who, id, restock));
-    b.setAttribute('aria-label', (POTIONS[id] || ITEMS[id]).name);
+    const card = id.startsWith('lap:');
+    const b = pixelButton('warehit', '', () => card ? openCardSpin(who, restock) : openWare(who, id, restock));
+    b.setAttribute('aria-label', card ? 'Új kártyalap: pörgetés' : (POTIONS[id] || ITEMS[id]).name);
+    if (card && !matchMedia('(prefers-reduced-motion: reduce)').matches)   // a lapok finoman felragyognak
+      b.animate([{ boxShadow: '0 0 0 0 #ffd76600' }, { boxShadow: '0 0 8px 2px #ffd766aa' }, { boxShadow: '0 0 0 0 #ffd76600' }], { duration: 2400, iterations: Infinity, delay: -Math.random() * 2400 });
     Object.assign(b.style, { left: `${x / TW * 100}%`, top: `${y / SHOP_H * 100}%`, width: `${16 / TW * 100}%`, height: `${18 / SHOP_H * 100}%` });
     frame.append(b);
   }
