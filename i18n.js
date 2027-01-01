@@ -1,4 +1,4 @@
-// Hallgatói feliratok angolul és németül. A magyar szöveg a kulcs; a felület kész szövegeit itt cseréljük le,
+// Feliratok angolul és németül. A magyar szöveg a kulcs; a felület kész szövegeit itt cseréljük le,
 // az órarend és a segédanyagok tartalma úgy jelenik meg, ahogy a táblázatban és az admin oldalon szerepel.
 const PROGRAMS = {
   hu: { label: '🇭🇺 Magyar', table: 'magyar', locale: 'hu-HU' },
@@ -10,11 +10,129 @@ let program = (() => { try { const p = localStorage.getItem(PROGRAM_KEY); return
 // a feliratok nyelve a beállításokban a képzéstől függetlenül is választható; alapból a képzés nyelve
 const LANG_KEY = 'orarend.lang';
 const studentLang = () => { try { const l = localStorage.getItem(LANG_KEY); return PROGRAMS[l] ? l : program; } catch { return program; } };
+// az oktató külön választ; nála a magyar az alap
+const TLANG_KEY = 'orarend.tlang';
+const teacherLang = () => { try { const l = localStorage.getItem(TLANG_KEY); return PROGRAMS[l] ? l : 'hu'; } catch { return 'hu'; } };
 let uiLang = studentLang();
 const LOCALE = () => PROGRAMS[uiLang].locale;
 
 // [magyar, angol, német]
 const WORDS = [
+  ['magyar', 'Hungarian', 'Ungarisch'], ['angol', 'English', 'Englisch'], ['német', 'German', 'Deutsch'], ['próba', 'demo', 'Test'],
+  // oktatói felület
+  ['Vizsgák', 'Exams', 'Prüfungen'],
+  ['Ügyelet', 'Duty', 'Dienst'],
+  ['Beosztás', 'Rota', 'Dienstplan'],
+  ['Vizsga', 'Exam', 'Prüfung'],
+  ['Váltás', 'Switch', 'Wechseln'],
+  ['Nap', 'Day', 'Tag'],
+  ['Hét', 'Week', 'Woche'],
+  ['Hónap', 'Month', 'Monat'],
+  ['Ügyeletesek', 'Doctors on duty', 'Diensthabende'],
+  ['Most ügyeletben (reggel 8-ig)', 'On duty now (until 8 a.m.)', 'Jetzt im Dienst (bis 8 Uhr)'],
+  ['Mai ügyeletesek', 'On duty today', 'Heute im Dienst'],
+  ['Aranykeret: a saját ügyeleti napjaid. Koppints egy napra.', 'Gold frame: your own duty days. Tap a day.', 'Goldrahmen: deine eigenen Diensttage. Tippe auf einen Tag.'],
+  ['Erre a napra nincs feltöltött ügyelet.', 'No duty list uploaded for this day.', 'Für diesen Tag ist kein Dienstplan hochgeladen.'],
+  ['Erre a hónapra nincs feltöltött beosztás.', 'No rota uploaded for this month.', 'Für diesen Monat ist kein Dienstplan hochgeladen.'],
+  ['Keresés névre vagy osztályra', 'Search by name or ward', 'Nach Name oder Station suchen'],
+  ['Osztályvezető', 'Head of ward', 'Stationsleitung'],
+  ['Szakorvos (heti)', 'Specialist (weekly)', 'Facharzt (wöchentlich)'],
+  ['Osztályos orvosok', 'Ward doctors', 'Stationsärzte'],
+  ['Nincs találat.', 'No results.', 'Keine Treffer.'],
+  ['✉️ Levelek ellenőrzése…', '✉️ Checking emails…', '✉️ E-Mails werden geprüft…'],
+  ['✉️ Még nincs ügyeleti levél.', '✉️ No duty email yet.', '✉️ Noch keine Dienst-E-Mail.'],
+  ['✉️ A levelek most nem olvashatók, a legutóbb letöltött lista látszik.', '✉️ Emails cannot be read now; showing the last downloaded list.', '✉️ E-Mails sind gerade nicht lesbar; angezeigt wird die zuletzt geladene Liste.'],
+  ['✉️ A levelek most nem olvashatók.', '✉️ Emails cannot be read now.', '✉️ E-Mails sind gerade nicht lesbar.'],
+  ['Az ügyeleti lista még nincs feltöltve.', 'The duty list has not been uploaded yet.', 'Die Dienstliste ist noch nicht hochgeladen.'],
+  ['A beosztás még nincs feltöltve.', 'The rota has not been uploaded yet.', 'Der Dienstplan ist noch nicht hochgeladen.'],
+  ['Pörgetéseid', 'Your spins', 'Deine Drehungen'],
+  ['Eddig összesen', 'Total so far', 'Bisher insgesamt'],
+  ['Elrejtés', 'Hide', 'Ausblenden'],
+  ['Összes eddigi', 'All so far', 'Alle bisher'],
+  ['A számlálóhoz a tanári szolgáltatást frissíteni kell.', 'The instructor service must be updated for the counter.', 'Für den Zähler muss der Dozentendienst aktualisiert werden.'],
+  ['A számláló most nem elérhető.', 'The counter is not available now.', 'Der Zähler ist gerade nicht verfügbar.'],
+  ['Próba módban a pörgetés nem számít.', 'Spins do not count in test mode.', 'Im Testmodus zählen Drehungen nicht.'],
+  ['Időpontütközés', 'Time clash', 'Terminkonflikt'],
+  ['Most nem tölthető be (nincs internet?).', 'Cannot be loaded now (no internet?).', 'Kann gerade nicht geladen werden (kein Internet?).'],
+  ['Az adat más oktatói jelszóval készült, vagy sérült.', 'The data uses a different instructor password or is damaged.', 'Die Daten nutzen ein anderes Dozentenpasswort oder sind beschädigt.'],
+  ['Az oktatói üzenetek most nem tölthetők be.', 'Instructor messages cannot be loaded now.', 'Nachrichten für Dozierende können gerade nicht geladen werden.'],
+  ['Vizsgáim', 'My exams', 'Meine Prüfungen'],
+  ['Nincs több közelgő vizsgád.', 'You have no more upcoming exams.', 'Du hast keine weiteren Prüfungen.'],
+  ['Nincs a nevedre beírt vizsga.', 'No exam is listed under your name.', 'Unter deinem Namen ist keine Prüfung eingetragen.'],
+  ['Törölve vagy megváltozott', 'Deleted or changed', 'Gelöscht oder geändert'],
+  ['Új vagy módosult', 'New or modified', 'Neu oder geändert'],
+  ['Gyakorlati vizsga', 'Practical exam', 'Praktische Prüfung'],
+  ['Változott a vizsgabeosztásod – megnézem', 'Your exam schedule changed – view', 'Dein Prüfungsplan hat sich geändert – ansehen'],
+  ['Frissítés…', 'Refreshing…', 'Wird aktualisiert…'],
+  ['Frissítés', 'Refreshing', 'Aktualisierung'],
+  ['A vizsgatáblázat még nincs beállítva.', 'The exam sheet is not set up yet.', 'Die Prüfungstabelle ist noch nicht eingerichtet.'],
+  ['Most nem frissíthető, a legutóbb letöltött adat látszik.', 'Cannot refresh now; showing the last downloaded data.', 'Aktualisierung gerade nicht möglich; angezeigt werden die zuletzt geladenen Daten.'],
+  ['A vizsgatáblázat most nem olvasható (nincs internet?).', 'The exam sheet cannot be read now (no internet?).', 'Die Prüfungstabelle ist gerade nicht lesbar (kein Internet?).'],
+  ['Magyar OSCE vizsga', 'Hungarian OSCE exam', 'Ungarische OSCE-Prüfung'],
+  ['Angol OSCE vizsga', 'English OSCE exam', 'Englische OSCE-Prüfung'],
+  ['Német OSCE vizsga', 'German OSCE exam', 'Deutsche OSCE-Prüfung'],
+  ['Az oktatói belépés még nincs beállítva (admin oldal).', 'Instructor sign-in is not set up yet (admin page).', 'Die Anmeldung für Dozierende ist noch nicht eingerichtet (Admin-Seite).'],
+  ['Az oktatói beállítások nem tölthetők be.', 'Instructor settings cannot be loaded.', 'Die Dozenteneinstellungen können nicht geladen werden.'],
+  ['Hibás oktatói jelszó.', 'Wrong instructor password.', 'Falsches Dozentenpasswort.'],
+  ['Oktatói jelszó', 'Instructor password', 'Dozentenpasswort'],
+  ['⎋ Oktatói kijelentkezés', '⎋ Instructor sign-out', '⎋ Dozenten abmelden'],
+  ['Neved', 'Your name', 'Dein Name'],
+  ['Válassz…', 'Choose…', 'Auswählen…'],
+  ['A próbafiók jelszava', 'Test account password', 'Passwort des Testkontos'],
+  ['E-mail-címed (nem kötelező)', 'Your email (optional)', 'Deine E-Mail (freiwillig)'],
+  ['Tovább az óráimhoz', 'Continue to my classes', 'Weiter zu meinen Veranstaltungen'],
+  ['Kijelentkezel? Legközelebb újra kérni fogja az oktatói jelszót.', 'Sign out? The instructor password will be asked again next time.', 'Abmelden? Beim nächsten Mal wird das Dozentenpasswort erneut abgefragt.'],
+  ['Válaszd ki a neved!', 'Choose your name!', 'Wähle deinen Namen!'],
+  ['Az e-mail-cím nem tűnik érvényesnek.', 'The email address does not look valid.', 'Die E-Mail-Adresse scheint ungültig zu sein.'],
+  ['Hibás próbafiók-jelszó.', 'Wrong test account password.', 'Falsches Passwort des Testkontos.'],
+  ['▦ QR-kód a jelenléthez', '▦ Attendance QR code', '▦ Anwesenheits-QR-Code'],
+  ['A jelenlét rögzítése még nincs beállítva (admin oldal > Oktatók).', 'Attendance recording is not set up yet (admin page > Instructors).', 'Die Anwesenheitserfassung ist noch nicht eingerichtet (Admin-Seite > Dozierende).'],
+  ['✉️ Elküldöm magamnak e-mailben', '✉️ Email it to myself', '✉️ An mich per E-Mail senden'],
+  ['Melyik e-mail-címre küldjem?', 'Which email address should I send it to?', 'An welche E-Mail-Adresse soll ich es senden?'],
+  ['Nem sikerült elküldeni (nincs internet, vagy a Google-szkript nincs frissítve). A képet lementheted.', 'Sending failed (no internet, or the Google script is outdated). You can save the image.', 'Senden fehlgeschlagen (kein Internet oder veraltetes Google-Skript). Du kannst das Bild speichern.'],
+  ['Kép mentése / megosztása', 'Save / share image', 'Bild speichern / teilen'],
+  ['Jelenléti QR-kód', 'Attendance QR code', 'Anwesenheits-QR-Code'],
+  ['✉️ Vetítési link e-mailben magamnak', '✉️ Email me the projection link', '✉️ Projektionslink an mich mailen'],
+  ['Vetítési link másolása', 'Copy projection link', 'Projektionslink kopieren'],
+  ['A link a vágólapon', 'Link copied', 'Link kopiert'],
+  ['Másold ki a linket:', 'Copy the link:', 'Kopiere den Link:'],
+  ['Próba – bármikor kipróbálható', 'Demo – can be tried any time', 'Test – jederzeit ausprobierbar'],
+  ['🔔 Reggeli értesítés', '🔔 Morning notification', '🔔 Morgenbenachrichtigung'],
+  ['Az értesítés még nincs beállítva (szervezői oldal > Oktatók).', 'Notifications are not set up yet (organiser page > Instructors).', 'Benachrichtigungen sind noch nicht eingerichtet (Organisatorseite > Dozierende).'],
+  ['iPhone-on előbb add az appot a Főképernyőhöz (Megosztás ikon), és onnan nyisd meg. Ez a böngésző így nem tud értesítést fogadni.', 'On iPhone, first add the app to the Home Screen (Share icon) and open it from there. This browser cannot receive notifications otherwise.', 'Auf dem iPhone füge die App zuerst zum Home-Bildschirm hinzu (Teilen-Symbol) und öffne sie dort. Sonst kann dieser Browser keine Benachrichtigungen empfangen.'],
+  ['Bekapcsolva: 7 óra körül összefoglaló jön, ha aznap órád vagy vizsgád van.', 'On: a summary arrives around 7 a.m. if you have a class or exam that day.', 'Ein: Gegen 7 Uhr kommt eine Übersicht, wenn du an dem Tag eine Veranstaltung oder Prüfung hast.'],
+  ['Próbaértesítés', 'Test notification', 'Testbenachrichtigung'],
+  ['Kikapcsolás', 'Turn off', 'Ausschalten'],
+  ['Az aznapi óráid és vizsgáid, reggel 7 óra körül. A bekapcsoláskor a nevedet és a készülék értesítési azonosítóját tároljuk a szervező Google-fiókjában, kikapcsoláskor töröljük. Az üzeneteket a Google Firebase kézbesíti.', 'Your classes and exams of the day, around 7 a.m. Turning this on stores your name and this device\'s notification ID in the organiser\'s Google account; turning it off deletes them. Messages are delivered by Google Firebase.', 'Deine Veranstaltungen und Prüfungen des Tages, gegen 7 Uhr. Beim Einschalten werden dein Name und die Benachrichtigungs-ID des Geräts im Google-Konto des Organisators gespeichert, beim Ausschalten gelöscht. Die Zustellung erfolgt über Google Firebase.'],
+  ['Értesítések bekapcsolása', 'Turn on notifications', 'Benachrichtigungen einschalten'],
+  ['Az értesítés nincs engedélyezve. A telefon beállításaiban kapcsolhatod be.', 'Notifications are not allowed. You can enable them in the phone settings.', 'Benachrichtigungen sind nicht erlaubt. Du kannst sie in den Telefoneinstellungen aktivieren.'],
+  ['Nem sikerült bekapcsolni.', 'Could not turn on.', 'Einschalten fehlgeschlagen.'],
+  ['Nem sikerült kikapcsolni.', 'Could not turn off.', 'Ausschalten fehlgeschlagen.'],
+  ['Kikapcsolva, a bejegyzés törölve.', 'Turned off, entry deleted.', 'Ausgeschaltet, Eintrag gelöscht.'],
+  ['Elküldve, hamarosan megérkezik.', 'Sent, it will arrive shortly.', 'Gesendet, kommt in Kürze an.'],
+  ['A próba nem sikerült.', 'The test failed.', 'Der Test ist fehlgeschlagen.'],
+  ['Fogadok achievmentet a hallgatóktól', 'I accept achievements from students', 'Ich nehme Auszeichnungen von Studierenden an'],
+  ['Nem fogadok achievmentet (a hallgatóknál nem jelenik meg)', 'I do not accept achievements (hidden from students)', 'Ich nehme keine Auszeichnungen an (für Studierende ausgeblendet)'],
+  ['Nem sikerült menteni.', 'Could not save.', 'Speichern fehlgeschlagen.'],
+  ['Avatár', 'Avatar', 'Avatar'],
+  ['‹ Vissza', '‹ Back', '‹ Zurück'],
+  ['Pénztárca', 'Wallet', 'Geldbörse'],
+  ['arany tallér', 'gold thalers', 'Goldtaler'],
+  ['Keresés: óra, név vagy dátum', 'Search: class, name or date', 'Suche: Veranstaltung, Name oder Datum'],
+  ['Megtartott órákért, vizsgáztatásért és beváltott elismerésekért jár; a Shopban költheted el.', 'Earned for classes taught, examining and redeemed awards; spend it in the Shop.', 'Für gehaltene Veranstaltungen, Prüfertätigkeit und eingelöste Auszeichnungen; im Shop ausgeben.'],
+  ['Pénzmozgások', 'Transactions', 'Buchungen'],
+  ['Még nem volt pénzmozgás.', 'No transactions yet.', 'Noch keine Buchungen.'],
+  ['Az oktatói achievmentek még nincsenek beállítva (admin oldal).', 'Instructor achievements are not set up yet (admin page).', 'Dozenten-Auszeichnungen sind noch nicht eingerichtet (Admin-Seite).'],
+  ['Nem sikerült frissíteni, a legutóbb letöltött állapotot látod.', 'Refresh failed; showing the last downloaded state.', 'Aktualisierung fehlgeschlagen; angezeigt wird der zuletzt geladene Stand.'],
+  ['Még nem kaptad meg', 'Not received yet', 'Noch nicht erhalten'],
+  ['Beállítás betöltése…', 'Loading setting…', 'Einstellung wird geladen…'],
+  ['Az elismerések letöltése folyamatban.', 'Downloading awards.', 'Auszeichnungen werden geladen.'],
+  ['Még nem érkezett elismerés.', 'No awards received yet.', 'Noch keine Auszeichnungen erhalten.'],
+  ['Melyik óráért?', 'For which class?', 'Für welche Veranstaltung?'],
+  ['Megkaptad az első elismerésedet!', 'You received your first award!', 'Du hast deine erste Auszeichnung erhalten!'],
+  ['A hallgatóktól kaptad', 'From your students', 'Von den Studierenden'],
+  ['A hallgató kapja', 'Student receives', 'Studierende erhalten'],
+  ['Ezt kapja a hallgató ezért az óráért', 'What students get for this class', 'Das erhalten Studierende für diese Veranstaltung'],
   ['Mentés másik telefonra', 'Move to another phone', 'Auf ein anderes Handy übertragen'],
   ['A kód a megszerzett achievementjeidet őrzi. Tedd el például magadnak küldött üzenetben, és az új telefonon illeszd be alul.', 'The code stores the achievements you have earned. Keep it, for example in a message to yourself, and paste it below on your new phone.', 'Der Code speichert deine erworbenen Achievements. Bewahre ihn z. B. in einer Nachricht an dich selbst auf und füge ihn unten auf dem neuen Handy ein.'],
   ['Mentési kód készítése', 'Create backup code', 'Sicherungscode erstellen'], ['Kód másolása', 'Copy code', 'Code kopieren'], ['Visszaállítás kódból', 'Restore from code', 'Aus Code wiederherstellen'],
@@ -97,6 +215,25 @@ const WORDS = [
 ];
 // változó részt tartalmazó feliratok: [minta, angol, német]; a $1… a magyar szöveg megfelelő darabja
 const PATTERNS = [
+  [/^Kipróbáláshoz · (.+)$/, 'For trying out · $1', 'Zum Ausprobieren · $1'],
+  [/^(\d+)\. ügyeletes$/, 'Doctor on duty $1', 'Diensthabende(r) $1'],
+  [/^Reggel 8-tól: (.+)$/, 'From 8 a.m.: $1', 'Ab 8 Uhr: $1'], [/^Holnap: (.+)$/, 'Tomorrow: $1', 'Morgen: $1'], [/^Másnap: (.+)$/, 'Next day: $1', 'Am nächsten Tag: $1'],
+  [/^✉️ E-mailből frissítve · utolsó levél: (.+)$/, '✉️ Updated from email · last message: $1', '✉️ Aus E-Mail aktualisiert · letzte Nachricht: $1'],
+  [/^✉️ Ez a levélben küldött lista nem olvasható: (.*)$/, '✉️ This emailed list cannot be read: $1', '✉️ Diese per E-Mail gesendete Liste ist nicht lesbar: $1'],
+  [/^(.+) nincs az oktatók listájában, nála nem számít\.$/, '$1 is not on the instructor list, so it does not count.', '$1 steht nicht auf der Dozentenliste, zählt also nicht.'],
+  [/^beosztás: (.+)$/, 'role: $1', 'Rolle: $1'], [/^(.+) · beosztás: (.+)$/, '$1 · role: $2', '$1 · Rolle: $2'],
+  [/^Együtt: (.+)$/, 'With: $1', 'Gemeinsam mit: $1'], [/^Korábbi vizsgák \((\d+)\)$/, 'Past exams ($1)', 'Frühere Prüfungen ($1)'],
+  [/^(.+) · Minden oktatónak$/, '$1 · To all instructors', '$1 · An alle Dozierenden'], [/^(.+) · Kiválasztott oktatóknak$/, '$1 · To selected instructors', '$1 · An ausgewählte Dozierende'],
+  [/^Nem tölthető be \(hibakód: (.+)\)\.$/, 'Cannot be loaded (error $1).', 'Laden fehlgeschlagen (Fehler $1).'],
+  [/^A QR-kód nem készült el: (.*)$/, 'The QR code could not be created: $1', 'Der QR-Code konnte nicht erstellt werden: $1'],
+  [/^Az óra vége \((.+)\) még több mint 30 perc múlva lesz\. Biztosan le akarod már generálni a QR-kódot\?$/, 'The class ends ($1) more than 30 minutes from now. Generate the QR code already?', 'Die Veranstaltung endet ($1) erst in über 30 Minuten. Den QR-Code jetzt schon erzeugen?'],
+  [/^A kód (.+) és az óra vége utáni 30 perc között fogad jelentkezést\.$/, 'The code accepts check-ins from $1 until 30 minutes after the class ends.', 'Der Code gilt von $1 bis 30 Minuten nach Ende der Veranstaltung.'],
+  [/^Új kód (\d+) másodperc múlva$/, 'New code in $1 seconds', 'Neuer Code in $1 Sekunden'],
+  [/^Jelenléti QR-kód: (.+)$/, 'Attendance QR code: $1', 'Anwesenheits-QR-Code: $1'],
+  [/^(.+) arany tallér$/, '$1 gold thalers', '$1 Goldtaler'],
+  [/^Az achievmentek most nem tölthetők be \((.*)\)\.$/, 'Achievements cannot be loaded now ($1).', 'Auszeichnungen können gerade nicht geladen werden ($1).'],
+  [/^Összesen (\d+) elismerés a hallgatóktól\. Koppints egy számlálós ikonra, és a tallér a pénztárcádba kerül\.$/, '$1 awards from students. Tap an icon with a counter to move the thalers into your wallet.', '$1 Auszeichnungen von Studierenden. Tippe auf ein Symbol mit Zähler, um die Taler in deine Geldbörse zu holen.'],
+  [/^(\d+) elismerés!$/, '$1 awards!', '$1 Auszeichnungen!'], [/^Új elismerés érkezett: (\d+) db$/, 'New awards: $1', 'Neue Auszeichnungen: $1'],
   [/^Visszaállítva: (\d+) óra$/, 'Restored: $1 classes', 'Wiederhergestellt: $1 Veranstaltungen'],
   [/^(.+) mutatása a térképen$/, 'Show $1 on the map', '$1 auf der Karte zeigen'],
   [/^Blokk (\d+)$/, 'Block $1', 'Block $1'],
@@ -124,9 +261,14 @@ function tr(text) {
   const [, lead, core, tail] = String(text).match(/^(\s*)([\s\S]*?)(\s*)$/);
   const word = WORD_MAP.get(String(text)) || WORD_MAP.get(core);
   if (word) return WORD_MAP.has(String(text)) ? word[uiLang] : lead + word[uiLang] + tail;
+  const times = core.match(/^(.+) (×\d+)$/);
+  if (times && WORD_MAP.has(times[1])) return lead + WORD_MAP.get(times[1])[uiLang] + ' ' + times[2] + tail;
   for (const [re, en, de] of PATTERNS) if (re.test(core)) return lead + core.replace(re, uiLang === 'en' ? en : de) + tail;
   return text;
 }
+
+// a böngésző saját ablakai (alert, confirm, prompt) nem részei az oldalnak, ezért itt fordítjuk
+for (const fn of ['alert', 'confirm', 'prompt']) { const native = window[fn].bind(window); window[fn] = (msg, ...rest) => native(tr(msg), ...rest); }
 
 // A megjelenő szövegeket figyeli és fordítja; az eredeti magyar szöveget megjegyzi, hogy nyelvváltáskor visszaállítható legyen.
 const ATTRS = ['placeholder', 'title', 'aria-label'];
