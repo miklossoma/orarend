@@ -3,9 +3,9 @@
 // Lap:  { id:'egyedi', nev:'Név', ar:mana, t:támadás, e:élet,      (varázslatnál t és e nincs)
 //         ritkasag:'alap'|'ritka'|'epikus'|'legendas', kep:'u0' (egységkép) | 'm0' (kórokozó) | '🔥' | 'kepek/valami.png',
 //         kulcs:['vedo','roham','ujjaszuletes','mereg','rezisztens','regeneral'],
-//         cel:'ellenseg'|'barat'        (ha kijátszáskor célpontot kell választani)
+//         cel:'ellenseg'|'barat'|'sajat-egyseg'   (ha kijátszáskor célpontot kell választani)
 //         hatas:[{ mikor:'kijatszas'|'korvege'|'halal', mit:'sebez'|'gyogyit'|'fagyaszt'|'huz'|'erosit'|'idez',
-//                  kire:'cel'|'ellenfelek'|'ellenseg-egysegek'|'sajat-egysegek'|'szomszedok'|'sajat-hos'|'ellenseg-hos'|'veletlen-ellenseg',
+//                  kire:'cel'|'ellenfelek'|'ellenseg-egysegek'|'sajat-egysegek'|'szomszedok'|'sajat-hos'|'ellenseg-hos'|'veletlen-ellenseg'|'veletlen-ellenfel' (egység vagy hős),
 //                  mennyi:2, mitIdez:'lap-id' }],
 //         szoveg:'A lapon olvasható leírás' }
 //
@@ -41,6 +41,21 @@ KARTYA.kiegeszito({ id: 'alap', nev: 'Alapkészlet', lapok: [
   { id: 'jegnyil', nev: 'Jégnyíl', ar: 2, ritkasag: 'alap', kep: 'jegnyil', cel: 'ellenseg', hatas: [{ mikor: 'kijatszas', mit: 'sebez', kire: 'cel', mennyi: 2 }, { mikor: 'kijatszas', mit: 'fagyaszt', kire: 'cel' }], szoveg: '2 sebzés, és a célpont egy körig nem támad.' },
   { id: 'tuzgolyo', nev: 'Tűzgolyó', ar: 4, ritkasag: 'ritka', kep: 'tuzgolyo', cel: 'ellenseg', hatas: [{ mikor: 'kijatszas', mit: 'sebez', kire: 'cel', mennyi: 6 }], szoveg: '6 sebzés egy ellenfélnek.' },
   { id: 'tuzvihar', nev: 'Tűzvihar', ar: 6, ritkasag: 'epikus', kep: 'tuzvihar', hatas: [{ mikor: 'kijatszas', mit: 'sebez', kire: 'ellenfelek', mennyi: 3 }], szoveg: '3 sebzés minden ellenfélnek.' },
+] });
+
+// új lapok (gyűjthetők: a sorsolásból jönnek)
+KARTYA.kiegeszito({ id: 'udvar', nev: 'Udvari kiegészítő', lapok: [
+  { id: 'aprod', nev: 'Apród', ar: 1, t: 2, e: 1, ritkasag: 'alap', kep: 'aprod', szoveg: '' },
+  { id: 'jod', nev: 'Jódos fertőtlenítő', ar: 1, ritkasag: 'alap', kep: 'jod', cel: 'ellenseg', hatas: [{ mikor: 'kijatszas', mit: 'sebez', kire: 'cel', mennyi: 2 }], szoveg: '2 sebzés egy ellenfélnek.' },
+  { id: 'szteroid', nev: 'Szteroid kúra', ar: 2, ritkasag: 'alap', kep: 'szteroid', cel: 'sajat-egyseg', hatas: [{ mikor: 'kijatszas', mit: 'erosit', kire: 'cel', mennyi: 2 }], szoveg: 'Egy egységed +2/+2-t kap.' },
+  { id: 'kesztyu', nev: 'Steril kesztyűk', ar: 3, ritkasag: 'alap', kep: 'kesztyu', hatas: [{ mikor: 'kijatszas', mit: 'huz', mennyi: 2 }], szoveg: 'Húzol 2 lapot.' },
+  { id: 'kemmester', nev: 'Udvari kémmester', ar: 3, t: 2, e: 3, ritkasag: 'ritka', kep: 'kemmester', hatas: [{ mikor: 'kijatszas', mit: 'huz', mennyi: 1 }], szoveg: 'Kijátszáskor húzol 1 lapot.' },
+  { id: 'varkapu', nev: 'Várkapu', ar: 3, t: 1, e: 6, ritkasag: 'ritka', kep: 'varkapu', kulcs: ['vedo'], szoveg: 'Védő: amíg él, a hősöd nem támadható.' },
+  { id: 'vadasz', nev: 'Vadász', ar: 4, t: 2, e: 3, ritkasag: 'ritka', kep: 'vadasz', hatas: [{ mikor: 'kijatszas', mit: 'idez', mitIdez: 'vadaszkutya' }], szoveg: 'Kijátszáskor megidéz egy Vadászkutyát.' },
+  { id: 'vadaszkutya', nev: 'Vadászkutya', ar: 2, t: 2, e: 2, ritkasag: 'alap', kep: 'kutya', gyujtheto: false, szoveg: 'A Vadász segédje.' },
+  { id: 'hadtapos', nev: 'Hadtápos', ar: 5, t: 3, e: 4, ritkasag: 'epikus', kep: 'hadtapos', hatas: [{ mikor: 'kijatszas', mit: 'erosit', kire: 'szomszedok', mennyi: 2 }], szoveg: 'Kijátszáskor a két szomszédja +2/+2-t kap.' },
+  { id: 'inkvizitor', nev: 'Inkvizítor', ar: 5, t: 3, e: 4, ritkasag: 'epikus', kep: 'inkvizitor', hatas: [{ mikor: 'halal', mit: 'sebez', kire: 'ellenseg-egysegek', mennyi: 2 }], szoveg: 'Halálakor 2 sebzés az ellenfél lapjainak.' },
+  { id: 'golem', nev: 'Vízgólem', ar: 7, t: 5, e: 7, ritkasag: 'legendas', kep: 'golem', hatas: [{ mikor: 'korvege', mit: 'sebez', kire: 'veletlen-ellenfel', mennyi: 2 }], szoveg: 'A köröd végén 2 sebzés egy véletlen ellenfélnek.' },
 ] });
 
 // a gép lapjai: nem gyűjthetők

@@ -57,6 +57,7 @@ const MOTOR = (K => {
       case 'szomszedok': { const i = en.findIndex(x => x.u === forras); return egys([en[i - 1], en[i + 1]].filter(Boolean)); }
       case 'sajat-hos': return [{ hos: s }];
       case 'ellenseg-hos': return [{ hos: o }];
+      case 'veletlen-ellenfel': { const l = [...egys(ok), { hos: o }]; return [l[rnd(a) * l.length | 0]]; }
       case 'veletlen-ellenseg': return ok.length ? [{ u: ok[rnd(a) * ok.length | 0].u }] : [];
       default: return [];
     }
@@ -116,7 +117,9 @@ const MOTOR = (K => {
     if (!l || l.ar > j.mana || a.gyoztes !== null) return false;
     if (l.tipus === 'egyseg' && j.tabla.length >= SZ.helyek) return false;
     if (!l.cel) return null;
-    const o = 1 - s, oldal = l.cel === 'barat' ? s : o;
+    const o = 1 - s, oldal = l.cel === 'barat' || l.cel === 'sajat-egyseg' ? s : o;
+    // csak saját egységre: egység nélkül nem játszható ki
+    if (l.cel === 'sajat-egyseg') return j.tabla.length ? j.tabla.map(x => ({ u: x.u })) : false;
     return [...a.j[oldal].tabla.map(x => ({ u: x.u })), { hos: oldal }];
   }
   function tamadCelok(a, u) {
@@ -142,7 +145,10 @@ const MOTOR = (K => {
       j.mana -= l.ar; j.kez.splice(m.i, 1);
       jelez(a, { e: 'lap', s, id });
       let forras;
-      if (l.tipus === 'egyseg') { const e = egyseg(a, id); j.tabla.push(e); forras = e.u; jelez(a, { e: 'idez', u: e.u }); }
+      if (l.tipus === 'egyseg') { const e = egyseg(a, id);
+        // aki a szomszédait erősíti, középre áll, hogy két szomszédja lehessen
+        const kozepre = l.hatas.some(h => h.mikor === 'kijatszas' && h.kire === 'szomszedok');
+        j.tabla.splice(kozepre ? Math.ceil(j.tabla.length / 2) : j.tabla.length, 0, e); forras = e.u; jelez(a, { e: 'idez', u: e.u }); }
       hatas(a, s, id, 'kijatszas', m.cel, forras);
       takarit(a); return true;
     }

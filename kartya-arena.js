@@ -100,12 +100,14 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .lap .nv::first-letter{color:#b3200f;font-size:1.22em}
 .lap .lr{top:82%;font-size:11cqw;font-weight:500}
 .lap .lr::first-letter{color:#b3200f}
+.lap.keretes .nv.hosszu{font-size:10.4cqw;letter-spacing:-.01em}
 /* feliratok vége */
 /* hatás a név alatt – csak elég nagy lapon, hogy olvasható legyen */
 .lap .hat{display:none}
 @container (min-width:90px){
 .lap .nv,.lap.keretes .nv{top:62.8%;font-size:10cqw;line-height:1.2}
 .lap .nv.rov{font-size:8.5cqw}
+.nv.hosszu,.lap.keretes .nv.hosszu{font-size:7.9cqw;letter-spacing:-.01em}
 .lap .hat{display:block;position:absolute;left:15%;right:15%;top:72%;z-index:2;text-wrap:balance;font:500 7.8cqw/1.05 GrenzeGotisch,Georgia,serif;color:#2a1708;text-shadow:none}
 .lap .lr{top:85%;font-size:8.5cqw}
 }
@@ -219,7 +221,7 @@ p{max-width:520px;margin:0 auto 8px}
   function lapHtml(id, x, extra = '', attr = '') {
     const l = KARTYA.lapok[id], egys = l.tipus === 'egyseg';
     const jel = x ? [x.fagy && '❄️', x.mereg && '☠️', l.kulcs.includes('vedo') && '🛡️', l.kulcs.includes('ujjaszuletes') && !x.feltamadt && '✨', l.kulcs.includes('regeneral') && '➕'].filter(Boolean) : [];
-    return `<div class="lap ${l.ritkasag || ''} ${l.gyujtheto ? 'keretes' : 'keretes gotikus g' + (l.ar <= 2 ? 1 : l.ar <= 4 ? 2 : 3)} ${extra}" ${attr} title="${l.nev}: ${l.szoveg}"><div class="mk">${x && mozog[x.u] > Date.now() && mozgoKep(id) ? `<img src="${mozgoKep(id)}" alt="">` : rajz(l.kep)}</div><div class="nv${/[A-Z]{3}/.test(l.nev) ? ' rov' : ''}">${l.nev}</div>` +
+    return `<div class="lap ${l.ritkasag || ''} ${l.keszlet === 'korok' ? 'keretes gotikus g' + (l.ar <= 2 ? 1 : l.ar <= 4 ? 2 : 3) : 'keretes'} ${extra}" ${attr} title="${l.nev}: ${l.szoveg}"><div class="mk">${x && mozog[x.u] > Date.now() && mozgoKep(id) ? `<img src="${mozgoKep(id)}" alt="">` : rajz(l.kep)}</div><div class="nv${/[A-Z]{3}/.test(l.nev) ? ' rov' : ''}${l.nev.length > 12 ? ' hosszu' : ''}">${l.nev}</div>` +
       (l.szoveg ? `<div class="hat">${l.szoveg}</div>` : '') +
       (x ? '' : `<div class="gomb ar">${l.ar}</div>${egys ? '' : '<div class="lr">varázslat</div>'}`) +
       (egys ? `<div class="gomb t">${x ? x.t : l.t}</div><div class="gomb e ${x && x.e < x.max ? 'serult' : ''}">${x ? x.e : l.e}</div>` : '') +
@@ -489,8 +491,9 @@ p{max-width:520px;margin:0 auto 8px}
   }
   function jelol(g) {
     const t = g.closest('.takaro');
+    if (t.querySelector('.rekesz:not(.kesz)')) return;   // pörgés közben még nem lehet választani
     for (const r of t.querySelectorAll('.rekesz')) r.classList.toggle('valasztott', r.contains(g));
-    const b = t.querySelector('[data-a="elvisz"]'); b.disabled = !t.querySelector('.rekesz:not(.kesz)') ? false : true; b.dataset.id = g.dataset.id;
+    const b = t.querySelector('[data-a="elvisz"]'); b.disabled = false; b.dataset.id = g.dataset.id;
   }
   function elvisz(g) {
     const t = g.closest('.takaro'), i = t.dataset.i === '' ? null : +t.dataset.i, id = g.dataset.id;
