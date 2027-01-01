@@ -402,7 +402,7 @@ function celebrate(i, headline, name, sub, target) {
   });
 }
 
-// ---------- mentés másik telefonra: a megszerzett achievementek rövid, bemásolható kódban ----------
+// ---------- a megszerzett achievementek tömör alakja a telefoncseréhez ----------
 // Óránként 5 bájt (nap, kezdés, achievment sorszáma), a végén a mérföldkövek és egy ellenőrző összeg.
 const SAVE_HEAD = 'BGY1-', SAVE_EPOCH = Date.UTC(2026, 0, 1);
 const saveMin = t => { const m = /(\d{1,2})[:.](\d{2})/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : 0xFFFF; };
@@ -442,28 +442,54 @@ function loadCode(text) {
   store.set(achStore(ACH_MILE), JSON.stringify(got));
   return added;
 }
-function backupBox() {
+
+// ---------- telefoncsere (a hallgató oldala); a kódot csak az admin tudja elkészíteni ----------
+const DEVICE_STORE = 'orarend.eszkoz';
+const deviceId = fresh => { let id = fresh ? '' : store.get(DEVICE_STORE); if (!id) { id = atvB64(crypto.getRandomValues(new Uint8Array(12))); store.set(DEVICE_STORE, id); } return id; };
+async function transferData() {
+  const data = { t: Date.now(), m: testStudent() ? 1 : 0, s: saveCode() };
+  if (testStudent()) { await loadCards(); data.d = diakState(); data.k = KARTYA_TAR.betolt(TEST_STUDENT); }
+  return ATV.regi + atvB64(await atvPack(data));
+}
+async function showOldPhone() {
+  const w = await atvShow('Régi telefon', 'Mutasd az adminnak. A kód 10 percig érvényes.', await transferData());
+  const wipe = el('button', 'mailon', 'Átvitel kész: törlés erről a telefonról');
+  wipe.type = 'button';
+  wipe.onclick = async () => {
+    if (!confirm('Csak akkor törölj, ha az új telefonon már megvan minden. Törlöd erről a telefonról?')) return;
+    await clearProgress(); w.d.close(); render(); toast('Törölve erről a telefonról.');
+  };
+  w.add(wipe);
+}
+async function clearProgress() {
+  for (const key of [achStore(ACH_STORE), achStore(ACH_MILE)]) store.set(key, '');
+  if (testStudent()) { store.set(DIAK_STORE, ''); await loadCards(); KARTYA_TAR.torol(TEST_STUDENT); }
+}
+async function showNewPhone() {
+  await atvShow('Új telefon', 'Mutasd az adminnak. Utána olvasd be az ő kódját.', ATV.uj + atvB64(await atvPack({ id: deviceId(), t: Date.now() })));
+}
+// az admin kódjának feldolgozása: a telefonon lévő állást lecseréli
+async function applyTransfer(text) {
+  const res = await fetch('atvitel.json', { cache: 'no-cache' });
+  if (!res.ok) throw new Error('Az átvitel még nincs beállítva (admin oldal).');
+  const data = await atvVerify(text, (await res.json()).pub, deviceId());
+  if (!!data.m !== testStudent()) throw new Error('Próba módban készült kód csak próba módban tölthető be, és fordítva.');
+  await clearProgress();
+  const n = loadCode(data.s);
+  if (data.m) { store.set(DIAK_STORE, JSON.stringify(data.d)); await loadCards(); KARTYA_TAR.csere(TEST_STUDENT, data.k); }
+  deviceId(true);   // ezzel a kód elhasználódott
+  return n;
+}
+async function scanAdminCode() {
+  const text = await atvScan('Az admin kódja', ATV.valasz);
+  if (!text) return;
+  try { const n = await applyTransfer(text); render(); toast(`Átvitel kész: ${n} óra`); }
+  catch (err) { alert(tr(err.message)); }
+}
+function transferBox() {
   const box = el('div', 'pushbox savebox');
-  const area = (label, read) => { const a = document.createElement('textarea'); a.rows = 3; a.readOnly = read; a.setAttribute('aria-label', label); a.spellcheck = false; return a; };
-  const out = area('Mentési kód', true), in_ = area('Ide másold a mentési kódot', false);
-  out.hidden = true; in_.placeholder = tr('Ide másold a mentési kódot');
-  const make = el('button', 'primary', 'Mentési kód készítése'), copy = el('button', 'mailon', 'Kód másolása'), load = el('button', 'mailon', 'Visszaállítás kódból');
-  copy.hidden = true;
-  make.onclick = () => {
-    if (!Object.keys(achDone()).length) return toast('Még nincs menthető achievment.');
-    out.value = saveCode(); out.hidden = copy.hidden = false;
-  };
-  copy.onclick = async () => {
-    try { await navigator.clipboard.writeText(out.value); toast('A kód a vágólapra került.'); }
-    catch { out.focus(); out.select(); toast('Jelöld ki és másold ki a kódot.'); }
-  };
-  load.onclick = () => {
-    const n = loadCode(in_.value);
-    if (n < 0) return toast('Hibás vagy hiányos kód.');
-    in_.value = '';
-    toast(n ? `Visszaállítva: ${n} óra` : 'Ezek már mind megvannak.');
-  };
-  box.append(el('b', '', 'Mentés másik telefonra'), el('p', '', 'A kód a megszerzett achievementjeidet őrzi. Tedd el például magadnak küldött üzenetben, és az új telefonon illeszd be alul.'),
-    make, out, copy, in_, load);
+  const btn = (cls, text, on) => Object.assign(el('button', cls, text), { type: 'button', onclick: () => on().catch(err => alert(tr(err.message))) });
+  box.append(el('b', '', 'Telefoncsere'), el('p', '', 'Az eredményeidet új telefonra csak az oktatásszervező segítségével viheted át. Mindkét telefon legyen nálad.'),
+    btn('primary', 'Régi telefon: QR-kód mutatása', showOldPhone), btn('primary', 'Új telefon: QR-kód mutatása', showNewPhone), btn('mailon', 'Az admin kódjának beolvasása', scanAdminCode));
   return box;
 }

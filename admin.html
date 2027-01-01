@@ -7,7 +7,7 @@
 </head>
 <body>
 <header><div class="bar"><h1>Szervezői oldal</h1></div>
-  <nav id="tabs" class="admin"><button data-tab="main" class="on">Órarend és anyagok</button><button data-tab="topics">Tételsor</button><button data-tab="messages">Üzenetek</button><button data-tab="teachers">Oktatók</button><button data-tab="duty">Ügyelet</button><button data-tab="rota">Beosztás</button><button data-tab="exams">Vizsgák</button><button data-tab="att">Jelenlét</button><button data-tab="rate">Tanári díjak</button></nav></header>
+  <nav id="tabs" class="admin"><button data-tab="main" class="on">Órarend és anyagok</button><button data-tab="topics">Tételsor</button><button data-tab="messages">Üzenetek</button><button data-tab="teachers">Oktatók</button><button data-tab="duty">Ügyelet</button><button data-tab="rota">Beosztás</button><button data-tab="exams">Vizsgák</button><button data-tab="att">Jelenlét</button><button data-tab="rate">Tanári díjak</button><button data-tab="transfer">Telefoncsere</button></nav></header>
 <main>
 <div id="ghBox">
   <p><input id="tToken" type="password" class="field" autocomplete="off" placeholder="GitHub hozzáférési kulcs (github_pat_…)"></p>
@@ -216,11 +216,24 @@
   <p id="warn" class="empty"></p>
   <button id="dl" class="primary">QR-kód letöltése (PNG)</button>
 </div>
+<div id="tab-transfer" hidden>
+  <h2>Telefoncsere</h2>
+  <p class="empty">A hallgató eredményei csak a telefonján vannak. Itt semmit sem tárolunk: a két telefon QR-kódjából egy egyszer használható kód készül az új telefonra.</p>
+  <h3>Egyszeri beállítás</h3>
+  <p class="empty">Kell hozzá a fenti GitHub-kulcs. A titkos kulcs ebben a böngészőben marad, ezért a cseréket mindig ugyanezen az eszközön intézd.</p>
+  <button id="xKey" class="primary">Átviteli kulcs létrehozása</button>
+  <p id="xKeyMsg" role="status"></p>
+  <h3>Csere</h3>
+  <ol><li>A hallgató a régi telefonján: ⚙️ → Telefoncsere → „Régi telefon”.</li><li>Az új telefonján: „Új telefon”.</li><li>Olvasd be sorban a kettőt, majd ő beolvassa a tőled kapott kódot.</li><li>Végül nyomja meg a régi telefonon az „Átvitel kész: törlés” gombot.</li></ol>
+  <button id="xGo" class="primary">Csere indítása</button>
+  <p id="xMsg" role="status"></p>
+</div>
 </main>
 <script src="vendor/read-excel-file.min.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="common.js"></script>
 <script src="tanar.js"></script>
+<script src="atvitel.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 let checked = null;
@@ -464,7 +477,7 @@ const TOKEN = 'orarend.ghtoken', DATA = 'tetelek-anyagok.json';
 let topics = [], attached = {};
 $('tabs').onclick = e => {
   const tab = e.target.dataset.tab; if (!tab) return;
-  for (const t of ['main', 'topics', 'messages', 'teachers', 'duty', 'rota', 'exams', 'att', 'rate']) $('tab-' + t).hidden = t !== tab;
+  for (const t of ['main', 'topics', 'messages', 'teachers', 'duty', 'rota', 'exams', 'att', 'rate', 'transfer']) $('tab-' + t).hidden = t !== tab;
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b === e.target));
 };
 try { $('tToken').value = localStorage.getItem(TOKEN) || ''; $('tKeep').checked = !!$('tToken').value; } catch {}
@@ -1080,6 +1093,32 @@ $('jCsv').onclick = () => {
   const cell = v => '"' + String(v || '').replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"';
   const rows = [['Óra', 'Név', 'E-mail', 'Neptun', 'Eredmény'], ...checkedRows.map(x => [x.lesson, x.name, x.mail, x.neptun, x.status])];
   save(new Blob(['\ufeff' + rows.map(r => r.map(cell).join(';')).join('\r\n')], { type: 'text/csv' }), 'jelenlet-ellenorzes.csv');
+};
+</script>
+<script>
+// Telefoncsere: aláírt, egyszer használható kód (a titkos kulcs csak itt van)
+const XKEY = 'orarend.atvitelkulcs';
+const xPriv = () => { try { return JSON.parse(localStorage.getItem(XKEY)); } catch { return null; } };
+const xStatus = () => $('xKeyMsg').textContent = xPriv() ? 'Ezen az eszközön van átviteli kulcs.' : 'Ezen az eszközön még nincs kulcs.';
+xStatus();
+$('xKey').onclick = async () => {
+  if (!val('tToken')) return alert('Írd be fent a GitHub hozzáférési kulcsot.');
+  try {
+    const old = await gh('atvitel.json');
+    if (old && !confirm('Már van átviteli kulcs a tárhelyen. Az újjal a másik eszközön készített kódok nem működnek tovább. Lecseréled?')) return;
+    const pair = await atvKeyPair();
+    await put('atvitel.json', new Blob([JSON.stringify({ pub: pair.pub })]), old?.sha);
+    localStorage.setItem(XKEY, JSON.stringify(pair.priv));
+    xStatus(); $('xKeyMsg').textContent += ' Egy-két perc múlva él az appban.';
+  } catch (err) { $('xKeyMsg').textContent = err.message; }
+};
+$('xGo').onclick = async () => {
+  $('xMsg').textContent = '';
+  if (!xPriv()) return alert('Előbb hozd létre az átviteli kulcsot.');
+  const oldText = await atvScan('1/2: a régi telefon kódja', ATV.regi); if (!oldText) return;
+  const newText = await atvScan('2/2: az új telefon kódja', ATV.uj); if (!newText) return;
+  try { await atvShow('Kód az új telefonra', 'A hallgató az új telefonon: „Az admin kódjának beolvasása”.', await atvAnswer(oldText, newText, xPriv())); }
+  catch (err) { $('xMsg').textContent = err.message; }
 };
 </script>
 </body>

@@ -36,7 +36,8 @@ const KARTYA_TAR = (() => {
     ment(); return true;
   }
   const torol = ki => { delete (memoria ||= mind())[ki]; ment(); };
-  return { betolt, ment, jutalom, sorsol, valaszt, db, torol };
+  const csere = (ki, d) => { (memoria ||= mind())[ki] = d; ment(); };
+  return { betolt, ment, jutalom, sorsol, valaszt, db, torol, csere };
 })();
 
 function kartyaArena(helyE, ki, kilep, opt) {
