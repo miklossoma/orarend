@@ -175,7 +175,7 @@ function newDays(){const n=today()-seen;if(n<=0)return;seen+=n;const before=Math
 $('next').onclick=()=>{cityWarp(who,24);newDays()};
 $('back').onclick=()=>leave();
 $('help').onclick=()=>gameHelp(stage_,'vilag');
-(async()=>{for(const k in WORLD_ART)IM[k]=await load(WORLD_ART[k]);if(!alive)return;
+(async()=>{for(const k in WORLD_ART)IM[k]=await load(WORLD_ART[k]);const lovas=await avatarRider(who);if(lovas)IM.hero=lovas;if(!alive)return;
  const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
  fogC=mk(D.W/8,D.H/8);fg=fogC.getContext('2d');
  if(!await restore()){fg.fillStyle='#171230f2';fg.fillRect(0,0,fogC.width,fogC.height);reveal(D.start[0],D.start[1],520);reveal(D.home[0],D.home[1],560)}

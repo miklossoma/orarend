@@ -45,25 +45,25 @@ KARTYA.kiegeszito({ id: 'alap', nev: 'Alapkészlet', lapok: [
 
 // a gép lapjai: nem gyűjthetők
 KARTYA.kiegeszito({ id: 'korok', nev: 'Kórokozók', gyujtheto: false, lapok: [
-  { id: 'mssa', nev: 'MSSA', ar: 1, t: 1, e: 2, kep: 'm0', szoveg: '' },
-  { id: 'mssa2', nev: 'MSSA-telep', ar: 2, t: 2, e: 3, kep: 'm0', szoveg: '' },
-  { id: 'mrsa', nev: 'MRSA', ar: 3, t: 3, e: 3, kep: 'm1', kulcs: ['rezisztens'], szoveg: 'Rezisztens: a varázslatok fele sebzést okoznak.' },
-  { id: 'blast', nev: 'Blaszt', ar: 3, t: 2, e: 3, kep: 'm2', hatas: [{ mikor: 'halal', mit: 'idez', mitIdez: 'klon' }], szoveg: 'Halálakor osztódik.' },
-  { id: 'klon', nev: 'Klón', ar: 1, t: 1, e: 1, kep: 'm2', szoveg: '' },
-  { id: 'covid', nev: 'COVID-19', ar: 4, t: 3, e: 4, kep: 'm3', hatas: [{ mikor: 'kijatszas', mit: 'fagyaszt', kire: 'veletlen-ellenseg' }], szoveg: 'Megbetegít egy egységet: az egy körig nem támad.' },
-  { id: 'tumor', nev: 'Pancreasrák', ar: 5, t: 3, e: 8, kep: 'm4', kulcs: ['vedo'], szoveg: 'Védő: amíg él, a hős nem támadható.' },
-  { id: 'cre', nev: 'CRE', ar: 7, t: 6, e: 8, kep: 'm5', kulcs: ['rezisztens', 'regeneral'], szoveg: 'Rezisztens, és körönként 2-t regenerál.' },
-  { id: 'laz', nev: 'Láz', ar: 2, kep: '🌡️', hatas: [{ mikor: 'kijatszas', mit: 'sebez', kire: 'ellenseg-hos', mennyi: 2 }], szoveg: '2 sebzés a hősnek.' },
-  { id: 'gyulladas', nev: 'Gyulladás', ar: 4, kep: '💥', hatas: [{ mikor: 'kijatszas', mit: 'sebez', kire: 'ellenseg-egysegek', mennyi: 2 }], szoveg: '2 sebzés minden egységednek.' },
+  { id: 'mssa', nev: 'MSSA', ar: 1, t: 1, e: 2, kep: 'e_mssa', szoveg: '' },
+  { id: 'mssa2', nev: 'MSSA-telep', ar: 2, t: 2, e: 3, kep: 'e_mssa2', szoveg: '' },
+  { id: 'mrsa', nev: 'MRSA', ar: 3, t: 3, e: 3, kep: 'e_mrsa', kulcs: ['rezisztens'], szoveg: 'Rezisztens: a varázslatok fele sebzést okoznak.' },
+  { id: 'blast', nev: 'Blaszt', ar: 3, t: 2, e: 3, kep: 'e_blast', hatas: [{ mikor: 'halal', mit: 'idez', mitIdez: 'klon' }], szoveg: 'Halálakor osztódik.' },
+  { id: 'klon', nev: 'Klón', ar: 1, t: 1, e: 1, kep: 'e_klon', szoveg: '' },
+  { id: 'covid', nev: 'COVID-19', ar: 4, t: 3, e: 4, kep: 'e_covid', hatas: [{ mikor: 'kijatszas', mit: 'fagyaszt', kire: 'veletlen-ellenseg' }], szoveg: 'Megbetegít egy egységet: az egy körig nem támad.' },
+  { id: 'tumor', nev: 'Pancreasrák', ar: 5, t: 3, e: 8, kep: 'e_tumor', kulcs: ['vedo'], szoveg: 'Védő: amíg él, a hős nem támadható.' },
+  { id: 'cre', nev: 'CRE', ar: 7, t: 6, e: 8, kep: 'e_cre', kulcs: ['rezisztens', 'regeneral'], szoveg: 'Rezisztens, és körönként 2-t regenerál.' },
+  { id: 'laz', nev: 'Láz', ar: 2, kep: 'e_laz', hatas: [{ mikor: 'kijatszas', mit: 'sebez', kire: 'ellenseg-hos', mennyi: 2 }], szoveg: '2 sebzés a hősnek.' },
+  { id: 'gyulladas', nev: 'Gyulladás', ar: 4, kep: 'e_gyulladas', hatas: [{ mikor: 'kijatszas', mit: 'sebez', kire: 'ellenseg-egysegek', mennyi: 2 }], szoveg: '2 sebzés minden egységednek.' },
 ] });
 
 // a gép ellenfelei, nehézségi sorrendben; a pakli: { lap-id: darab }
 KARTYA.ellenfelek = [
-  { id: 'mssa', nev: 'MSSA-raj', elet: 20, hatter: 'kor', kep: 'm0', pakli: { mssa: 3, mssa2: 8, mrsa: 6, laz: 3 } },
-  { id: 'mrsa', nev: 'MRSA-banda', elet: 22, hatter: 'dzsungel', kep: 'm1', pakli: { mssa2: 6, mrsa: 8, tumor: 2, laz: 2, gyulladas: 2 } },
-  { id: 'blast', nev: 'Blasztok', elet: 24, hatter: 'ocean', kep: 'm2', pakli: { mssa2: 3, mrsa: 2, blast: 8, tumor: 3, gyulladas: 2, laz: 2 } },
-  { id: 'covid', nev: 'COVID-19 hullám', elet: 22, hatter: 'ho', kep: 'm3', pakli: { mssa2: 5, mrsa: 5, covid: 6, tumor: 1, laz: 2, gyulladas: 1 } },
-  { id: 'cre', nev: 'CRE – a végső ellenfél', elet: 30, hatter: 'lava', kep: 'm5', pakli: { mssa2: 2, mrsa: 5, covid: 4, tumor: 3, cre: 4, gyulladas: 2 } },
+  { id: 'mssa', nev: 'MSSA-raj', elet: 20, hatter: 'kor', kep: 'e_mssa', pakli: { mssa: 3, mssa2: 8, mrsa: 6, laz: 3 } },
+  { id: 'mrsa', nev: 'MRSA-banda', elet: 22, hatter: 'dzsungel', kep: 'e_mrsa', pakli: { mssa2: 6, mrsa: 8, tumor: 2, laz: 2, gyulladas: 2 } },
+  { id: 'blast', nev: 'Blasztok', elet: 24, hatter: 'ocean', kep: 'e_blast', pakli: { mssa2: 3, mrsa: 2, blast: 8, tumor: 3, gyulladas: 2, laz: 2 } },
+  { id: 'covid', nev: 'COVID-19 hullám', elet: 22, hatter: 'ho', kep: 'e_covid', pakli: { mssa2: 5, mrsa: 5, covid: 6, tumor: 1, laz: 2, gyulladas: 1 } },
+  { id: 'cre', nev: 'CRE – a végső ellenfél', elet: 30, hatter: 'lava', kep: 'e_cre', pakli: { mssa2: 2, mrsa: 5, covid: 4, tumor: 3, cre: 4, gyulladas: 2 } },
 ];
 // kezdő gyűjtemény (20 lap); a többit győzelmekkel lehet megszerezni
 KARTYA.kezdo = { inas: 2, tanult: 2, ijasz: 2, fuves: 2, alkimista: 2, fegyvernok: 2, gyogyitas: 2, jegnyil: 2, tuzgolyo: 1, fonix: 1, varazslo: 1, tuzvihar: 1 };

@@ -154,6 +154,8 @@ p{max-width:520px;margin:0 auto 8px}
 .meccs .lap.mehet{box-shadow:0 0 0 2.5px #7dffa2,0 0 14px 2px #5dff8a,0 6px 12px #000d}
 .meccs .lap.halvany{filter:saturate(.75) brightness(.9)}
 .meccs #kez .lap.draga{filter:grayscale(.75) brightness(.62)}
+/* a hősök képe nagyobb, hogy az avatár jól látszódjon */
+.meccs #sh img,.meccs #eh img{height:clamp(44px,17cqh,70px);width:auto;max-width:100%;object-fit:contain;image-rendering:pixelated}
 /* pakli: hátlapos kupac */
 .pakli{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;min-width:0;min-height:0}
 #ep{grid-area:ep}#sp{grid-area:sp}
@@ -182,6 +184,12 @@ p{max-width:520px;margin:0 auto 8px}
   const kepUrl = k => KARTYA_KEPEK[k] || (/\.(png|jpe?g|webp|svg)$/i.test(k) ? k : null);
   const rajz = k => kepUrl(k) ? `<img src="${kepUrl(k)}" alt="">` : `<span>${k}</span>`;
   const RITKA = { alap: 'alap', ritka: 'ritka', epikus: 'epikus', legendas: 'legendás' };
+  // a hős képe: a választott avatár a felszerelésével, ha még nincs, az alap varázsló
+  let hosKep = null;
+  const sajatHos = () => {
+    if (hosKep === null) { const f = typeof avatarCropped === 'function' && avatarCropped(ki); hosKep = f ? `<img src="${f.toDataURL()}" alt="">` : rajz('u10'); }
+    return hosKep;
+  };
   function lapHtml(id, x, extra = '', attr = '') {
     const l = KARTYA.lapok[id], egys = l.tipus === 'egyseg';
     const jel = x ? [x.fagy && '❄️', x.mereg && '☠️', l.kulcs.includes('vedo') && '🛡️', l.kulcs.includes('ujjaszuletes') && !x.feltamadt && '✨', l.kulcs.includes('regeneral') && '➕'].filter(Boolean) : [];
@@ -288,7 +296,7 @@ p{max-width:520px;margin:0 auto 8px}
     const kupac = j => `<div class="kupac${j.pakli.length ? '' : ' ures'}" style="width:100%;display:flex;justify-content:center"><div class="hatlap"></div></div><b title="lap a pakliban">${j.pakli.length}</b>`;
     root.querySelectorAll('.cel').forEach(e => e.classList.remove('cel'));
     $('#eh').innerHTML = hos(o, true, rajz(ellen.kep));
-    $('#sh').innerHTML = hos(en, false, rajz('u10'));
+    $('#sh').innerHTML = hos(en, false, sajatHos());
     $('#ep').innerHTML = kupac(o); $('#sp').innerHTML = kupac(en);
     const tabla = (s, id) => $(id).innerHTML = Array.from({ length: KARTYA.szabaly.helyek }, (_, i) => {
       const x = A.j[s].tabla[i];

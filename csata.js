@@ -207,10 +207,14 @@ cv.onpointerdown=e=>{if(over)return;const[x,y]=point(e);let cell=null,bd=36;for(
  if(casting){if(u&&u.side===(SPELLS[casting].target==='foe'?1:0))cast(casting,u);else{casting=null;info(cur)}return}
  if(u&&u.side===1){const R_=reach(cur);let from=null;
   if(!canShoot(cur)){let best=1e9;for(const[a,b]of nb(u.c,u.r)){const p=R_.get(key(a,b));if(!p)continue;const[px,py]=pos(a,b),d=Math.hypot(x-px,y-py);if(d<best){best=d;from={c:a,r:b,p}}}
+   // ha már mellette áll, alapból a helyéről üt; ha előtte másik oldalt választottál, onnan
+   const own=hd(cur,u)===1?{c:cur.c,r:cur.r,p:[]}:null;if(plan&&plan.foe===u&&plan.hex){const p=R_.get(key(...plan.hex));if(p)from={c:plan.hex[0],r:plan.hex[1],p}}else if(own)from=own;
    if(!from){info(u);plan=null;return}}
   if(plan&&plan.foe===u&&(!from||(plan.hex[0]===from.c&&plan.hex[1]===from.r))){const s=cur,shot=!from;act(async()=>{if(shot){s.shots--;await attack(s,u,true,0)}else{await walk(s,from.p);await attack(s,u,false,from.p.length)}});return}
   plan={foe:u,hex:from?[from.c,from.r]:null};const opt=from?{melee:true,steps:from.p.length}:{shot:true},[lo,hi]=range(cur,u,opt),a=kills(u,lo),b=kills(u,hi);
-  $('info').innerHTML=`<b>${from?'Támadás':'Lövés'}: ${u.name} × ${u.n}</b> · sebzés ${lo}–${hi} · elesik ${a===b?a:a+'–'+b}<br>Koppints még egyszer a végrehajtáshoz`;return}
+  $('info').innerHTML=`<b>${from?'Támadás':'Lövés'}: ${u.name} × ${u.n}</b> · sebzés ${lo}–${hi} · elesik ${a===b?a:a+'–'+b}<br>${from?'Koppints újra, vagy válassz másik oldalt':'Koppints még egyszer a lövéshez'}`;return}
+ // kijelölt ellenfélnél egy mellette lévő, elérhető mezőre (vagy a saját alakodra) koppintva a támadás oldalát választod
+ if(plan&&plan.foe&&plan.hex&&cell&&(!u||u===cur)&&nb(plan.foe.c,plan.foe.r).some(([a,b])=>a===cell[0]&&b===cell[1])){const p=reach(cur).get(key(...cell));if(p){plan.hex=cell;const f=plan.foe,[lo,hi]=range(cur,f,{melee:true,steps:p.length}),a=kills(f,lo),b=kills(f,hi);$('info').innerHTML=`<b>Támadás ${p.length?'erről az oldalról':'a helyedről'}: ${f.name} × ${f.n}</b> · sebzés ${lo}–${hi} · elesik ${a===b?a:a+'–'+b}<br>Koppints az ellenfélre a végrehajtáshoz`;return}}
  if(u){info(u);plan=null;return}
  if(cell){const p=reach(cur).get(key(...cell));if(p&&p.length){if(plan&&!plan.foe&&plan.hex[0]===cell[0]&&plan.hex[1]===cell[1]){const s=cur;act(()=>walk(s,p))}else{plan={hex:cell};$('info').innerHTML='<b>Ide lépsz?</b> Koppints még egyszer.<br>&nbsp;'}}}};
 $('wait').onclick=()=>{if(busy)return;cur.waited=true;const s=queue.shift();queue.push(s);queue=order(queue);next(gen)};
@@ -222,7 +226,7 @@ $('run').onclick=()=>{if(over||busy)return;if(Date.now()-sure<4000){sure=0;finis
 $('go').onclick=start;$('again').onclick=()=>{if(opt)return leave();$('end').hidden=true;$('setup').hidden=false;gen++;over=true;S=[];queue=[];round=0;$('order').innerHTML='';$('round').textContent='';$('info').innerHTML='';setup()};
 $('sArmy').onchange=setup;$('help').onclick=()=>gameHelp(stage,'csata');$('leave').onclick=()=>leave();
 function fit(){const s=$('stage'),k=Math.min(s.clientWidth/960,s.clientHeight/540);$('frame').style.transform=`scale(${k})`}
-(async()=>{for(const k in CSATA_ART)IM[k]=await load(CSATA_ART[k]);if(!alive)return;addEventListener('resize',fit);fit();S=[];setup();raf=requestAnimationFrame(frame)})();
+(async()=>{for(const k in CSATA_ART)IM[k]=await load(CSATA_ART[k]);const hos=avatarCaster(who);if(hos)IM.hero=hos;if(!alive)return;addEventListener('resize',fit);fit();S=[];setup();raf=requestAnimationFrame(frame)})();
 // bezáráskor a folyamatban lévő csata visszavonulásnak számít
 return()=>{if(!over)finish('Visszavonultál');alive=false;setTimeout(()=>opt?.done(result),0);gen++;cancelAnimationFrame(raf);removeEventListener('resize',fit)};
 }

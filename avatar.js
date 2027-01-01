@@ -803,6 +803,58 @@ function avatarPainter() {
     g.drawImage(sprite, x, y);
   };
 }
+// ---------- a választott avatár (felszereléssel) a térképen, a csatában és az arénában ----------
+const LO_HATUL = 'data:image/png;base64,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';
+const LO_ELOL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAtAAAABoCAYAAADYUcetAAADf0lEQVR42u3dMU4qURQG4DOEFRA7WQCVhbGkpnAhVi6AJbgAKhdCYU1JLKhcAHbGLYyF0YIwxMG5F+7wfcmL0RfJy8/JyT/zhpkIAAAAAAAAAAAAAIByVMf8Uv06rX9f4HZViTENOctZzshZznKWs5zPz+A/Ie/7nu6HWc5yljNylrOc5SznQgt0U6jCTjvMcpaznJGznOUsZzkXfAYaAAAUaAAAIDr/EOH2blpfP+95ERecR47/VpFzt8xzulx3fyZn82w/Y57t54sp0PuC3g1byOkGW87pF4ecu83yEDmbZ/sZ82w/98XwmODfH76/LkYfEkw47HLOs0jk3N54varaLmk5m2f7GfNsP/emQB9zpMLpjhKRKeYZ2csUTmswXjtVn3uB/PyRRpojbynIWsbYz+ZZ1kTOSzhw5A1gPwPE4dvYOVJxNChrZC1jGSNrWdPyPtCCNsyyBvMsY2QNHqRicYCZBrOMmSZdgRa0gZYzmGc5I2doUaB9kCJ8YEXOYJ7ljJzBJRyWBphpMMuYaTov0EI2yLIG8yxjZA1/LNCG2cKQNbKWsYyRtawJD1KJM/7AhMEGsJ+BQgu0RXH6he09cMQta2RsP5tnZF1QgT50KxlvgLMffbo1klwxz9jP5hmSX8LRNOzz2aR+/LySXuIlI+c8y1vO4eyGecZ+Ns/2MzmugV6MPqSXgZzl3JeHIMxnE0vdPMsZOdvP4T7QAACgQAMAAAo0AAAo0AAAoEADAIACDQAACjQAACjQAACAAg0AAAo0AAAo0AAAoEADAIACDQAACjQAAKBAAwCAAg0AAAo0AAAo0AAAoEADAIACDQAAKNAAAKBAAwCAAg0AAAo0AAAo0AAAoEADAAAKNAAAKNAAAKBAAwCAAg0AAAo0AAAo0AAAgAINAAAKNAAAKNAAAKBAAwCAAg0AAAo0AADQZHju/8D7m3Hd9HfLzbbyFlIS84x5BvOMAo3FAeYZzDNc1Dy7hAMAABRoAABQoAEAIIq8Bvrp5c01VxnIWc5yRs5yljNyDmegAQBAgQYAAAUaAABQoAEAQIEGAAAFGgAAFGgAAFCgAQBAgQYAAKKLJxHmtNxsPR2H3jDPmGcwzwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABATl9RTxz2QE45KQAAAABJRU5ErkJggg==';
+// 48×72-es, körvonalas figura; null, ha még nincs avatár választva
+function avatarFigure(who, t = 0) {
+  const kind = avatarKinds()[who];
+  if (!WIZARDS[kind]) return null;
+  const make = () => Object.assign(document.createElement('canvas'), { width: 48, height: 72 });
+  const sprite = make(), edge = make(), out = make(), e = edge.getContext('2d'), g = out.getContext('2d');
+  drawWizard(sprite.getContext('2d'), kind, t, heroOf(who).gear);
+  e.drawImage(sprite, 0, 0); e.globalCompositeOperation = 'source-in'; e.fillStyle = '#181428'; e.fillRect(0, 0, 48, 72);
+  for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) g.drawImage(edge, x, y);
+  g.drawImage(sprite, 0, 0);
+  return out;
+}
+// térkép: a ló a lovassal, 8 képkocka 90×104-es mezőkben
+async function avatarRider(who) {
+  if (!avatarFigure(who)) return null;
+  const load = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+  const [back, front] = await Promise.all([load(LO_HATUL), load(LO_ELOL)]);
+  const sheet = Object.assign(document.createElement('canvas'), { width: 720, height: 104 }), g = sheet.getContext('2d');
+  for (let k = 0; k < 8; k++) {
+    const b = k % 2;
+    g.drawImage(back, k * 90, 0, 90, 104, k * 90, 0, 90, 104);
+    g.drawImage(avatarFigure(who, k * .36), 0, 0, 48, 60, k * 90 + 17, 10 + b, 48, 60);
+    g.drawImage(front, k * 90, 0, 90, 104, k * 90, 0, 90, 104);
+  }
+  // sötét körvonal a ló köré is (a képkockák között marad üres sáv)
+  const edge = Object.assign(document.createElement('canvas'), { width: 720, height: 104 }), e = edge.getContext('2d');
+  e.drawImage(sheet, 0, 0); e.globalCompositeOperation = 'source-in'; e.fillStyle = '#1c1228'; e.fillRect(0, 0, 720, 104);
+  g.globalCompositeOperation = 'destination-over';
+  for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) g.drawImage(edge, x, y);
+  return sheet;
+}
+// a figura a fölös üres szél nélkül (kis helyekre)
+function avatarCropped(who) {
+  const f = avatarFigure(who);
+  if (!f) return null;
+  const d = f.getContext('2d').getImageData(0, 0, 48, 72).data;
+  let x0 = 48, y0 = 72, x1 = 0, y1 = 0;
+  for (let i = 3; i < d.length; i += 4) if (d[i]) { const x = (i >> 2) % 48, y = (i >> 2) / 48 | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1); }
+  const out = Object.assign(document.createElement('canvas'), { width: x1 - x0, height: y1 - y0 });
+  out.getContext('2d').drawImage(f, -x0, -y0);
+  return out;
+}
+// csata: a hős a bal szélen, 8 képkocka 64×96-os mezőkben (varázsláskor felfénylik körülötte)
+function avatarCaster(who) {
+  if (!avatarFigure(who)) return null;
+  const sheet = Object.assign(document.createElement('canvas'), { width: 512, height: 96 }), g = sheet.getContext('2d');
+  for (let k = 0; k < 8; k++) g.drawImage(avatarFigure(who, k * 1.43), k * 64, 0);
+  return sheet;
+}
 // az Avatár oldal: a szoba a figurával, alatta a választó
 function avatarPage(who) {
   let kind = avatarKinds()[who] || '';
