@@ -439,6 +439,8 @@ dialog.city .stage{overflow:hidden;background:#1a1c42;touch-action:none}
 /* kártyaaréna */
 .citycards{left:calc(max(10px,env(safe-area-inset-top)) + 436px)}
 dialog.cards{width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#171228;overflow:hidden}
-dialog.cards .stage{position:relative;width:100%;height:100%}
+/* az aréna a várossal együtt forog (.stage): álló telefonon is fektetve jelenik meg */
+dialog.cards .stage{overflow:hidden;background:#171228}
+@media (orientation:portrait){dialog.cards .stage{--nt:env(safe-area-inset-top);--nb:env(safe-area-inset-bottom);--pt:0px;--pb:0px}}
 dialog.cards .cityback{position:absolute}
 .savebox textarea{width:100%;box-sizing:border-box;margin:8px 0;padding:8px;border:2px solid #c3c8d8;border-radius:10px;font:13px ui-monospace,monospace;word-break:break-all;resize:vertical}

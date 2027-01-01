@@ -31,16 +31,16 @@ function kartyaArena(helyE, ki, kilep) {
   const host = document.createElement('div'); helyE.replaceChildren(host);
   const root = host.attachShadow({ mode: 'open' });
   root.innerHTML = `<style>
-:host{position:absolute;inset:0;display:block;font:14px/1.25 system-ui,sans-serif;color:#f4ecd8;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+:host{position:absolute;inset:0;display:block;container:arena/size;font:14px/1.25 system-ui,sans-serif;color:#f4ecd8;-webkit-user-select:none;user-select:none;touch-action:manipulation}
 *{box-sizing:border-box;margin:0;padding:0}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
-.kep{position:absolute;inset:0;display:flex;flex-direction:column;background:#171228 center/cover;overflow:hidden}
-.fej{display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 6px}
+.kep{position:absolute;top:0;bottom:0;left:var(--nt,0px);right:var(--nb,0px);display:flex;flex-direction:column;background:#171228 center/cover;overflow:hidden}
+.fej{display:flex;align-items:center;gap:8px;padding:calc(8px + var(--pt,env(safe-area-inset-top,0px))) 10px 6px}
 .fej h2{flex:1;font-size:17px;text-align:center;text-shadow:0 2px 3px #000}
 .g{background:#3b2a58;border:2px solid #c9a44c;border-radius:10px;padding:7px 12px;font-weight:700;box-shadow:0 2px 4px #0007}
 .g:disabled{opacity:.45;cursor:default}
 .g.f{background:#8a5a14}
-.gorget{flex:1;overflow:auto;padding:6px 12px calc(16px + env(safe-area-inset-bottom,0px))}
+.gorget{flex:1;overflow:auto;padding:6px 12px calc(16px + var(--pb,env(safe-area-inset-bottom,0px)))}
 .lista{display:flex;flex-direction:column;gap:8px;max-width:520px;margin:0 auto}
 .ell{display:flex;align-items:center;gap:12px;text-align:left;padding:8px 12px}
 .ell img{width:52px;height:52px;object-fit:contain;image-rendering:pixelated}
@@ -50,7 +50,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .lap.ritka{border-color:#4aa3ff}.lap.epikus{border-color:#c466ff}.lap.legendas{border-color:#ffb42e}
 .lap .mk{position:absolute;left:6%;right:6%;top:6%;height:56%;display:flex;align-items:center;justify-content:center;font-size:36cqw;background:radial-gradient(#8f7fb8,#3a2d59);border-radius:6px}
 .lap .mk img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
-.lap .nv{position:absolute;left:1px;right:1px;top:64%;font-size:12cqw;font-weight:700;line-height:1.05;overflow:hidden;max-height:19%}
+.lap .nv{position:absolute;left:1px;right:1px;top:64%;font-size:12cqw;font-weight:700;line-height:1.15;overflow:hidden;max-height:20%;padding-top:1px}
 .lap .lr{position:absolute;left:5%;right:5%;top:83%;font-size:8cqw;opacity:.85}
 .gomb{position:absolute;display:flex;align-items:center;justify-content:center;width:27cqw;height:27cqw;border-radius:50%;font-weight:800;font-size:17cqw;border:1px solid #0008;text-shadow:0 1px 2px #000}
 .gomb.ar{left:-3%;top:-3%;background:#2668d9}
@@ -59,7 +59,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .gomb.e.serult{color:#ffb0a0}
 .jel{position:absolute;right:2%;top:1%;font-size:14cqw;line-height:1.1;display:flex;flex-direction:column}
 /* meccs */
-.meccs{display:grid;flex:1;min-height:0;gap:4px;padding:4px 6px calc(4px + env(safe-area-inset-bottom,0px));grid-template:"eh" auto "et" 1fr "koz" auto "st" 1fr "sh" auto "kez" 1fr "info" 52px / 100%}
+.meccs{display:grid;flex:1;min-height:0;gap:4px;padding:4px 6px calc(4px + var(--pb,env(safe-area-inset-bottom,0px)));grid-template:"eh" auto "et" 1fr "koz" auto "st" 1fr "sh" auto "kez" 1fr "info" 52px / 100%}
 .hos{display:flex;align-items:center;gap:10px;justify-content:center;border-radius:12px;background:#0b0816b8;border:2px solid #6a5a8c;padding:4px 10px;white-space:nowrap;overflow:hidden}
 .hos img{height:34px;width:34px;object-fit:contain;image-rendering:pixelated}
 .hos b{font-size:18px}
@@ -85,7 +85,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .takaro{position:absolute;inset:0;background:#0b0816e6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center;z-index:10;overflow:auto}
 .sor{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 .sor .lap{width:120px}
-@media (orientation:landscape){
+@container arena (orientation:landscape){
  .meccs{grid-template:"eh et koz" 1fr "eh st koz" 1fr "sh kez koz" 1fr "sh info koz" 44px / 100px 1fr 110px}
  .hos{flex-direction:column;justify-content:center;gap:4px;padding:4px}
  #koz{flex-direction:column;justify-content:center}
@@ -220,21 +220,20 @@ p{max-width:520px;margin:0 auto 8px}
     } else if (x && x.s === 0 && enyem) s += `<br><i>${c.length ? 'Koppints a célpontra.' : x.x.fagy ? 'Fagyott, most nem támad.' : 'Ebben a körben már nem támadhat.'}</i>`;
     i.innerHTML = s + '</div>' + g;
   }
+  const hely = e => { let x = 0, y = 0; for (let n = e; n && n !== kep; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop; } return { left: x, top: y, width: e.offsetWidth, height: e.offsetHeight }; };
   function szam(r, szoveg, szin) {
     if (!r) return;
     const d = document.createElement('div'); d.className = 'szam'; d.textContent = szoveg; d.style.color = szin;
-    // a fixed elem a dialóguson belül a host sarkához igazodik
-    const h = host.getBoundingClientRect();
-    d.style.cssText += `position:absolute;left:${r.left - h.left + r.width / 2}px;top:${r.top - h.top + r.height / 2}px`;
+    d.style.cssText += `position:absolute;left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px`;
     kep.append(d); setTimeout(() => d.remove(), 1000);
   }
   async function vegrehajt(m) {
     const sz = jatekSzam, s = A.soron;
-    const helyek = () => { const t = {}; root.querySelectorAll('[data-u]').forEach(e => t['u' + e.dataset.u] = e.getBoundingClientRect()); root.querySelectorAll('[data-hos]').forEach(e => t['h' + e.dataset.hos] = e.getBoundingClientRect()); return t; };
+    const helyek = () => { const t = {}; root.querySelectorAll('[data-u]').forEach(e => t['u' + e.dataset.u] = hely(e)); root.querySelectorAll('[data-hos]').forEach(e => t['h' + e.dataset.hos] = hely(e)); return t; };
     const elotte = helyek();
     if (m.l === 'tamad') {
       const a = $(`[data-u="${m.u}"]`), c = celE(m.cel);
-      if (a && c) { const p = a.getBoundingClientRect(), q = c.getBoundingClientRect(); a.style.zIndex = 5; a.style.transform = `translate(${(q.left - p.left + (q.width - p.width) / 2) * .7}px,${(q.top - p.top + (q.height - p.height) / 2) * .7}px)`; await varj(230); }
+      if (a && c) { const p = hely(a), q = hely(c); a.style.zIndex = 5; a.style.transform = `translate(${(q.left - p.left + (q.width - p.width) / 2) * .7}px,${(q.top - p.top + (q.height - p.height) / 2) * .7}px)`; await varj(230); }
     }
     if (m.l === 'kijatsz' && s === 1) {
       const d = document.createElement('div'); d.className = 'lapfel'; d.innerHTML = lapHtml(A.j[1].kez[m.i]); d.firstChild.style.width = '100%';
