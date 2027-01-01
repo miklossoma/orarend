@@ -120,6 +120,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .hos{display:flex;align-items:center;gap:10px;justify-content:center;border-radius:12px;background:#0b0816b8;border:2px solid #6a5a8c;padding:4px 10px;white-space:nowrap;overflow:hidden}
 .hos img{height:34px;width:34px;object-fit:contain;image-rendering:pixelated}
 .hos b{font-size:18px}
+.hos.ablak{border-color:var(--ko);background:var(--sotet);text-shadow:0 1px 3px #000,0 0 6px #000}
 #eh{grid-area:eh}#sh{grid-area:sh}
 .tabla{display:flex;gap:6px;justify-content:center;align-items:center;min-height:0}
 #et{grid-area:et}#st{grid-area:st}
@@ -158,6 +159,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 @container arena (orientation:landscape){
  .meccs{grid-template:"eh ep et koz" 1.2fr "eh ep st koz" 1.2fr "sh sp kez koz" .8fr "sh sp kez koz" .8fr / clamp(74px,11cqw,100px) clamp(42px,7cqw,62px) 1fr clamp(124px,20cqw,172px)}
  .hos{flex-direction:column;justify-content:center;gap:4px;padding:4px}
+ .hos.ablak{background:var(--sotet) var(--keret) 0 0/100% 100% no-repeat;border-width:1px;border-radius:8px;gap:1px;padding:16px 8px 7px;line-height:1.15}
+ .hos.ablak.teljes{box-shadow:0 0 10px 2px #ffc93c99}
  #koz{flex-direction:column;justify-content:center;overflow:visible}
  #info{font-size:12.5px}
  #uzenet{flex:none}
@@ -234,6 +237,69 @@ p{max-width:520px;margin:0 auto 8px}
   const hatter = h => kep.style.backgroundImage = h ? `linear-gradient(${h === 'ej' ? '#0c081877,#0c081877' : '#0c081866,#0c081866'}),url(${KARTYA_KEPEK['bg_' + h]})` : '';
 
   // egy ellenfél legfeljebb kétszer ad lapot
+  // gótikus ablakkeret a hősök paneljéhez: a miénk a legyőzött ellenfelek számával fejlődik, az ellenfélé a kórokozóéhoz igazodik
+  // [sötét, kő/fém, fény, üveg fent, üveg lent]
+  const HOS_SZIN = [
+    ['#2a241f', '#8a7d6c', '#c9bda9', '#2a2633', '#121019'],   // 0: nyers kő
+    ['#33200f', '#b0763a', '#f0c48a', '#3a2a22', '#15100d'],   // 1: bronz
+    ['#1c2740', '#9fb2cc', '#eef5ff', '#1f3358', '#0c1326'],   // 2: ezüst
+    ['#062b26', '#2fae8c', '#b8ffe6', '#0f4a44', '#07191c'],   // 3: smaragd
+    ['#45290a', '#e0a82e', '#ffeaa0', '#3b2470', '#130c2b'],   // 4: arany, királykék üveg
+    ['#4a1a05', '#ffc93c', '#fffbe0', '#7a1f4e', '#1d0a2e']];  // 5: királyi arany, bíbor üveg
+  const ELLEN_SZIN = [
+    ['#2e2405', '#c79a1c', '#ffe680', '#3a2f0a', '#120f04'],
+    ['#2c070b', '#b8323c', '#ff9d8f', '#3d0d14', '#140407'],
+    ['#14082c', '#7c4fd0', '#d5baff', '#22104a', '#0b0519'],
+    ['#06242c', '#3f9fb0', '#c4f6ff', '#0d3a44', '#051418'],
+    ['#140806', '#5a3a34', '#ff8a2a', '#3a1004', '#0d0403']];
+  function hosKeret(szint, [so, ko, fe, u1, u2], H, gonosz) {
+    const P = (d, f = 'none', st = so, w = .9) => `<path d="${d}" fill="${f}" stroke="${st}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
+    const K = (x, y, r, f = ko, st = so, w = .8) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" stroke="${st}" stroke-width="${w}"/>`;
+    const karej = (x, y, r, n) => K(x, y, r, so, ko, 1.6) + Array.from({ length: n }, (_, i) => { const a = i / n * 2 * Math.PI - Math.PI / 2; return K((x + Math.cos(a) * r * .52).toFixed(1), (y + Math.sin(a) * r * .52).toFixed(1), (r * .36).toFixed(1), u1, fe, .6); }).join('') + K(x, y, r * .2, fe, so, .5);
+    const S = 50, A = 17;   // váll- és csúcsmagasság
+    const iv = (x, y) => `M${x} ${H - 8}V${S}C${x} ${S - 20} ${30} ${y + 8} 50 ${y}C70 ${y + 8} ${100 - x} ${S - 20} ${100 - x} ${S}V${H - 8}`;
+    let g = `<defs><linearGradient id="u" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${u1}"/><stop offset="1" stop-color="${u2}"/></linearGradient></defs>`;
+    g += `<rect width="100" height="${H}" fill="${so}"/>` + P(iv(9, A) + 'Z', 'url(#u)', so, 1);
+    // ólomüveg osztás: minél magasabb a fokozat, annál gazdagabb
+    if (szint >= 2) g += P(`M50 ${A + 3}V${H - 8}`, 'none', ko, .7).replace('/>', ' opacity=".35"/>') + P(`M9 ${S + 22}Q29.5 ${S - 4} 50 ${S + 22}Q70.5 ${S - 4} 91 ${S + 22}`, 'none', ko, .8).replace('/>', ' opacity=".4"/>');
+    if (szint >= 4) g += P([0, 1, 2, 3, 4, 5].map(i => `M9 ${S + 12 + i * 22}l82 44M91 ${S + 12 + i * 22}l-82 44`).join(''), 'none', fe, .4).replace('/>', ' opacity=".16"/>');
+    // ív: kőkeret, belső fénycsík, második bordák
+    g += P(iv(9, A), 'none', ko, 4.6) + P(iv(11.6, A + 3.2), 'none', fe, .8);
+    if (szint >= 1) g += P(iv(5, A - 5), 'none', ko, 1.8);
+    if (szint >= 3) g += P(iv(2, A - 9), 'none', fe, .7);
+    // oszlopok fejezettel és lábazattal
+    const osz = [`M1.5 ${S}h11l-1.5 4h-8Z`, `M1 ${S - 3}h12v3H1Z`, `M2.5 ${H - 13}h9l1.5 5H1Z`];
+    if (szint >= 1) for (const t of [0, 1]) g += `<g${t ? ' transform="matrix(-1 0 0 1 100 0)"' : ''}>` + osz.map((d, i) => P(d, i === 1 ? fe : ko)).join('') + (szint >= 2 ? P(`M3 ${(S + H) / 2}h8v3H3Z`, ko) : '') + (szint >= 4 ? K(7, (S + H) / 2 + 1.5, 2.4, gonosz ? fe : '#e8384f', fe) : '') + '</g>';
+    // sarokdíszek (timpanon)
+    const sarok = (x, y) => szint >= 4 ? karej(x, y, 10, 6) : szint === 3 ? karej(x, y, 9, 4) : szint === 2 ? karej(x, y, 8, 3) : szint === 1 ? K(x, y, 5, u1, ko, 1.8) + K(x, y, 1.6, fe) : '';
+    g += sarok(15, 17) + sarok(85, 17);
+    // csúcsdísz
+    if (szint === 0) g += P(`M45 ${A - 4}h10l-2 7h-6Z`, ko);
+    if (szint >= 1) g += P(`M50 ${A - 13}l4 6l-4 8l-4 -8Z`, fe);
+    if (szint >= 2) g += P(`M46 ${A - 5}q-8 -1 -9 -7q7 0 9 4M54 ${A - 5}q8 -1 9 -7q-7 0 -9 4`, ko);
+    if (szint >= 3) g += [[26, A + 6], [34, A - 1], [66, A - 1], [74, A + 6]].map(([x, y]) => P(`M${x} ${y + 2}q-4 -1 -3 -6q3 0 3 3q0 -3 3 -3q1 5 -3 6Z`, ko, so, .6)).join('');
+    if (szint >= 4) for (const x of [2.5, 97.5]) g += P(`M${x - 2.5} ${S - 3}V${S - 13}L${x} ${S - 24}L${x + 2.5} ${S - 13}V${S - 3}Z`, ko) + K(x, S - 25, 1.6, fe);
+    if (szint >= 5) g += P(`M37 11L36 1L43 5L50 0L57 5L64 1L63 11Z`, ko) + P('M38 11h24v3H38Z', fe) + K(50, 8, 2.6, '#e8384f', fe) + K(42, 9, 1.5, '#5ad2ff', fe, .5) + K(58, 9, 1.5, '#5ad2ff', fe, .5);
+    // könyöklő
+    g += P(`M0 ${H - 8}H100V${H}H0Z`, ko) + P(`M1 ${H - 6}H99`, 'none', fe, .8);
+    if (szint >= 2) g += [14, 32, 50, 68, 86].map(x => P(`M${x - 6} ${H - .5}v-1.5q6 -6 12 0v1.5`, 'none', so, 1)).join('');
+    if (szint >= 5) g += [23, 41, 59, 77].map(x => K(x, H - 4, 1.4, '#e8384f', fe, .4)).join('');
+    // a kórokozóké tüskés
+    if (gonosz) {
+      const t = (x, y, dx, dy) => P(`M${x - dy * .35} ${y + dx * .35}L${x + dx} ${y + dy}L${x + dy * .35} ${y - dx * .35}Z`, ko, so, .6);
+      g += t(22, A + 11, -8, -9) + t(78, A + 11, 8, -9);
+      if (szint >= 2) g += t(8, S + 26, 8, -3) + t(92, S + 26, -8, -3) + t(8, H - 36, 8, -3) + t(92, H - 36, -8, -3);
+      if (szint >= 4) g += t(36, A + 3, -5, -12) + t(64, A + 3, 5, -12);
+    }
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 ${H}" preserveAspectRatio="none">${g}</svg>`;
+    return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+  }
+  function hosKeretek() {
+    const d = KARTYA_TAR.betolt(ki), szint = Math.min(5, KARTYA.ellenfelek.filter(e => d.legyozott[e.id]).length), i = Math.max(0, KARTYA.ellenfelek.indexOf(ellen));
+    const rak = (sel, sz, szin, H, gonosz) => { const e = $(sel); e.classList.add('ablak'); e.classList.toggle('teljes', !gonosz && sz >= 5); e.style.setProperty('--keret', hosKeret(sz, szin, H, gonosz)); e.style.setProperty('--ko', szin[1]); e.style.setProperty('--sotet', szin[4]); };
+    rak('#eh', i + 1, ELLEN_SZIN[i], 210, true);
+    rak('#sh', szint, HOS_SZIN[szint], 146, false);
+  }
   const JUTALMAS = 2;
   // a hallgatónál az ellenfelek a beolvasott órákkal is nyílnak
   const diak = typeof TEST_STUDENT === 'string' && ki === TEST_STUDENT;
@@ -326,6 +392,7 @@ p{max-width:520px;margin:0 auto 8px}
     A = MOTOR.uj({ paklik: [KARTYA_TAR.betolt(ki).pakli, ellen.pakli], elet: [KARTYA.szabaly.hosElet, ellen.elet], mag: Math.random() * 1e9 | 0 });
     kep.innerHTML = fej(ellen.nev, 'felad', '<button class="g" data-a="sugo">?</button>') +
       '<div class="meccs"><div class="hos" id="eh" data-hos="1"></div><div class="pakli" id="ep"></div><div class="tabla" id="et"></div><div id="koz"><div id="uzenet"></div><button class="g f" id="vege" data-a="vege">Kör vége</button><div id="info"></div></div><div class="pakli" id="sp"></div><div class="tabla" id="st"></div><div class="hos" id="sh" data-hos="0"></div><div id="kez"></div></div>';
+    hosKeretek();
     rajzol('Te kezdesz!');
   }
   const celE = c => c.hos !== undefined ? $(`[data-hos="${c.hos}"]`) : $(`[data-u="${c.u}"]`);
