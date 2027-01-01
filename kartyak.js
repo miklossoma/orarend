@@ -28,19 +28,19 @@ const KARTYA = {
 KARTYA.szabaly = { hosElet: 20, pakli: 20, helyek: 4, maxMana: 8, maxKez: 7, kezdoLap: 3 };
 
 KARTYA.kiegeszito({ id: 'alap', nev: 'Alapkészlet', lapok: [
-  { id: 'inas', nev: 'Varázslóinas', ar: 1, t: 1, e: 2, ritkasag: 'alap', kep: 'u0', szoveg: '' },
-  { id: 'tanult', nev: 'Tanult inas', ar: 2, t: 2, e: 2, ritkasag: 'alap', kep: 'u1', cel: 'ellenseg', hatas: [{ mikor: 'kijatszas', mit: 'sebez', kire: 'cel', mennyi: 1 }], szoveg: 'Kijátszáskor 1 sebzés.' },
-  { id: 'ijasz', nev: 'Íjász', ar: 2, t: 2, e: 1, ritkasag: 'alap', kep: 'u2', kulcs: ['roham'], szoveg: 'Azonnal támadhat.' },
-  { id: 'fuves', nev: 'Füvesasszony', ar: 3, t: 1, e: 4, ritkasag: 'alap', kep: 'u4', hatas: [{ mikor: 'korvege', mit: 'gyogyit', kire: 'szomszedok', mennyi: 1 }], szoveg: 'Köröd végén gyógyítja a szomszédait (+1).' },
-  { id: 'alkimista', nev: 'Alkimista', ar: 3, t: 2, e: 3, ritkasag: 'ritka', kep: 'u5', kulcs: ['mereg'], szoveg: 'Mérgez: akit megsebez, körönként még 1-et veszít.' },
-  { id: 'fegyvernok', nev: 'Fegyvernök', ar: 4, t: 3, e: 6, ritkasag: 'alap', kep: 'u6', kulcs: ['vedo'], szoveg: 'Védő: előbb őt kell támadni.' },
-  { id: 'fonix', nev: 'Főnix', ar: 5, t: 4, e: 4, ritkasag: 'epikus', kep: 'u8', kulcs: ['ujjaszuletes'], szoveg: 'Egyszer feltámad 2 élettel.' },
-  { id: 'varazslo', nev: 'Varázsló', ar: 6, t: 5, e: 5, ritkasag: 'epikus', kep: 'u10', szoveg: '' },
-  { id: 'sarkany', nev: 'Ifjú sárkány', ar: 8, t: 8, e: 8, ritkasag: 'legendas', kep: 'u12', szoveg: 'A legerősebb lapod.' },
-  { id: 'gyogyitas', nev: 'Gyógyítás', ar: 2, ritkasag: 'alap', kep: '✚', cel: 'barat', hatas: [{ mikor: 'kijatszas', mit: 'gyogyit', kire: 'cel', mennyi: 5 }], szoveg: '+5 életerő a hősödnek vagy egy egységednek.' },
-  { id: 'jegnyil', nev: 'Jégnyíl', ar: 2, ritkasag: 'alap', kep: '❄️', cel: 'ellenseg', hatas: [{ mikor: 'kijatszas', mit: 'sebez', kire: 'cel', mennyi: 2 }, { mikor: 'kijatszas', mit: 'fagyaszt', kire: 'cel' }], szoveg: '2 sebzés, és a célpont egy körig nem támad.' },
-  { id: 'tuzgolyo', nev: 'Tűzgolyó', ar: 4, ritkasag: 'ritka', kep: '🔥', cel: 'ellenseg', hatas: [{ mikor: 'kijatszas', mit: 'sebez', kire: 'cel', mennyi: 6 }], szoveg: '6 sebzés egy ellenfélnek.' },
-  { id: 'tuzvihar', nev: 'Tűzvihar', ar: 6, ritkasag: 'epikus', kep: '🌋', hatas: [{ mikor: 'kijatszas', mit: 'sebez', kire: 'ellenfelek', mennyi: 3 }], szoveg: '3 sebzés minden ellenfélnek.' },
+  { id: 'inas', nev: 'Varázslóinas', ar: 1, t: 1, e: 2, ritkasag: 'alap', kep: 'inas', szoveg: '' },
+  { id: 'tanult', nev: 'Tanult inas', ar: 2, t: 2, e: 2, ritkasag: 'alap', kep: 'tanult', cel: 'ellenseg', hatas: [{ mikor: 'kijatszas', mit: 'sebez', kire: 'cel', mennyi: 1 }], szoveg: 'Kijátszáskor 1 sebzés.' },
+  { id: 'ijasz', nev: 'Íjász', ar: 2, t: 2, e: 1, ritkasag: 'alap', kep: 'ijasz', kulcs: ['roham'], szoveg: 'Azonnal támadhat.' },
+  { id: 'fuves', nev: 'Füvesasszony', ar: 3, t: 1, e: 4, ritkasag: 'alap', kep: 'fuves', hatas: [{ mikor: 'korvege', mit: 'gyogyit', kire: 'szomszedok', mennyi: 1 }], szoveg: 'Köröd végén gyógyítja a szomszédait (+1).' },
+  { id: 'alkimista', nev: 'Alkimista', ar: 3, t: 2, e: 3, ritkasag: 'ritka', kep: 'alkimista', kulcs: ['mereg'], szoveg: 'Mérgez: akit megsebez, körönként még 1-et veszít.' },
+  { id: 'fegyvernok', nev: 'Fegyvernök', ar: 4, t: 3, e: 6, ritkasag: 'alap', kep: 'fegyvernok', kulcs: ['vedo'], szoveg: 'Védő: előbb őt kell támadni.' },
+  { id: 'fonix', nev: 'Főnix', ar: 5, t: 4, e: 4, ritkasag: 'epikus', kep: 'fonix', kulcs: ['ujjaszuletes'], szoveg: 'Egyszer feltámad 2 élettel.' },
+  { id: 'varazslo', nev: 'Varázsló', ar: 6, t: 5, e: 5, ritkasag: 'epikus', kep: 'varazslo', szoveg: '' },
+  { id: 'sarkany', nev: 'Ifjú sárkány', ar: 8, t: 8, e: 8, ritkasag: 'legendas', kep: 'sarkany', szoveg: 'A legerősebb lapod.' },
+  { id: 'gyogyitas', nev: 'Gyógyítás', ar: 2, ritkasag: 'alap', kep: 'gyogyitas', cel: 'barat', hatas: [{ mikor: 'kijatszas', mit: 'gyogyit', kire: 'cel', mennyi: 5 }], szoveg: '+5 életerő a hősödnek vagy egy egységednek.' },
+  { id: 'jegnyil', nev: 'Jégnyíl', ar: 2, ritkasag: 'alap', kep: 'jegnyil', cel: 'ellenseg', hatas: [{ mikor: 'kijatszas', mit: 'sebez', kire: 'cel', mennyi: 2 }, { mikor: 'kijatszas', mit: 'fagyaszt', kire: 'cel' }], szoveg: '2 sebzés, és a célpont egy körig nem támad.' },
+  { id: 'tuzgolyo', nev: 'Tűzgolyó', ar: 4, ritkasag: 'ritka', kep: 'tuzgolyo', cel: 'ellenseg', hatas: [{ mikor: 'kijatszas', mit: 'sebez', kire: 'cel', mennyi: 6 }], szoveg: '6 sebzés egy ellenfélnek.' },
+  { id: 'tuzvihar', nev: 'Tűzvihar', ar: 6, ritkasag: 'epikus', kep: 'tuzvihar', hatas: [{ mikor: 'kijatszas', mit: 'sebez', kire: 'ellenfelek', mennyi: 3 }], szoveg: '3 sebzés minden ellenfélnek.' },
 ] });
 
 // a gép lapjai: nem gyűjthetők
