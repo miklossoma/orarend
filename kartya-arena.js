@@ -34,7 +34,7 @@ function kartyaArena(helyE, ki, kilep) {
 :host{position:absolute;inset:0;display:block;container:arena/size;font:14px/1.25 system-ui,sans-serif;color:#f4ecd8;-webkit-user-select:none;user-select:none;touch-action:manipulation}
 *{box-sizing:border-box;margin:0;padding:0}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
-.kep{position:absolute;top:0;bottom:0;left:var(--nt,0px);right:var(--nb,0px);display:flex;flex-direction:column;background:#171228 center/cover;overflow:hidden}
+.kep{image-rendering:pixelated;position:absolute;top:0;bottom:0;left:var(--nt,0px);right:var(--nb,0px);display:flex;flex-direction:column;background:#171228 center/cover;overflow:hidden}
 .fej{display:flex;align-items:center;gap:8px;padding:calc(8px + var(--pt,env(safe-area-inset-top,0px))) 10px 6px}
 .fej h2{flex:1;font-size:17px;text-align:center;text-shadow:0 2px 3px #000}
 .g{background:#3b2a58;border:2px solid #c9a44c;border-radius:10px;padding:7px 12px;font-weight:700;box-shadow:0 2px 4px #0007}
@@ -94,7 +94,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 }
 /* hatás vége */
 /* meccs */
-.meccs{display:grid;flex:1;min-height:0;gap:4px;padding:4px 6px calc(4px + var(--pb,env(safe-area-inset-bottom,0px)));grid-template:"eh" auto "et" 1fr "koz" auto "st" 1fr "sh" auto "kez" 1fr "info" 52px / 100%}
+.meccs{display:grid;flex:1;min-height:0;gap:4px;padding:4px 6px calc(4px + var(--pb,env(safe-area-inset-bottom,0px)));grid-template:"eh eh" auto "ep et" 1fr "koz koz" auto "sp st" 1fr "sh sh" auto "sp kez" 1fr / 48px 1fr}
 .hos{display:flex;align-items:center;gap:10px;justify-content:center;border-radius:12px;background:#0b0816b8;border:2px solid #6a5a8c;padding:4px 10px;white-space:nowrap;overflow:hidden}
 .hos img{height:34px;width:34px;object-fit:contain;image-rendering:pixelated}
 .hos b{font-size:18px}
@@ -103,12 +103,10 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 #et{grid-area:et}#st{grid-area:st}
 .hely{height:100%;max-height:150px;aspect-ratio:5/7;border-radius:8px;border:2px dashed #ffffff2b;display:flex;max-width:23%;align-items:center;justify-content:center}
 .hely .lap{width:100%;height:100%;transition:transform .2s}
-#koz{grid-area:koz;display:flex;align-items:center;gap:8px;min-height:38px}
+#koz{grid-area:koz;position:relative;z-index:6;min-width:0;display:flex;align-items:center;gap:8px;min-height:38px}
 #uzenet{flex:1;text-align:center;font-weight:700;text-shadow:0 1px 3px #000,0 0 8px #000}
-#kez{grid-area:kez;display:flex;justify-content:center;align-items:center;gap:4px;min-height:0}
+#kez{grid-area:kez;padding-bottom:7px;display:flex;justify-content:center;align-items:center;gap:4px;min-height:0}
 #kez .lap{height:100%;max-height:140px;flex:0 1 auto;min-width:0}
-#info{grid-area:info;display:flex;align-items:center;gap:8px;background:#0b0816d0;border-radius:10px;padding:4px 10px;font-size:13px}
-#info div{flex:1}
 .cel{outline:3px solid #ff5f4a;outline-offset:1px;cursor:pointer}
 .kivalasztott{outline:3px solid #ffe066;outline-offset:1px;transform:translateY(-4px)}
 .mehet{box-shadow:0 0 0 2px #5dff8a,0 0 10px #5dff8a}
@@ -121,9 +119,10 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .sor{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 .sor .lap{width:120px}
 @container arena (orientation:landscape){
- .meccs{grid-template:"eh et koz" 1fr "eh st koz" 1fr "sh kez koz" 1fr "sh info koz" 44px / 100px 1fr 110px}
+ .meccs{grid-template:"eh ep et koz" 1.2fr "eh ep st koz" 1.2fr "sh sp kez koz" .8fr "sh sp kez koz" .8fr / clamp(74px,11cqw,100px) clamp(42px,7cqw,62px) 1fr clamp(124px,20cqw,172px)}
  .hos{flex-direction:column;justify-content:center;gap:4px;padding:4px}
- #koz{flex-direction:column;justify-content:center}
+ #koz{flex-direction:column;justify-content:center;overflow:visible}
+ #info{font-size:12.5px}
  #uzenet{flex:none}
 }
 /* gyűjtemény */
@@ -142,6 +141,32 @@ p{max-width:520px;margin:0 auto 8px}
 @container arena (orientation:landscape){#koz{justify-content:flex-start;padding-top:2px}}
 .varazs{position:absolute;width:120px;height:120px;object-fit:contain;image-rendering:pixelated;transform:translate(-50%,-50%);z-index:9;pointer-events:none;animation:elo .25s;filter:drop-shadow(0 0 8px #000a)}
 /* kör vége vége */
+/* előtér: világos, kontrasztos lapok a meccsen */
+.meccs .lap{box-shadow:0 0 0 1.5px #fff6d6,0 6px 12px #000d;filter:saturate(1.15)}
+.meccs .lap .mk{background:radial-gradient(circle at 50% 45%,#fffdf2,#d9d0f2 55%,#9d8fcd)}
+.meccs .lap .nv,.meccs .lap .hat,.meccs .lap .lr{color:#160a02}
+.meccs .lap.mehet{box-shadow:0 0 0 2.5px #7dffa2,0 0 14px 2px #5dff8a,0 6px 12px #000d}
+.meccs .lap.halvany{filter:saturate(.75) brightness(.9)}
+/* pakli: hátlapos kupac */
+.pakli{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;min-width:0;min-height:0}
+#ep{grid-area:ep}#sp{grid-area:sp}
+.hatlap{position:relative;width:100%;max-width:58px;aspect-ratio:5/7;border-radius:7px;border:2px solid #f3d47a;image-rendering:pixelated;background:url(${KARTYA_KEPEK.hatlap}) center/60% auto no-repeat,repeating-linear-gradient(45deg,#ffffff14 0 3px,transparent 3px 8px),linear-gradient(#6d3aa3,#31144f)}
+.hatlap::after{content:"";position:absolute;inset:3px;border:1px solid #f3d47a99;border-radius:4px}
+.kupac .hatlap{box-shadow:2px 2px 0 #2a1140,3px 3px 0 #c9a44c,5px 5px 0 #2a1140,6px 6px 0 #c9a44c,8px 10px 10px #000b}
+.kupac.ures .hatlap{opacity:.25;box-shadow:none}
+.pakli b{background:#0b0816d8;border-radius:9px;padding:1px 9px;font-size:13px}
+.repul{position:absolute;z-index:8;pointer-events:none;box-shadow:0 6px 12px #000c}
+/* súgó: papirusz buborék, jobbról jön */
+#info{position:relative;width:100%;margin-top:6px;padding:9px 10px;border-radius:14px;color:#2a1708;text-align:center;font:600 13px/1.25 Georgia,serif;border:2px solid #8a6a34;background:radial-gradient(ellipse at 30% 20%,#fbf0cc,#ecd9a4 60%,#d6b877);box-shadow:inset 0 0 14px #9a743a88,0 5px 10px #000a}
+#info::after{content:"";position:absolute;right:-9px;top:16px;width:14px;height:14px;transform:rotate(45deg);background:#e2c68a;border:solid #8a6a34;border-width:2px 2px 0 0}
+#info:empty{display:none}
+#info b{font-family:GrenzeGotisch,Georgia,serif;font-size:15px;color:#8f1a0c}
+#info .g{display:block;margin:7px auto 0;color:#fff2d0;padding:5px 10px}
+#info.uj{animation:bejon .35s cubic-bezier(.2,1.3,.5,1)}
+@keyframes bejon{from{transform:translateX(115%);opacity:0}}
+@media (prefers-reduced-motion:reduce){#info.uj{animation:none}}
+/* előtér vége */
+@container arena (orientation:portrait){#koz{flex-wrap:wrap}#info{position:absolute;right:6px;top:100%;width:min(62%,240px);margin:0}}
 </style><div class="kep"></div>`;
   const kep = root.querySelector('.kep');
   let el = true, A = null, ellen = null, valasztas = null, foglalt = false, jatekSzam = 0, mozog = {};
@@ -160,7 +185,7 @@ p{max-width:520px;margin:0 auto 8px}
       (jel.length ? `<div class="jel">${jel.map(j => `<span>${j}</span>`).join('')}</div>` : '') + '</div>';
   }
   const fej = (cim, vissza, jobb = '') => `<div class="fej"><button class="g" data-a="${vissza}">‹ Vissza</button><h2>${cim}</h2>${jobb || '<span style="width:80px"></span>'}</div>`;
-  const hatter = h => kep.style.backgroundImage = h ? `linear-gradient(#0c081888,#0c081888),url(${KARTYA_KEPEK['bg_' + h]})` : '';
+  const hatter = h => kep.style.backgroundImage = h ? `linear-gradient(${h === 'kor' ? '#0c081866,#0c081866' : '#0c081888,#0c081888'}),url(${KARTYA_KEPEK['bg_' + h]})` : '';
 
   // ---------- menü ----------
   function menu() {
@@ -213,10 +238,10 @@ p{max-width:520px;margin:0 auto 8px}
   }
   // ---------- meccs ----------
   function harc(i) {
-    jatekSzam++; mozog = {}; ellen = KARTYA.ellenfelek[i]; valasztas = null; foglalt = false; hatter(ellen.hatter);
+    jatekSzam++; mozog = {}; volt = null; sugoSzoveg = ''; ellen = KARTYA.ellenfelek[i]; valasztas = null; foglalt = false; hatter('kor');   // a meccs a kőkörben zajlik
     A = MOTOR.uj({ paklik: [KARTYA_TAR.betolt(ki).pakli, ellen.pakli], elet: [KARTYA.szabaly.hosElet, ellen.elet], mag: Math.random() * 1e9 | 0 });
     kep.innerHTML = fej(ellen.nev, 'felad', '<button class="g" data-a="sugo">?</button>') +
-      '<div class="meccs"><div class="hos" id="eh" data-hos="1"></div><div class="tabla" id="et"></div><div id="koz"><div id="uzenet"></div><button class="g f" id="vege" data-a="vege">Kör vége</button></div><div class="tabla" id="st"></div><div class="hos" id="sh" data-hos="0"></div><div id="kez"></div><div id="info"></div></div>';
+      '<div class="meccs"><div class="hos" id="eh" data-hos="1"></div><div class="pakli" id="ep"></div><div class="tabla" id="et"></div><div id="koz"><div id="uzenet"></div><button class="g f" id="vege" data-a="vege">Kör vége</button><div id="info"></div></div><div class="pakli" id="sp"></div><div class="tabla" id="st"></div><div class="hos" id="sh" data-hos="0"></div><div id="kez"></div></div>';
     rajzol('Te kezdesz!');
   }
   const celE = c => c.hos !== undefined ? $(`[data-hos="${c.hos}"]`) : $(`[data-u="${c.u}"]`);
@@ -225,14 +250,39 @@ p{max-width:520px;margin:0 auto 8px}
     if (valasztas.i !== undefined) return MOTOR.lapCelok(A, valasztas.i) || [];
     return MOTOR.tamadCelok(A, valasztas.u);
   }
-  let uzenet = '';
+  let uzenet = '', volt = null, sugoSzoveg = '';
+  // a buborék csak akkor csúszik be újra, ha más a szövege
+  function buborek(html) {
+    const i = $('#info'); i.innerHTML = html;
+    if (html === sugoSzoveg) return;
+    sugoSzoveg = html; i.classList.remove('uj'); void i.offsetWidth; i.classList.add('uj');
+  }
+  // húzás: hátlap repül a pakliból a kézbe (ellenfélnél a hőséhez)
+  function huzas(elozo) {
+    if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+    A.j.forEach((j, s) => {
+      const n = elozo[s] - j.pakli.length, honnan = $(s ? '#ep .hatlap' : '#sp .hatlap');
+      for (let k = 0; k < n; k++) {
+        const cel = s ? $('#eh img') : $(`#kez [data-k="${j.kez.length - n + k}"]`);
+        if (!cel || !honnan) continue;
+        const p = hely(honnan), q = hely(cel), d = document.createElement('div');
+        d.className = 'hatlap repul'; d.style.cssText = `position:absolute;left:${p.left}px;top:${p.top}px;width:${p.width}px`;
+        kep.append(d);
+        if (!s) cel.style.visibility = 'hidden';
+        d.animate([{ transform: 'none' }, { transform: `translate(${q.left + q.width / 2 - p.left - p.width / 2}px,${q.top + q.height / 2 - p.top - p.height / 2}px) scale(${s ? .5 : q.width / p.width})` }],
+          { duration: 600, delay: k * 150, easing: 'ease-in-out', fill: 'forwards' }).onfinish = () => { d.remove(); cel.style.visibility = ''; };
+      }
+    });
+  }
   function rajzol(u) {
     if (u !== undefined) uzenet = u;
     const [en, o] = A.j, en_kor = A.soron === 0 && !foglalt && A.gyoztes === null;
-    const hos = (j, nev, ik) => `${ik}<span><b>🩸 ${Math.max(0, j.elet)}</b></span><span>💧 ${j.mana}/${j.maxMana}</span><span title="kézben / pakliban">🂠 ${nev ? j.kez.length + '/' : ''}${j.pakli.length}</span>`;
+    const hos = (j, nev, ik) => `${ik}<span><b>🩸 ${Math.max(0, j.elet)}</b></span><span>💧 ${j.mana}/${j.maxMana}</span>${nev ? `<span title="lap a kezében">✋ ${j.kez.length}</span>` : ''}`;
+    const kupac = j => `<div class="kupac${j.pakli.length ? '' : ' ures'}" style="width:100%;display:flex;justify-content:center"><div class="hatlap"></div></div><b title="lap a pakliban">${j.pakli.length}</b>`;
     root.querySelectorAll('.cel').forEach(e => e.classList.remove('cel'));
     $('#eh').innerHTML = hos(o, true, rajz(ellen.kep));
     $('#sh').innerHTML = hos(en, false, rajz('u10'));
+    $('#ep').innerHTML = kupac(o); $('#sp').innerHTML = kupac(en);
     const tabla = (s, id) => $(id).innerHTML = Array.from({ length: KARTYA.szabaly.helyek }, (_, i) => {
       const x = A.j[s].tabla[i];
       if (!x) return '<div class="hely"></div>';
@@ -246,12 +296,15 @@ p{max-width:520px;margin:0 auto 8px}
     $('#uzenet').textContent = uzenet;
     for (const c of celok()) celE(c)?.classList.add('cel');
     info();
+    const most = A.j.map(j => j.pakli.length);
+    if (volt) huzas(volt); else huzas(most.map((n, s) => n + A.j[s].kez.length));   // kezdéskor a kezdőkéz
+    volt = most;
   }
   function info() {
-    const i = $('#info'), v = valasztas;
-    if (!v) { i.innerHTML = '<div>' + (A.soron !== 0 ? 'Az ellenfél lép…' : foglalt ? '' : 'Válassz egy lapot vagy egy egységet.') + '</div>'; return; }
+    const v = valasztas;
+    if (!v) return buborek(A.soron !== 0 ? 'Az ellenfél lép…' : foglalt || A.gyoztes !== null ? '' : 'Válassz egy lapot vagy egy egységet.');
     const x = v.i === undefined ? MOTOR.keres(A, v.u) : null, id = x ? x.x.id : A.j[0].kez[v.i], l = KARTYA.lapok[id];
-    if (!l) { i.innerHTML = ''; return; }
+    if (!l) return buborek('');
     const c = celok(), el_ = $(x ? `[data-u="${v.u}"]` : `[data-k="${v.i}"]`); el_?.classList.add('kivalasztott');
     let s = `<div><b>${l.nev}</b>${l.szoveg ? ' – ' + l.szoveg : ''}`, g = '';
     const enyem = A.soron === 0 && !foglalt;
@@ -261,7 +314,7 @@ p{max-width:520px;margin:0 auto 8px}
       else if (lc === null) g = '<button class="g f" data-a="kijatsz">Kijátszom</button>';
       else { s += '<br><i>Koppints a célpontra.</i>'; if (l.tipus === 'egyseg') g = '<button class="g" data-a="kijatsz">Cél nélkül</button>'; }
     } else if (x && x.s === 0 && enyem) s += `<br><i>${c.length ? 'Koppints a célpontra.' : x.x.fagy ? 'Fagyott, most nem támad.' : 'Ebben a körben már nem támadhat.'}</i>`;
-    i.innerHTML = s + '</div>' + g;
+    buborek(s + '</div>' + g);
   }
   const hely = e => { let x = 0, y = 0; for (let n = e; n && n !== kep; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop; } return { left: x, top: y, width: e.offsetWidth, height: e.offsetHeight }; };
   function szam(r, szoveg, szin) {
@@ -371,7 +424,7 @@ p{max-width:520px;margin:0 auto 8px}
     const cel = u ? { u: +u.dataset.u } : h ? { hos: +h.dataset.hos } : null;
     if (valasztas?.u !== undefined && cel?.hos === 1 && !celE(cel)?.classList.contains('cel')) {
       const vedo = A.j[1].tabla.find(x => x && KARTYA.lapok[x.id].kulcs.includes('vedo'));
-      if (vedo && MOTOR.tamadCelok(A, valasztas.u).length) { $('#info').innerHTML = `<div><b>Előbb ezt kell legyőznöd: ${KARTYA.lapok[vedo.id].nev}</b> (Védő). Amíg él, a hős nem támadható.</div>`; return; }
+      if (vedo && MOTOR.tamadCelok(A, valasztas.u).length) { buborek(`<div><b>Előbb ezt kell legyőznöd: ${KARTYA.lapok[vedo.id].nev}</b> (Védő). Amíg él, a hős nem támadható.</div>`); return; }
     }
     if (cel && celE(cel)?.classList.contains('cel')) return lepes(valasztas.i !== undefined ? { l: 'kijatsz', i: valasztas.i, cel } : { l: 'tamad', u: valasztas.u, cel });
     if (k) valasztas = valasztas?.i === +k.dataset.k ? null : { i: +k.dataset.k };
