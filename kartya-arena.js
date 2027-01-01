@@ -389,6 +389,7 @@ p{max-width:520px;margin:0 auto 8px}
   // ---------- meccs ----------
   function harc(i) {
     jatekSzam++; mozog = {}; volt = null; sugoSzoveg = ''; ellen = KARTYA.ellenfelek[i]; valasztas = null; foglalt = false; hatter(ellen.hatter);   // ellenfelenként más táj a kőkör körül
+    if (typeof stat === 'function') stat('csata-indul-' + ellen.id);
     A = MOTOR.uj({ paklik: [KARTYA_TAR.betolt(ki).pakli, ellen.pakli], elet: [KARTYA.szabaly.hosElet, ellen.elet], mag: Math.random() * 1e9 | 0 });
     kep.innerHTML = fej(ellen.nev, 'felad', '<button class="g" data-a="sugo">?</button>') +
       '<div class="meccs"><div class="hos" id="eh" data-hos="1"></div><div class="pakli" id="ep"></div><div class="tabla" id="et"></div><div id="koz"><div id="uzenet"></div><button class="g f" id="vege" data-a="vege">Kör vége</button><div id="info"></div></div><div class="pakli" id="sp"></div><div class="tabla" id="st"></div><div class="hos" id="sh" data-hos="0"></div><div id="kez"></div></div>';
@@ -538,6 +539,7 @@ p{max-width:520px;margin:0 auto 8px}
   function vegeKepernyo() {
     const gy = A.gyoztes === 0, i = KARTYA.ellenfelek.indexOf(ellen);
     let jutalmazva = true;
+    if (typeof stat === 'function') stat(`csata-${gy ? 'nyert' : A.gyoztes === -1 ? 'dontetlen' : 'vesztett'}-${ellen.id}`);
     if (gy) {
       const d = KARTYA_TAR.betolt(ki), eddig = d.legyozott[ellen.id] || 0;
       d.legyozott[ellen.id] = eddig + 1; KARTYA_TAR.ment();

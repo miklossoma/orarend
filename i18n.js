@@ -117,6 +117,7 @@ const WORDS = [
   ['Avatár', 'Avatar', 'Avatar'],
   ['‹ Vissza', '‹ Back', '‹ Zurück'],
   ['Pénztárca', 'Wallet', 'Geldbörse'],
+  ['Az app névtelen használati statisztikát gyűjt. Név és Neptun-kód nem kerül bele.', 'The app collects anonymous usage statistics. Names and Neptun codes are not included.', 'Die App erfasst anonyme Nutzungsstatistiken. Namen und Neptun-Codes sind nicht enthalten.'],
   ['Telefoncsere', 'Switching phones', 'Handywechsel'],
   ['Az eredményeidet új telefonra csak az oktatásszervező segítségével viheted át. Mindkét telefon legyen nálad. Ha a régi elveszett, az „Új telefon” kódot mutasd.', 'Your results can only be moved to a new phone with the course organiser. Bring both phones. If the old one is lost, show the “New phone” code.', 'Deine Ergebnisse kannst du nur mit der Lehrorganisation auf ein neues Handy übertragen. Bring beide Handys mit. Ist das alte verloren, zeig den Code „Neues Handy“.'],
   ['Nincs jóváírható óra az órarendedben.', 'There is no class in your timetable that can be credited.', 'In deinem Stundenplan gibt es keine anrechenbare Veranstaltung.'],
