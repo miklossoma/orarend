@@ -153,6 +153,7 @@ p{max-width:520px;margin:0 auto 8px}
 .meccs .lap .nv,.meccs .lap .hat,.meccs .lap .lr{color:#160a02}
 .meccs .lap.mehet{box-shadow:0 0 0 2.5px #7dffa2,0 0 14px 2px #5dff8a,0 6px 12px #000d}
 .meccs .lap.halvany{filter:saturate(.75) brightness(.9)}
+.meccs #kez .lap.draga{filter:grayscale(.75) brightness(.62)}
 /* pakli: hátlapos kupac */
 .pakli{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;min-width:0;min-height:0}
 #ep{grid-area:ep}#sp{grid-area:sp}
@@ -191,11 +192,11 @@ p{max-width:520px;margin:0 auto 8px}
       (jel.length ? `<div class="jel">${jel.map(j => `<span>${j}</span>`).join('')}</div>` : '') + '</div>';
   }
   const fej = (cim, vissza, jobb = '') => `<div class="fej"><button class="g" data-a="${vissza}">‹ Vissza</button><h2>${cim}</h2>${jobb || '<span style="width:80px"></span>'}</div>`;
-  const hatter = h => kep.style.backgroundImage = h ? `linear-gradient(${h === 'kor' ? '#0c081866,#0c081866' : '#0c081888,#0c081888'}),url(${KARTYA_KEPEK['bg_' + h]})` : '';
+  const hatter = h => kep.style.backgroundImage = h ? `linear-gradient(${h === 'ej' ? '#0c081877,#0c081877' : '#0c081866,#0c081866'}),url(${KARTYA_KEPEK['bg_' + h]})` : '';
 
   // ---------- menü ----------
   function menu() {
-    jatekSzam++; A = null; foglalt = false; hatter('atok');
+    jatekSzam++; A = null; foglalt = false; hatter('ej');
     const d = KARTYA_TAR.betolt(ki), n = KARTYA_TAR.db(d.pakli);
     let nyitva = true;
     const sorok = KARTYA.ellenfelek.map((e, i) => {
@@ -218,7 +219,7 @@ p{max-width:520px;margin:0 auto 8px}
   }
   // ---------- gyűjtemény ----------
   function gyujtemeny() {
-    hatter('atok');
+    hatter('ej');
     const d = KARTYA_TAR.betolt(ki), n = KARTYA_TAR.db(d.pakli), gorg = $('.gorget')?.scrollTop, itt = !!$('.racs');
     const csoport = KARTYA.keszletek.filter(k => k.gyujtheto !== false).map(k => {
       const lapok = k.lapok.map(l => KARTYA.lapok[l.id]).filter(l => l.gyujtheto).sort((a, b) => a.ar - b.ar);
@@ -244,7 +245,7 @@ p{max-width:520px;margin:0 auto 8px}
   }
   // ---------- meccs ----------
   function harc(i) {
-    jatekSzam++; mozog = {}; volt = null; sugoSzoveg = ''; ellen = KARTYA.ellenfelek[i]; valasztas = null; foglalt = false; hatter('kor');   // a meccs a kőkörben zajlik
+    jatekSzam++; mozog = {}; volt = null; sugoSzoveg = ''; ellen = KARTYA.ellenfelek[i]; valasztas = null; foglalt = false; hatter(ellen.hatter);   // ellenfelenként más táj a kőkör körül
     A = MOTOR.uj({ paklik: [KARTYA_TAR.betolt(ki).pakli, ellen.pakli], elet: [KARTYA.szabaly.hosElet, ellen.elet], mag: Math.random() * 1e9 | 0 });
     kep.innerHTML = fej(ellen.nev, 'felad', '<button class="g" data-a="sugo">?</button>') +
       '<div class="meccs"><div class="hos" id="eh" data-hos="1"></div><div class="pakli" id="ep"></div><div class="tabla" id="et"></div><div id="koz"><div id="uzenet"></div><button class="g f" id="vege" data-a="vege">Kör vége</button><div id="info"></div></div><div class="pakli" id="sp"></div><div class="tabla" id="st"></div><div class="hos" id="sh" data-hos="0"></div><div id="kez"></div></div>';
@@ -296,7 +297,7 @@ p{max-width:520px;margin:0 auto 8px}
       return `<div class="hely">${lapHtml(x.id, x, (mehet ? 'mehet' : s === 0 && en_kor ? 'halvany' : ''), `data-u="${x.u}"`)}</div>`;
     }).join('');
     tabla(1, '#et'); tabla(0, '#st');
-    $('#kez').innerHTML = en.kez.map((id, i) => lapHtml(id, null, en_kor && MOTOR.lapCelok(A, i) !== false ? 'mehet' : 'halvany', `data-k="${i}"`)).join('');
+    $('#kez').innerHTML = en.kez.map((id, i) => lapHtml(id, null, (en_kor && MOTOR.lapCelok(A, i) !== false ? 'mehet' : 'halvany') + (KARTYA.lapok[id].ar > en.mana ? ' draga' : ''), `data-k="${i}"`)).join('');
     $('#vege').disabled = !en_kor;
     $('#vege').classList.toggle('mehet', en_kor && !GEP.lepesek(A).length);
     $('#uzenet').textContent = uzenet;
