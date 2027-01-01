@@ -11,20 +11,31 @@ const KARTYA_TAR = (() => {
   }
   const ment = () => { try { localStorage.setItem(KULCS, JSON.stringify(memoria)); } catch {} };
   const db = o => Object.values(o).reduce((a, b) => a + b, 0);
-  // n új lap a még hiányzók közül (a ritkábbak ritkábban jönnek)
-  function ujLapok(ki, n) {
-    const d = betolt(ki), kapott = [];
-    const suly = { alap: 6, ritka: 3, epikus: 1.5, legendas: .7 };
-    for (let i = 0; i < n; i++) {
-      const hiany = Object.values(KARTYA.lapok).filter(l => l.gyujtheto && (d.gy[l.id] || 0) < KARTYA.maxPeldany(l.id));
-      if (!hiany.length) break;
-      let r = Math.random() * hiany.reduce((s, l) => s + (suly[l.ritkasag] || 1), 0);
-      const l = hiany.find(l => (r -= suly[l.ritkasag] || 1) <= 0) || hiany[0];
-      d.gy[l.id] = (d.gy[l.id] || 0) + 1; kapott.push(l.id);
+  const hianyzik = (d, l) => l && l.gyujtheto && (d.gy[l.id] || 0) < KARTYA.maxPeldany(l.id);
+  // győzelem után n választás jár; a sorsolt hármas elmentődik, így kilépéssel nem lehet újrasorsolni
+  function jutalom(ki, n) { const d = betolt(ki); d.var = { db: (d.var?.db || 0) + n, lapok: d.var?.lapok || null }; ment(); }
+  // a választható (legfeljebb három) lap a még hiányzók közül; a ritkábbak ritkábban jönnek
+  function sorsol(ki) {
+    const d = betolt(ki), suly = { alap: 6, ritka: 3, epikus: 1.5, legendas: .7 };
+    if (!d.var) return [];
+    if (d.var.lapok?.length && d.var.lapok.every(id => hianyzik(d, KARTYA.lapok[id]))) return d.var.lapok;
+    const hiany = Object.values(KARTYA.lapok).filter(l => hianyzik(d, l)), harom = [];
+    while (harom.length < 3 && hiany.length) {
+      let r = Math.random() * hiany.reduce((a, l) => a + (suly[l.ritkasag] || 1), 0);
+      let i = hiany.findIndex(l => (r -= suly[l.ritkasag] || 1) <= 0); if (i < 0) i = 0;
+      harom.push(hiany.splice(i, 1)[0].id);
     }
-    ment(); return kapott;
+    if (harom.length) d.var.lapok = harom; else delete d.var;
+    ment(); return harom;
   }
-  return { betolt, ment, ujLapok, db };
+  function valaszt(ki, id) {
+    const d = betolt(ki);
+    if (!d.var?.lapok?.includes(id)) return false;
+    d.gy[id] = (d.gy[id] || 0) + 1; d.var.db--; d.var.lapok = null;
+    if (d.var.db <= 0) delete d.var;
+    ment(); return true;
+  }
+  return { betolt, ment, jutalom, sorsol, valaszt, db };
 })();
 
 function kartyaArena(helyE, ki, kilep) {
@@ -124,6 +135,21 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .takaro{position:absolute;inset:0;background:#0b0816e6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center;z-index:10;overflow:auto}
 .sor{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 .sor .lap{width:120px}
+.sorsolas{gap:10px}.sorsolas h2,.sorsolas p{margin:0}.sorsolas .sor{margin:10px 0 2px}
+.sorsolas .rekesz{width:clamp(96px,27cqw,138px);display:flex;justify-content:center}.sorsolas .kesz{transition:transform .18s}
+.sorsolas .rekesz .lap{width:100%}
+.takaro.sorsolas{background:radial-gradient(ellipse at 50% 55%,#0000 35%,#08040caa),url(${KARTYA_KEPEK.bg_kocsma}) center/cover;image-rendering:pixelated}
+.sorsolas h2,.sorsolas p,.sorsolas small{text-shadow:0 2px 3px #000,0 0 8px #000}
+.sorsolas .rekesz{position:relative}
+.sorsolas .elol{width:100%;display:flex}
+.sorsolas .hatul{position:absolute;inset:0;visibility:hidden;transform:scaleX(-1)}
+.sorsolas .hatul .hatlap{width:100%;max-width:none;height:100%;aspect-ratio:auto;box-shadow:0 6px 14px #000c}
+.sorsolas .hata .elol{visibility:hidden}.sorsolas .hata .hatul{visibility:visible}
+.sorsolas .kesz{animation:kipattan .35s ease-out}
+@keyframes kipattan{50%{transform:scale(1.1)}}
+.sorsolas .kesz .lap{cursor:pointer;box-shadow:0 0 16px 3px #ffd76699}
+.sorsolas .valasztott{transform:translateY(-8px) scale(1.06)}
+.sorsolas .valasztott .lap{box-shadow:0 0 0 3px #7dff9a,0 0 22px 8px #7dff9aaa}
 @container arena (orientation:landscape){
  .meccs{grid-template:"eh ep et koz" 1.2fr "eh ep st koz" 1.2fr "sh sp kez koz" .8fr "sh sp kez koz" .8fr / clamp(74px,11cqw,100px) clamp(42px,7cqw,62px) 1fr clamp(124px,20cqw,172px)}
  .hos{flex-direction:column;justify-content:center;gap:4px;padding:4px}
@@ -213,7 +239,7 @@ p{max-width:520px;margin:0 auto 8px}
       return s;
     }).join('');
     kep.innerHTML = fej('🃏 Aréna', 'kilep', '<button class="g" data-a="sugo">?</button>') +
-      `<div class="gorget"><div class="lista"><button class="g f" data-a="gyujtemeny">📚 Gyűjtemény és pakli (${n}/${KARTYA.szabaly.pakli})</button>${n === KARTYA.szabaly.pakli ? '' : '<p>A harchoz állíts össze egy teljes paklit.</p>'}${sorok}</div></div>`;
+      `<div class="gorget"><div class="lista">${d.var ? '<button class="g f" data-a="sorsol">🎁 Új lap vár rád – válassz!</button>' : ''}<button class="g f" data-a="gyujtemeny">📚 Gyűjtemény és pakli (${n}/${KARTYA.szabaly.pakli})</button>${n === KARTYA.szabaly.pakli ? '' : '<p>A harchoz állíts össze egy teljes paklit.</p>'}${sorok}</div></div>`;
   }
   function sugo() {
     const t = document.createElement('div'); t.className = 'takaro';
@@ -222,7 +248,7 @@ p{max-width:520px;margin:0 auto 8px}
 <p>A manád körönként eggyel nő (legfeljebb ${S.maxMana}). A lapok bal felső száma az ár.</p>
 <p>Az asztalon legfeljebb ${S.helyek} egység lehet. A frissen kijátszott egység csak a következő körtől támad. Koppints a zölden világító egységre, majd a célpontra.</p>
 <p>🛡️ védő: amíg él, a hőse nem támadható · ✨ egyszer feltámad · ☠️ mérgezett · ❄️ fagyott · ➕ regenerál</p>
-<p>Minden győzelemért új lapot kapsz, egy ellenfél első legyőzéséért kettőt.</p><button class="g" data-a="bezar">Rendben</button>`;
+<p>Győzelem után három lapot sorsol a játék, és egyet elvihetsz. Egy ellenfél első legyőzéséért kétszer választhatsz.</p><button class="g" data-a="bezar">Rendben</button>`;
     kep.append(t);
   }
   // ---------- gyűjtemény ----------
@@ -401,17 +427,78 @@ p{max-width:520px;margin:0 auto 8px}
   }
   function vegeKepernyo() {
     const gy = A.gyoztes === 0, i = KARTYA.ellenfelek.indexOf(ellen);
-    let kapott = [];
     if (gy) {
       const d = KARTYA_TAR.betolt(ki), elso = !d.legyozott[ellen.id];
       d.legyozott[ellen.id] = (d.legyozott[ellen.id] || 0) + 1; KARTYA_TAR.ment();
-      kapott = KARTYA_TAR.ujLapok(ki, elso ? 2 : 1);
+      KARTYA_TAR.jutalom(ki, elso ? 2 : 1);
+      if (sorsKepernyo(i)) return;
     }
     const t = document.createElement('div'); t.className = 'takaro';
     t.innerHTML = `<h2>${gy ? '🏆 Győzelem!' : A.gyoztes === -1 ? 'Döntetlen' : 'Vereség'}</h2>` +
-      (kapott.length ? `<p>Új lap a gyűjteményedben:</p><div class="sor">${kapott.map(id => lapHtml(id)).join('')}</div>` : gy ? '<p>Már minden lapot összegyűjtöttél.</p>' : '<p>Próbáld újra, vagy alakíts a paklidon.</p>') +
-      `<div class="sor"><button class="g" data-a="menu">Aréna</button><button class="g f" data-a="harc" data-i="${gy && i + 1 < KARTYA.ellenfelek.length ? i + 1 : i}">${gy && i + 1 < KARTYA.ellenfelek.length ? 'Következő ellenfél' : 'Újra'}</button></div>`;
+      (gy ? '<p>Már minden lapot összegyűjtöttél.</p>' : '<p>Próbáld újra, vagy alakíts a paklidon.</p>') + tovabbGombok(i, gy);
     kep.append(t);
+  }
+  const tovabbGombok = (i, gy) => {
+    const kov = gy && i + 1 < KARTYA.ellenfelek.length;
+    return `<div class="sor"><button class="g" data-a="menu">Aréna</button>` +
+      (i === null ? '' : `<button class="g f" data-a="harc" data-i="${kov ? i + 1 : i}">${kov ? 'Következő ellenfél' : 'Újra'}</button>`) + '</div>';
+  };
+  // ---------- sorsolás: három lap pörög ki, egyet lehet elvinni ----------
+  // i: a legyőzött ellenfél sorszáma (null, ha az arénából nyitották meg a függő jutalmat)
+  function sorsKepernyo(i) {
+    const harom = KARTYA_TAR.sorsol(ki);
+    if (!harom.length) return false;
+    kep.querySelector('.takaro')?.remove();
+    const t = document.createElement('div'); t.className = 'takaro sorsolas'; t.dataset.i = i ?? '';
+    const hatra = KARTYA_TAR.betolt(ki).var.db;
+    t.innerHTML = `<h2>🏆 ${i === null ? 'Új lap vár rád' : 'Győzelem!'}</h2><p class="mit">Sorsolás…</p><div class="sor">` +
+      harom.map(() => '<div class="rekesz"><div class="elol"></div><div class="hatul"><div class="hatlap"></div></div></div>').join('') + '</div>' +
+      `<button class="g f" data-a="elvisz" disabled>Ezt viszem</button>${hatra > 1 ? `<small>Még ${hatra} lapot választhatsz</small>` : ''}`;
+    kep.append(t);
+    const rekeszek = [...t.querySelectorAll('.rekesz')], mind = Object.values(KARTYA.lapok).filter(l => l.gyujtheto);
+    const nyugodt = matchMedia('(prefers-reduced-motion:reduce)').matches;
+    // a lap a saját tengelye körül forog; amíg a hátlapja látszik, az előlapja észrevétlenül cserélődik
+    const mutat = (r, id) => { r.querySelector('.elol').innerHTML = lapHtml(id, null, '', `data-a="valaszt" data-id="${id}"`); };
+    const megall = k => {
+      const id = harom[k], r = rekeszek[k];
+      mutat(r, id);
+      r.style.transform = ''; r.classList.remove('hata'); r.classList.add('kesz');
+      const mozgo = mozgoKep(id); if (mozgo) r.querySelector('.mk').innerHTML = `<img src="${mozgo}" alt="">`;
+      if (rekeszek.every(x => x.classList.contains('kesz'))) t.querySelector('.mit').textContent = 'Válaszd ki, melyiket viszed el!';
+    };
+    rekeszek.forEach((r, k) => {
+      if (nyugodt) return megall(k);
+      const ido = 2200 + k * 700, fokok = 360 * (4 + k) + 180;   // hátlappal indul, előlappal áll meg
+      let kezd = null, fordulat = -1, kov = k * 4;
+      mutat(r, mind[kov % mind.length].id);
+      const porog = most => {
+        if (!t.isConnected) return;
+        kezd ??= most;
+        const u = Math.min(1, (most - kezd) / ido), szog = 180 + fokok * (1 - (1 - u) ** 3);
+        if (u >= 1) return megall(k);
+        const hata = Math.cos(szog * Math.PI / 180) < 0, f = Math.floor((szog + 90) / 360);
+        if (hata && f !== fordulat) { fordulat = f; mutat(r, 180 + fokok - szog < 360 ? harom[k] : mind[++kov % mind.length].id); }
+        r.classList.toggle('hata', hata);
+        r.style.transform = `perspective(700px) rotateY(${szog % 360}deg)`;
+        requestAnimationFrame(porog);
+      };
+      r.classList.add('hata');
+      requestAnimationFrame(porog);
+    });
+    return true;
+  }
+  function jelol(g) {
+    const t = g.closest('.takaro');
+    for (const r of t.querySelectorAll('.rekesz')) r.classList.toggle('valasztott', r.contains(g));
+    const b = t.querySelector('[data-a="elvisz"]'); b.disabled = !t.querySelector('.rekesz:not(.kesz)') ? false : true; b.dataset.id = g.dataset.id;
+  }
+  function elvisz(g) {
+    const t = g.closest('.takaro'), i = t.dataset.i === '' ? null : +t.dataset.i, id = g.dataset.id;
+    if (!KARTYA_TAR.valaszt(ki, id)) return;
+    if (sorsKepernyo(i)) return;
+    t.className = 'takaro sorsolas';
+    t.innerHTML = `<h2>A gyűjteményedbe került</h2><div class="sor">${lapHtml(id)}</div><p>A pakliba a Gyűjtemény oldalon teheted be.</p>` + tovabbGombok(i, true);
+    const mozgo = mozgoKep(id); if (mozgo) t.querySelector('.mk').innerHTML = `<img src="${mozgo}" alt="">`;
   }
   // ---------- koppintások ----------
   function koppint(e) {
@@ -422,6 +509,9 @@ p{max-width:520px;margin:0 auto 8px}
       if (a === 'menu' || a === 'felad') return menu();
       if (a === 'sugo') return sugo();
       if (a === 'bezar') return g.closest('.takaro').remove();
+      if (a === 'valaszt') return jelol(g);
+      if (a === 'elvisz') return elvisz(g);
+      if (a === 'sorsol') return sorsKepernyo(null);
       if (a === 'gyujtemeny') return gyujtemeny();
       if (a === 'auto') { kiegeszit(); return gyujtemeny(); }
       if (a === 'le' || a === 'fel') {
