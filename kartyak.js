@@ -70,6 +70,19 @@ KARTYA.kiegeszito({ id: 'korok', nev: 'Kórokozók', gyujtheto: false, lapok: [
   { id: 'cre', nev: 'CRE', ar: 7, t: 6, e: 8, kep: 'e_cre', kulcs: ['rezisztens', 'regeneral'], szoveg: 'Rezisztens, és körönként 2-t regenerál.' },
   { id: 'laz', nev: 'Láz', ar: 2, kep: 'e_laz', hatas: [{ mikor: 'kijatszas', mit: 'sebez', kire: 'ellenseg-hos', mennyi: 2 }], szoveg: '2 sebzés a hősnek.' },
   { id: 'gyulladas', nev: 'Citokinvihar', ar: 4, kep: 'e_gyulladas', hatas: [{ mikor: 'kijatszas', mit: 'sebez', kire: 'ellenseg-egysegek', mennyi: 2 }], szoveg: '2 sebzés minden egységednek.' },
+  // a belgyógyászati ellenfelek lapjai (csak oktatóknak nyíló ellenfelek)
+  { id: 'anti', nev: 'Autoantitest', ar: 2, t: 2, e: 2, kep: 'e_anti', kulcs: ['mereg'], szoveg: 'Mérgez: akit megsebez, körönként még 1-et veszít.' },
+  { id: 'pannus', nev: 'Pannus', ar: 4, t: 2, e: 7, kep: 'e_pannus', kulcs: ['vedo'], szoveg: 'Védő: amíg él, a hős nem támadható.' },
+  { id: 'merevseg', nev: 'Reggeli merevség', ar: 4, kep: 'e_ra', hatas: [{ mikor: 'kijatszas', mit: 'fagyaszt', kire: 'ellenseg-egysegek' }], szoveg: 'Minden egységed egy körig nem támad.' },
+  { id: 'immunkomplex', nev: 'Immunkomplex', ar: 3, t: 2, e: 5, kep: 'e_anti', kulcs: ['regeneral'], szoveg: 'Körönként 2-t regenerál.' },
+  { id: 'flare', nev: 'Lupus fellángolás', ar: 5, kep: 'e_sle', hatas: [{ mikor: 'kijatszas', mit: 'sebez', kire: 'ellenfelek', mennyi: 2 }], szoveg: '2 sebzés a hősnek és minden egységednek.' },
+  { id: 'polip', nev: 'Adenomatózus polip', ar: 2, t: 1, e: 4, kep: 'e_polip', szoveg: '' },
+  { id: 'meta', nev: 'Májmetasztázis', ar: 4, t: 4, e: 4, kep: 'e_colon', hatas: [{ mikor: 'halal', mit: 'idez', mitIdez: 'polip' }], szoveg: 'Halálakor egy polipot hagy maga után.' },
+  { id: 'verzes', nev: 'Bélvérzés', ar: 3, kep: 'e_colon', hatas: [{ mikor: 'kijatszas', mit: 'sebez', kire: 'ellenseg-hos', mennyi: 4 }], szoveg: '4 sebzés a hősnek.' },
+  { id: 'carcinoma', nev: 'Colon carcinoma', ar: 5, t: 3, e: 8, kep: 'e_colon', kulcs: ['vedo'], szoveg: 'Védő: amíg él, a hős nem támadható.' },
+  { id: 'infiltracio', nev: 'Csontvelő-infiltráció', ar: 5, t: 3, e: 8, kep: 'e_all', kulcs: ['vedo'], szoveg: 'Védő: amíg él, a hős nem támadható.' },
+  { id: 'hsm', nev: 'Hepatosplenomegalia', ar: 4, t: 4, e: 4, kep: 'e_blast', hatas: [{ mikor: 'halal', mit: 'idez', mitIdez: 'klon' }], szoveg: 'Halálakor egy klónt hagy maga után.' },
+  { id: 'hiperleuk', nev: 'Hiperleukocitózis', ar: 5, kep: 'e_all', hatas: [{ mikor: 'kijatszas', mit: 'idez', mitIdez: 'blast', mennyi: 2 }], szoveg: 'Megidéz két Blasztot.' },
 ] });
 
 // a gép ellenfelei, nehézségi sorrendben; a pakli: { lap-id: darab }
@@ -78,7 +91,12 @@ KARTYA.ellenfelek = [
   { id: 'mrsa', nev: 'MRSA-banda', elet: 22, hatter: 'dzsungel', kep: 'e_mrsa', pakli: { mssa2: 6, mrsa: 8, tumor: 2, laz: 2, gyulladas: 2 } },
   { id: 'blast', nev: 'Blasztok', elet: 24, hatter: 'ocean', kep: 'e_blast', pakli: { mssa2: 3, mrsa: 2, blast: 8, tumor: 3, gyulladas: 2, laz: 2 } },
   { id: 'covid', nev: 'COVID-19 hullám', elet: 22, hatter: 'ho', kep: 'e_covid', pakli: { mssa2: 5, mrsa: 5, covid: 6, tumor: 1, laz: 2, gyulladas: 1 } },
-  { id: 'cre', nev: 'CRE – a végső ellenfél', elet: 30, hatter: 'lava', kep: 'e_cre', pakli: { mssa2: 2, mrsa: 5, covid: 4, tumor: 3, cre: 4, gyulladas: 2 } },
+  { id: 'cre', nev: 'CRE', elet: 30, hatter: 'lava', kep: 'e_cre', pakli: { mssa2: 2, mrsa: 5, covid: 4, tumor: 3, cre: 4, gyulladas: 2 } },
+  // a CRE után: csak az oktatóknak
+  { id: 'ra', nev: 'Rheumatoid arthritis', elet: 38, hatter: 'dzsungel', kep: 'e_ra', oktato: true, pakli: { anti: 3, pannus: 4, merevseg: 3, covid: 3, cre: 3, gyulladas: 4 } },
+  { id: 'sle', nev: 'SLE', elet: 44, hatter: 'ej', kep: 'e_sle', oktato: true, pakli: { anti: 4, immunkomplex: 5, flare: 4, covid: 2, cre: 4, gyulladas: 1 } },
+  { id: 'colon', nev: 'Colon tumor', elet: 44, hatter: 'kor', kep: 'e_colon', oktato: true, pakli: { polip: 4, meta: 6, carcinoma: 3, verzes: 3, cre: 5, gyulladas: 2 } },
+  { id: 'all', nev: 'ALL', elet: 58, hatter: 'ocean', kep: 'e_all', oktato: true, pakli: { blast: 5, hsm: 3, hiperleuk: 4, gyulladas: 3, covid: 2, cre: 5, infiltracio: 2 } },
 ];
 // kezdő gyűjtemény (20 lap); a többit győzelmekkel lehet megszerezni
 KARTYA.kezdo = { inas: 2, tanult: 2, ijasz: 2, fuves: 2, alkimista: 2, fegyvernok: 2, gyogyitas: 2, jegnyil: 2, tuzgolyo: 1, fonix: 1, varazslo: 1, tuzvihar: 1 };

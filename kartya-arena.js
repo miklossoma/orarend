@@ -272,7 +272,11 @@ p{max-width:520px;margin:0 auto 8px}
     ['#2c070b', '#b8323c', '#ff9d8f', '#3d0d14', '#140407'],
     ['#14082c', '#7c4fd0', '#d5baff', '#22104a', '#0b0519'],
     ['#06242c', '#3f9fb0', '#c4f6ff', '#0d3a44', '#051418'],
-    ['#140806', '#5a3a34', '#ff8a2a', '#3a1004', '#0d0403']];
+    ['#140806', '#5a3a34', '#ff8a2a', '#3a1004', '#0d0403'],
+    ['#2a0a08', '#d8603c', '#ffc9a0', '#4a160c', '#180704'],   // RA
+    ['#14162a', '#7c82b0', '#ff7a8a', '#262a4a', '#0a0b16'],   // SLE
+    ['#2a0816', '#a8486c', '#ffc0d8', '#40102a', '#16040c'],   // colon
+    ['#1a0630', '#a060e0', '#ffe066', '#36106a', '#100322']];  // ALL
   function hosKeret(szint, [so, ko, fe, u1, u2], H, gonosz) {
     const P = (d, f = 'none', st = so, w = .9) => `<path d="${d}" fill="${f}" stroke="${st}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
     const K = (x, y, r, f = ko, st = so, w = .8) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" stroke="${st}" stroke-width="${w}"/>`;
@@ -324,6 +328,8 @@ p{max-width:520px;margin:0 auto 8px}
   const JUTALMAS = 2;
   // a hallgatónál az ellenfelek a beolvasott órákkal is nyílnak
   const diak = typeof TEST_STUDENT === 'string' && ki === TEST_STUDENT;
+  // a belgyógyászati ellenfelek (oktato) csak az oktatóknak látszanak; a lista végén állnak
+  const ellenDb = KARTYA.ellenfelek.filter(e => !(diak && e.oktato)).length;
   const oraKell = i => diak ? Math.max(0, diakNeed(i)) : 0;
   const oraMegvan = i => !diak || diakLessons().have >= oraKell(i);
   const nyitvaE = (d, i) => (i === 0 || !!d.legyozott[KARTYA.ellenfelek[i - 1].id]) && oraMegvan(i);
@@ -366,7 +372,7 @@ p{max-width:520px;margin:0 auto 8px}
     }
     jatekSzam++; A = null; foglalt = false; hatter('ej');
     const d = KARTYA_TAR.betolt(ki), n = KARTYA_TAR.db(d.pakli);
-    const sorok = KARTYA.ellenfelek.map((e, i) => {
+    const sorok = KARTYA.ellenfelek.slice(0, ellenDb).map((e, i) => {
       const nyitva = nyitvaE(d, i), gyozelem = d.legyozott[e.id] || 0;
       const mi = !(i === 0 || d.legyozott[KARTYA.ellenfelek[i - 1].id]) ? 'Előbb győzd le az előzőt'
         : !oraMegvan(i) ? `🔒 A ${oraKell(i)}. órától (most: ${diakLessons().have})`
@@ -578,7 +584,7 @@ p{max-width:520px;margin:0 auto 8px}
     kep.append(t);
   }
   const tovabbGombok = (i, gy) => {
-    const kov = gy && i + 1 < KARTYA.ellenfelek.length && oraMegvan(i + 1);
+    const kov = gy && i + 1 < ellenDb && oraMegvan(i + 1);
     return `<div class="sor"><button class="g" data-a="menu">${opt?.bolt ? 'Shop' : 'Aréna'}</button>` +
       (i === null ? '' : `<button class="g f" data-a="harc" data-i="${kov ? i + 1 : i}">${kov ? 'Következő ellenfél' : 'Újra'}</button>`) + '</div>';
   };
