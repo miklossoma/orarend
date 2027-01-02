@@ -347,6 +347,7 @@ p{max-width:520px;margin:0 auto 8px}
 .jatszma{display:flex;gap:6px}.jatszma>.f{flex:1;display:flex;gap:10px;align-items:center;justify-content:space-between;text-align:right}.jatszma b{font:800 18px monospace;letter-spacing:.1em}.jatszma small{font-weight:400}
 .valaszto{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}.valaszto small,.parbaj .valaszto small{display:block;font-weight:400;font-size:11px;opacity:.8}
 .qr{width:min(220px,70%);margin:0 auto;display:block;background:#fff;border-radius:8px;image-rendering:pixelated}.qr[hidden]{display:none}.jelzes{word-break:break-word}
+.gombsor{display:flex;gap:8px}.gombsor>.g{flex:1;min-width:0}.gombsor small{display:block;font-weight:400;font-size:11px;opacity:.8}
 .betuk{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.betuk .g{padding:8px 0}
 .kod{font:800 52px/1.2 monospace;letter-spacing:.25em;padding-left:.25em;color:#ffd98a;text-shadow:0 3px 6px #000}
 @container arena (orientation:portrait){#koz{flex-wrap:wrap}#info{position:absolute;right:6px;top:100%;width:min(62%,240px);margin:0}}
@@ -664,7 +665,7 @@ p{max-width:520px;margin:0 auto 8px}
       return `<button class="g ell" data-a="harc" data-i="${i}" ${nyitva && n === KARTYA.szabaly.pakli ? '' : 'disabled'}>${rajz(e.kep)}<span>${e.nev}<small>${mi}</small></span></button>`;
     }).join('');
     kep.innerHTML = fej('🃏 Aréna', 'kilep', '<button class="g" data-a="sugo">?</button>') +
-      `<div class="gorget"><div class="lista">${d.var ? '<button class="g f" data-a="sorsol">🎁 Új lap vár rád – válassz!</button>' : ''}<button class="g f" data-a="gyujtemeny">📚 Gyűjtemény és pakli (${n}/${KARTYA.szabaly.pakli})</button>${diak ? '' : `<button class="g f" data-a="felszereles">🛡️ Felszerelés (${Object.keys(valasztott(d)).length}/3)</button>`}${diak ? '' : `<button class="g f" data-a="parbaj">⚔️ Párbaj egymás ellen${jatszmak().some(p => !p.rejtve) ? ' (vannak játszmáid)' : ''}</button>`}${n === KARTYA.szabaly.pakli ? '' : '<p>A harchoz állíts össze egy teljes paklit.</p>'}${sorok}${kihSorok(d, n)}</div></div>`;
+      `<div class="gorget"><div class="lista">${d.var ? '<button class="g f" data-a="sorsol">🎁 Új lap vár rád – válassz!</button>' : ''}<div class="gombsor">${diak ? '' : `<button class="g f" data-a="parbaj">⚔️ Párbaj egymás ellen${jatszmak().some(p => !p.rejtve) ? '<small>vannak játszmáid</small>' : ''}</button>`}<button class="g f" data-a="gyujtemeny">📚 Pakli (${n}/${KARTYA.szabaly.pakli})</button>${diak ? '' : `<button class="g f" data-a="felszereles">🛡️ Felszerelés (${Object.keys(valasztott(d)).length}/3)</button>`}</div>${n === KARTYA.szabaly.pakli ? '' : '<p>A harchoz állíts össze egy teljes paklit.</p>'}${sorok}${kihSorok(d, n)}</div></div>`;
   }
   function sugo() {
     const t = document.createElement('div'); t.className = 'takaro';
@@ -1259,7 +1260,7 @@ ${navigator.share ? '<button class="g f" data-a="pb-megoszt">📤 Meghívó kül
     if (!KARTYA_TAR.valaszt(ki, id)) return;
     if (sorsKepernyo(i)) return;
     t.className = 'takaro sorsolas';
-    t.innerHTML = `<h2>A gyűjteményedbe került</h2><div class="sor">${lapHtml(id)}</div><p>A pakliba a Gyűjtemény oldalon teheted be.</p>` + (opt?.porget ? '<div class="sor"><button class="g f" data-a="kilep">Vissza a Shopba</button></div>' : tovabbGombok(i, true));
+    t.innerHTML = `<h2>A gyűjteményedbe került</h2><div class="sor">${lapHtml(id)}</div><p>A paklidba a „Pakli” gombnál teheted be.</p>` + (opt?.porget ? '<div class="sor"><button class="g f" data-a="kilep">Vissza a Shopba</button></div>' : tovabbGombok(i, true));
     const mozgo = mozgoKep(id); if (mozgo) t.querySelector('.mk').innerHTML = `<img src="${mozgo}" alt="">`;
   }
   // ---------- koppintások ----------
