@@ -18,9 +18,11 @@ const KARTYA = {
     this.keszletek.push(k);
     for (const l of k.lapok) {
       if (this.lapok[l.id]) throw new Error('Kétszer szereplő lapazonosító: ' + l.id);
-      this.lapok[l.id] = { kulcs: [], hatas: [], ...l, keszlet: k.id, tipus: l.t === undefined ? 'varazslat' : 'egyseg', gyujtheto: k.gyujtheto !== false && l.gyujtheto !== false };
+      this.lapok[l.id] = { kulcs: [], hatas: [], ...l, keszlet: k.id, tipus: l.t === undefined ? 'varazslat' : 'egyseg', gyujtheto: k.gyujtheto !== false && l.gyujtheto !== false, oktato: !!k.oktato };
     }
   },
+  // gyűjtheti-e ez a játékos: a klinikai lapok csak az oktatóknak járnak
+  jar(l, ki) { return l.gyujtheto && !(l.oktato && typeof TEST_STUDENT === 'string' && ki === TEST_STUDENT); },
   // ebből a lapból legfeljebb ennyi lehet a gyűjteményben és a pakliban
   maxPeldany(id) { return this.lapok[id]?.ritkasag === 'legendas' ? 1 : 2; },
 };
@@ -83,6 +85,21 @@ KARTYA.kiegeszito({ id: 'korok', nev: 'Kórokozók', gyujtheto: false, lapok: [
   { id: 'infiltracio', nev: 'Csontvelő-infiltráció', ar: 5, t: 3, e: 8, kep: 'e_infiltracio', kulcs: ['vedo'], szoveg: 'Védő: amíg él, a hős nem támadható.' },
   { id: 'hsm', nev: 'Hepatosplenomegalia', ar: 4, t: 4, e: 4, kep: 'e_hsm', hatas: [{ mikor: 'halal', mit: 'idez', mitIdez: 'klon' }], szoveg: 'Halálakor egy klónt hagy maga után.' },
   { id: 'hiperleuk', nev: 'Hiperleukocitózis', ar: 5, kep: 'e_hiperleuk', hatas: [{ mikor: 'kijatszas', mit: 'idez', mitIdez: 'blast', mennyi: 2 }], szoveg: 'Megidéz két Blasztot.' },
+] });
+
+// klinikai kiegészítő: csak az oktatók gyűjthetik (oktato)
+KARTYA.kiegeszito({ id: 'klinika', nev: 'Klinikai kiegészítő', oktato: true, lapok: [
+  { id: 'antibiotikum', nev: 'Empirikus antibiotikum', ar: 2, ritkasag: 'alap', kep: 'k_antibiotikum', cel: 'ellenseg', hatas: [{ mikor: 'kijatszas', mit: 'sebez', kire: 'cel', mennyi: 3 }], szoveg: '3 sebzés egy ellenfélnek.' },
+  { id: 'rezidens', nev: 'Rezidens', ar: 2, t: 2, e: 2, ritkasag: 'alap', kep: 'k_rezidens', hatas: [{ mikor: 'kijatszas', mit: 'huz', mennyi: 1 }], szoveg: 'Kijátszáskor húzol 1 lapot.' },
+  { id: 'veratomlesztes', nev: 'Vérátömlesztés', ar: 3, ritkasag: 'alap', kep: 'k_veratomlesztes', cel: 'barat', hatas: [{ mikor: 'kijatszas', mit: 'gyogyit', kire: 'cel', mennyi: 8 }], szoveg: '+8 életerő a hősödnek vagy egy egységednek.' },
+  { id: 'metotrexat', nev: 'Metotrexát', ar: 3, ritkasag: 'ritka', kep: 'k_metotrexat', hatas: [{ mikor: 'kijatszas', mit: 'sebez', kire: 'ellenseg-egysegek', mennyi: 2 }], szoveg: '2 sebzés minden ellenséges egységnek.' },
+  { id: 'gcsf', nev: 'G-CSF', ar: 3, ritkasag: 'ritka', kep: 'k_gcsf', hatas: [{ mikor: 'kijatszas', mit: 'idez', mitIdez: 'granulocita', mennyi: 2 }], szoveg: 'Megidéz két Granulocitát (2/2).' },
+  { id: 'granulocita', nev: 'Granulocita', ar: 2, t: 2, e: 2, ritkasag: 'alap', kep: 'k_granulocita', gyujtheto: false, szoveg: 'A G-CSF segédje.' },
+  { id: 'ugyeletes', nev: 'Ügyeletes orvos', ar: 4, t: 4, e: 4, ritkasag: 'ritka', kep: 'k_ugyeletes', kulcs: ['roham'], szoveg: 'Azonnal támadhat.' },
+  { id: 'intenziv', nev: 'Intenzív osztály', ar: 5, t: 3, e: 9, ritkasag: 'epikus', kep: 'k_intenziv', kulcs: ['vedo'], szoveg: 'Védő: amíg él, a hősöd nem támadható.' },
+  { id: 'kemoterapia', nev: 'Kemoterápia', ar: 7, ritkasag: 'epikus', kep: 'k_kemoterapia', hatas: [{ mikor: 'kijatszas', mit: 'sebez', kire: 'ellenfelek', mennyi: 4 }], szoveg: '4 sebzés minden ellenfélnek.' },
+  { id: 'cart', nev: 'CAR-T sejt', ar: 7, t: 6, e: 6, ritkasag: 'legendas', kep: 'k_cart', kulcs: ['ujjaszuletes'], szoveg: 'Egyszer feltámad 2 élettel.' },
+  { id: 'professzor', nev: 'Professzor', ar: 7, t: 4, e: 5, ritkasag: 'legendas', kep: 'k_professzor', hatas: [{ mikor: 'kijatszas', mit: 'erosit', kire: 'sajat-egysegek', mennyi: 2 }], szoveg: 'Kijátszáskor minden saját egységed +2/+2-t kap.' },
 ] });
 
 // a gép ellenfelei, nehézségi sorrendben; a pakli: { lap-id: darab }

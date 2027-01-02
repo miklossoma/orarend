@@ -732,7 +732,7 @@ async function openCardSpin(who, onBuy) {
   KARTYA_TAR.osszevet(who);
   const state = KARTYA_TAR.betolt(who);
   if (state.var) return openCardArena(who, { porget: true });   // már kifizetett vagy megnyert, még ki nem választott lap
-  const missing = Object.values(KARTYA.lapok).filter(l => l.gyujtheto && (state.gy[l.id] || 0) < KARTYA.maxPeldany(l.id)).length;
+  const missing = Object.values(KARTYA.lapok).filter(l => KARTYA.jar(l, who) && (state.gy[l.id] || 0) < KARTYA.maxPeldany(l.id)).length;
   const d = el('dialog', 'herosheet ask'), row = el('div', 'askrow'), poor = balance(who) < CARD_PRICE;
   d.style.borderImageSource = `url(${walletFrame()})`;
   const take = pixelButton('pix ok', 'Pörgetés', () => {

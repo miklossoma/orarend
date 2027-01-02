@@ -19,7 +19,7 @@ const KARTYA_TAR = (() => {
     const d = betolt(ki), suly = { alap: 6, ritka: 3, epikus: 1.5, legendas: .7 };
     if (!d.var) return [];
     if (d.var.lapok?.length && d.var.lapok.every(id => hianyzik(d, KARTYA.lapok[id]))) return d.var.lapok;
-    const hiany = Object.values(KARTYA.lapok).filter(l => hianyzik(d, l)), harom = [];
+    const hiany = Object.values(KARTYA.lapok).filter(l => hianyzik(d, l) && KARTYA.jar(l, ki)), harom = [];
     while (harom.length < 3 && hiany.length) {
       let r = Math.random() * hiany.reduce((a, l) => a + (suly[l.ritkasag] || 1), 0);
       let i = hiany.findIndex(l => (r -= suly[l.ritkasag] || 1) <= 0); if (i < 0) i = 0;
@@ -338,7 +338,7 @@ p{max-width:520px;margin:0 auto 8px}
     jatekSzam++; A = null; foglalt = false; hatter('ej');
     const d = KARTYA_TAR.betolt(ki), gorg = $('.gorget')?.scrollTop, itt = !!$('.bolt');
     let hiany = 0;
-    const csoport = KARTYA.keszletek.filter(k => k.gyujtheto !== false).map(k => {
+    const csoport = KARTYA.keszletek.filter(k => k.gyujtheto !== false && !(k.oktato && diak)).map(k => {
       const lapok = k.lapok.map(l => KARTYA.lapok[l.id]).filter(l => l.gyujtheto).sort((a, b) => a.ar - b.ar);
       const van = lapok.reduce((s, l) => s + Math.min(d.gy[l.id] || 0, KARTYA.maxPeldany(l.id)), 0), ossz = lapok.reduce((s, l) => s + KARTYA.maxPeldany(l.id), 0);
       hiany += ossz - van;
@@ -396,7 +396,7 @@ p{max-width:520px;margin:0 auto 8px}
   function gyujtemeny() {
     hatter('ej');
     const d = KARTYA_TAR.betolt(ki), n = KARTYA_TAR.db(d.pakli), gorg = $('.gorget')?.scrollTop, itt = !!$('.racs');
-    const csoport = KARTYA.keszletek.filter(k => k.gyujtheto !== false).map(k => {
+    const csoport = KARTYA.keszletek.filter(k => k.gyujtheto !== false && !(k.oktato && diak)).map(k => {
       const lapok = k.lapok.map(l => KARTYA.lapok[l.id]).filter(l => l.gyujtheto).sort((a, b) => a.ar - b.ar);
       const van = lapok.reduce((s, l) => s + Math.min(d.gy[l.id] || 0, KARTYA.maxPeldany(l.id)), 0), ossz = lapok.reduce((s, l) => s + KARTYA.maxPeldany(l.id), 0);
       return `<h3>${k.nev} – ${van}/${ossz} lap összegyűjtve</h3><div class="racs">` + lapok.map(l => {
@@ -600,7 +600,7 @@ p{max-width:520px;margin:0 auto 8px}
       harom.map(() => '<div class="rekesz"><div class="elol"></div><div class="hatul"><div class="hatlap"></div></div></div>').join('') + '</div>' +
       `<button class="g f" data-a="elvisz" disabled>Ezt viszem</button>${hatra > 1 ? `<small>Még ${hatra} lapot választhatsz</small>` : ''}`;
     kep.append(t);
-    const rekeszek = [...t.querySelectorAll('.rekesz')], mind = Object.values(KARTYA.lapok).filter(l => l.gyujtheto);
+    const rekeszek = [...t.querySelectorAll('.rekesz')], mind = Object.values(KARTYA.lapok).filter(l => KARTYA.jar(l, ki));
     const nyugodt = matchMedia('(prefers-reduced-motion:reduce)').matches;
     // a lap a saját tengelye körül forog; amíg a hátlapja látszik, az előlapja észrevétlenül cserélődik
     const mutat = (r, id) => { r.querySelector('.elol').innerHTML = lapHtml(id, null, '', `data-a="valaszt" data-id="${id}"`); };
