@@ -1599,6 +1599,46 @@ async function pushSync() {
   if (!pushConf || !pushSaved() || !teacher || !pushSupported() || Notification.permission !== 'granted') return;
   try { await pushRegister(); } catch {}
 }
+// Párbaj-értesítés: ha az ellenfél átadta a kört. A szkript a szobakódot és az eszközazonosítót tárolja, nevet nem.
+const DUEL_PUSH = 'orarend.parbaj.ertesit';
+async function duelCall(a, more) {
+  if (pushConf === undefined) await loadPushConf();
+  if (!pushConf || !teacher) throw new Error('nincs beállítva');
+  tcfg ||= await loadTeacherConfig(store.get(TPW));
+  await pushCall(a, more);
+}
+const parbajPush = {
+  lehet: () => !!teacher && pushSupported() && Notification.permission !== 'denied',
+  be: () => store.get(DUEL_PUSH) === '1' && pushSupported() && Notification.permission === 'granted',
+  async bekapcsol() {
+    if (await Notification.requestPermission() !== 'granted') return 'Az értesítés nincs engedélyezve. A telefon beállításaiban kapcsolhatod be.';
+    if (pushConf === undefined) await loadPushConf();
+    if (!pushConf) return 'Az értesítés még nincs beállítva a szervezői oldalon.';
+    try { await duelCall('parbaj-proba', { token: await pushToken() }); }
+    catch (err) { return err.message === 'ismeretlen kérés' || err.message === 'ismeretlen eszköz' ? 'Az értesítő szkript még a régi változat, frissíteni kell.' : `Nem sikerült bekapcsolni (${err.message}).`; }
+    store.set(DUEL_PUSH, '1');
+    return '';
+  },
+  async kikapcsol() { store.set(DUEL_PUSH, ''); return 'Kikapcsolva.'; },
+  async regisztral(kod, ki) { if (this.be()) await duelCall('parbaj-fel', { kod, ki, token: await pushToken() }); },
+  async kesz(kod, ki) { await duelCall('parbaj-kesz', { kod, ki }); },
+  async szol(kod, ki, mit, ora) { await duelCall('parbaj-szol', { kod, ki, mit, ora }); },
+};
+// meghívó link vagy értesítésre koppintás: az aréna a párbajnál nyílik meg
+const DUEL_LINK = /^#parbaj=([A-Z]{6})$/;
+function openDuel(kod) {
+  if (!teacher) return alert(`Párbaj-meghívás, kód: ${kod}\n\nHa az appot a Főképernyőről használod, ott nyisd meg: Aréna → Párbaj, és írd be a kódot. Itt pedig előbb oktatóként kell bejelentkezni, majd újra megnyitni a linket.`);
+  document.querySelectorAll('dialog.cards').forEach(d => d.close());
+  setTimeout(() => openCardArena(teacher.name, { parbaj: kod }), 50);
+}
+function duelLink() {
+  const kod = location.hash.match(DUEL_LINK)?.[1];
+  if (!kod) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  openDuel(kod);
+}
+addEventListener('hashchange', duelLink);
+navigator.serviceWorker?.addEventListener('message', e => { if (/^[A-Z]{6}$/.test(e.data?.parbaj || '')) openDuel(e.data.parbaj); });
 // a Beállítások fül tartalma
 function drawPush() {
   if (!pushBox.isConnected) return;
@@ -1695,6 +1735,7 @@ async function mailLink() {
   resumeScan();
   if (!teacher) refreshAccept().then(list => { if (list) render(); });
   mailLink();
+  duelLink();
   document.addEventListener('visibilitychange', () => { if (document.hidden) return; tickDuty(); load().then(render).then(showPopup).catch(() => {}); });
   setInterval(tickDuty, 30000);
   // nyitva hagyott appban 3 percenként megnézi, jött-e új üzenet

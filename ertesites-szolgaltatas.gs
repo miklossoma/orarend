@@ -11,7 +11,8 @@ const ZONE = 'Europe/Budapest';
 
 // EZT FUTTASD LE EGYSZER a szerkesztőben: engedélyt kér, beállítja a reggeli időzítést, és ellenőrzi a táblázatokat.
 function beallitas() {
-  ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === 'reggel') ScriptApp.deleteTrigger(t); });
+  ScriptApp.getProjectTriggers().forEach(t => { if (['reggel', 'parbajEmlekezteto'].indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('parbajEmlekezteto').timeBased().everyMinutes(10).create();
   ScriptApp.newTrigger('reggel').timeBased().atHour(7).nearMinute(0).everyDays(1).inTimezone(ZONE).create();
   book2_();
   console.log('Firebase projekt: ' + account_().project_id);
@@ -110,10 +111,10 @@ function token_() {
 }
 
 // egy értesítés elküldése; hiba esetén a Firebase válaszát adja vissza
-function push_(token, s) {
+function push_(token, s, extra) {
   const res = UrlFetchApp.fetch('https://fcm.googleapis.com/v1/projects/' + account_().project_id + '/messages:send', {
     method: 'post', muteHttpExceptions: true, contentType: 'application/json', headers: { Authorization: 'Bearer ' + token_() },
-    payload: JSON.stringify({ message: { token, data: { title: s.title, body: s.body }, webpush: { headers: { Urgency: 'high', TTL: '43200' } } } }),
+    payload: JSON.stringify({ message: { token, data: Object.assign({ title: s.title, body: s.body }, extra || {}), webpush: { headers: { Urgency: 'high', TTL: '43200' } } } }),
   });
   const status = res.getResponseCode(), text = res.getContentText();
   return { ok: status === 200, gone: status === 404 || /UNREGISTERED|not a valid FCM registration token/i.test(text),
@@ -136,6 +137,94 @@ function reggel() {
   if (day.failed.length) throw new Error('Nem olvasható: ' + day.failed.join(', '));   // erről a Google e-mailt küld
 }
 
+// ---------- kártyapárbaj: „te jössz” értesítés ----------
+// Szobánként a két eszközazonosító a szkript tulajdonságai között, név nélkül; a játszma végén törlődik (a szobakód 30 napig marad meg jelzőnek).
+const ROOM = /^[A-Z]{6}$/;
+const DUEL_TEXT = {
+  belepett: ['Elfogadták a meghívásodat', 'A kártyapárbaj elindult.'],
+  jossz: ['Te jössz a kártyapárbajban', 'Az ellenfeled lépett.'],
+  vege: ['Véget ért a kártyapárbaj', 'Nyisd meg az eredményért.'],
+};
+function duel_(q) {
+  if (q.a === 'parbaj-proba') return TOKEN.test(q.token || '') ? { ok: true } : { ok: false, error: 'ismeretlen eszköz' };
+  if (!ROOM.test(q.kod || '') || (q.ki !== 'h' && q.ki !== 'v')) return { ok: false, error: 'hibás kérés' };
+  const props = PropertiesService.getScriptProperties(), name = 'pb_' + q.kod, room = JSON.parse(props.getProperty(name) || '{}');
+  if (q.a === 'parbaj-kesz') {
+    props.setProperty(name, JSON.stringify({ kesz: 1, t: room.t || Date.now(), h: room.h, v: room.v }));
+    return { ok: true };
+  }
+  if (q.a === 'parbaj-fel') {
+    if (!TOKEN.test(q.token || '')) return { ok: false, error: 'ismeretlen eszköz' };
+    const all = props.getProperties(), old = Date.now() - 30 * 864e5;
+    Object.keys(all).forEach(k => { if (k.indexOf('pb_') === 0 && JSON.parse(all[k]).t < old) props.deleteProperty(k); });
+    if (room.kesz) return { ok: true };   // lezárt játszmához nem jegyzünk be újra
+    room[q.ki] = q.token; room.t = Date.now();
+    props.setProperty(name, JSON.stringify(room));
+    return { ok: true };
+  }
+  if (q.a === 'parbaj-szol') {
+    const text = DUEL_TEXT[q.mit], token = room[q.ki === 'h' ? 'v' : 'h'];
+    if (!text) return { ok: false, error: 'hibás kérés' };
+    if (token) {
+      const limit = q.mit !== 'vege' && Number(q.ora) > 0 ? ' ' + Math.round(Number(q.ora)) + ' órád van lépni.' : '';
+      const sent = push_(token, { title: text[0], body: text[1] + (q.mit === 'jossz' ? limit : '') + ' (' + q.kod + ')' }, { parbaj: q.kod });
+      if (!sent.ok && !sent.gone) console.error('párbaj: ' + sent.error);
+    }
+    if (q.mit === 'vege') props.setProperty(name, JSON.stringify({ kesz: 1, t: room.t || Date.now() }));
+    return { ok: true };
+  }
+  return { ok: false, error: 'ismeretlen kérés' };
+}
+
+// 10 percenként fut: aki soron van egy levelező játszmában, a határidő előtt kb. 1 órával emlékeztetőt kap
+const REMIND_MS = 65 * 60000;
+function room_(kod) {
+  const project = account_().project_id;
+  const urls = ['https://' + project + '-default-rtdb.europe-west1.firebasedatabase.app', 'https://' + project + '-default-rtdb.firebaseio.com'];
+  for (let i = 0; i < urls.length; i++) {
+    const res = UrlFetchApp.fetch(urls[i] + '/szobak/' + kod + '.json', { muteHttpExceptions: true });
+    if (res.getResponseCode() === 200) return { data: JSON.parse(res.getContentText()) };
+  }
+  return null;   // most nem olvasható: legközelebb újra
+}
+// kinek a köre tart, és mikor kezdődött (a körök a „Kör vége” lépésnél váltanak); null, ha nincs mire emlékeztetni
+function turn_(room) {
+  if (!room.host || !room.vendeg || room.felad) return null;
+  const host = JSON.parse(room.host), limit = (host.o || 0) * 3600000, time = room.ido || {}, moves = room.lepesek || {};
+  if (!limit || !time.v) return null;
+  let key = 'v', side = 0;
+  for (let n = 0; moves['l' + n]; n++) {
+    if (time['l' + n] - time[key] > limit) return null;   // már lejárt
+    if (JSON.parse(moves['l' + n]).l === 'vege') { side = 1 - side; key = 'l' + n; }
+  }
+  return { key, who: side === (host.mag & 1) ? 'h' : 'v', end: time[key] + limit };
+}
+function parbajEmlekezteto() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const props = PropertiesService.getScriptProperties(), all = props.getProperties();
+    Object.keys(all).filter(k => k.indexOf('pb_') === 0).forEach(name => {
+      try {
+        const entry = JSON.parse(all[name]);
+        if (entry.kesz) return;
+        const kod = name.slice(3), found = room_(kod);
+        if (!found) return;
+        if (!found.data) return props.deleteProperty(name);
+        const turn = turn_(found.data);
+        if (!turn || entry.szolt === turn.key || !entry[turn.who]) return;
+        const left = turn.end - Date.now();
+        if (left <= 0 || left > REMIND_MS) return;
+        const sent = push_(entry[turn.who], { title: 'Hamarosan lejár az időd', body: 'Körülbelül ' + Math.max(1, Math.round(left / 60000)) + ' perced van lépni a kártyapárbajban. (' + kod + ')' }, { parbaj: kod });
+        if (sent.ok || sent.gone) { entry.szolt = turn.key; props.setProperty(name, JSON.stringify(entry)); }
+        else console.error('párbaj: ' + sent.error);
+      } catch (err) { console.error(name + ': ' + err); }
+    });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function reply_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function doGet() { return reply_({ ok: true, service: 'ertesites' }); }
 
@@ -146,6 +235,7 @@ function doPost(e) {
     if (q.a === 'conf') return reply_({ ok: true, project: account_().project_id });
     if (q.key !== KEY) return reply_({ ok: false, error: 'nincs jogosultság' });
     lock.waitLock(20000);
+    if (String(q.a).indexOf('parbaj-') === 0) return reply_(duel_(q));
     if (!TOKEN.test(q.token || '')) return reply_({ ok: false, error: 'ismeretlen eszköz' });
     const sheet = book2_(), i = subs_(sheet).findIndex(r => r[1] === q.token);
     if (q.a === 'unsub') {

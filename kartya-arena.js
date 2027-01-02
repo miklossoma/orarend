@@ -124,7 +124,20 @@ const PARBAJ = (() => {
     nyit();
     return () => { vege = true; forras?.close(); clearInterval(orzo); document.removeEventListener('visibilitychange', ebred); };
   }
-  const ujKod = () => Array.from({ length: 4 }, () => BETUK[Math.random() * BETUK.length | 0]).join('');
+  const HOSSZ = 6;
+  const ujKod = () => Array.from(crypto.getRandomValues(new Uint32Array(HOSSZ)), n => BETUK[n % BETUK.length]).join('');
+  // egy érték a szerver órájának időbélyegével együtt, egyszerre (host, vendeg vagy egy lépés)
+  async function tesz(kod, mezo, kulcs, ertek) {
+    const r = await fetch(await ut(kod), { method: 'PATCH', body: JSON.stringify({ [mezo]: ertek, ['ido/' + kulcs]: { '.sv': 'timestamp' } }) });
+    if (r.ok) return true;
+    if (r.status === 401 || r.status === 403) return await olvas(kod + '/' + mezo) === ertek;
+    throw new Error('Az adatbázis nem válaszol.');
+  }
+  // 30 napnál régebbi szoba törlése (a szabályok korábban nem engedik)
+  const torol = async kod => (await fetch(await ut(kod), { method: 'DELETE' })).ok;
+  const RAHAGY = 120000;   // ennyi türelmet adunk a határidőn túl, mert a készülékek órája eltérhet
+  // lejárt-e a kör: 'kezdet' óta 'ora' órán belül kellett lépni
+  const lejart = (kezdet, mikor, ora) => !!(ora && kezdet && mikor - kezdet > ora * 3600e3);
   // a két készüléken azonos lapoknak és szabályoknak kell lenniük
   function verzio() {
     const s = JSON.stringify([1, KARTYA.szabaly, Object.entries(KARTYA.lapok).map(([id, l]) => [id, l.tipus, l.ar, l.t, l.e, l.kulcs, l.hatas, l.cel]),
@@ -135,7 +148,7 @@ const PARBAJ = (() => {
   // a lépés a másik játékos szemszögéből: a két hős helyet cserél
   const tukor = m => m.cel?.hos !== undefined ? { ...m, cel: { hos: 1 - m.cel.hos } } : m;
   function tukorAllas(a) { a.j.reverse(); a.soron = 1 - a.soron; if (a.gyoztes === 0 || a.gyoztes === 1) a.gyoztes = 1 - a.gyoztes; return a; }
-  return { BETUK, olvas, ir, figyel, ujKod, verzio, tukor, tukorAllas };
+  return { BETUK, HOSSZ, RAHAGY, olvas, ir, tesz, torol, lejart, figyel, ujKod, verzio, tukor, tukorAllas };
 })();
 
 function kartyaArena(helyE, ki, kilep, opt) {
@@ -330,7 +343,10 @@ p{max-width:520px;margin:0 auto 8px}
 @media (prefers-reduced-motion:reduce){#info.uj{animation:none}}
 /* előtér vége */
 .parbaj{align-items:stretch;text-align:center}.parbaj p{margin:0 auto}
-.kodbe{display:flex;gap:8px;justify-content:center}.kodbe span{width:46px;height:52px;border-radius:10px;border:2px solid #c9a44c;background:#0b0816;font:800 30px/48px monospace;text-align:center}
+.kodbe{display:flex;gap:8px;justify-content:center}.kodbe span{width:42px;height:52px;border-radius:10px;border:2px solid #c9a44c;background:#0b0816;font:800 30px/48px monospace;text-align:center}
+.jatszma{display:flex;gap:6px}.jatszma>.f{flex:1;display:flex;gap:10px;align-items:center;justify-content:space-between;text-align:right}.jatszma b{font:800 18px monospace;letter-spacing:.1em}.jatszma small{font-weight:400}
+.valaszto{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}.valaszto small,.parbaj .valaszto small{display:block;font-weight:400;font-size:11px;opacity:.8}
+.qr{width:min(220px,70%);margin:0 auto;display:block;background:#fff;border-radius:8px;image-rendering:pixelated}.qr[hidden]{display:none}.jelzes{word-break:break-word}
 .betuk{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.betuk .g{padding:8px 0}
 .kod{font:800 52px/1.2 monospace;letter-spacing:.25em;padding-left:.25em;color:#ffd98a;text-shadow:0 3px 6px #000}
 @container arena (orientation:portrait){#koz{flex-wrap:wrap}#info{position:absolute;right:6px;top:100%;width:min(62%,240px);margin:0}}
@@ -626,6 +642,12 @@ p{max-width:520px;margin:0 auto 8px}
 
   // ---------- menü ----------
   function menu() {
+    if (meghivas) {
+      const kod = meghivas; meghivas = '';
+      if (jatszmak().some(p => p.kod === kod)) return parbajCsatlakozik(kod);
+      beirt = kod.slice(0, PARBAJ.HOSSZ);
+      return parbajMenu('Meghívást kaptál. A kód be van írva, koppints lent a „Belépek” gombra.');
+    }
     if (opt?.bolt) return bolt();
     if (opt?.porget) {   // az oktatói Shop polcáról: csak a sorsolás
       hatter('ej'); kep.innerHTML = fej('🎁 Pörgetés', 'kilep');
@@ -642,7 +664,7 @@ p{max-width:520px;margin:0 auto 8px}
       return `<button class="g ell" data-a="harc" data-i="${i}" ${nyitva && n === KARTYA.szabaly.pakli ? '' : 'disabled'}>${rajz(e.kep)}<span>${e.nev}<small>${mi}</small></span></button>`;
     }).join('');
     kep.innerHTML = fej('🃏 Aréna', 'kilep', '<button class="g" data-a="sugo">?</button>') +
-      `<div class="gorget"><div class="lista">${d.var ? '<button class="g f" data-a="sorsol">🎁 Új lap vár rád – válassz!</button>' : ''}<button class="g f" data-a="gyujtemeny">📚 Gyűjtemény és pakli (${n}/${KARTYA.szabaly.pakli})</button>${diak ? '' : `<button class="g f" data-a="felszereles">🛡️ Felszerelés (${Object.keys(valasztott(d)).length}/3)</button>`}${diak ? '' : `<button class="g f" data-a="parbaj">⚔️ Párbaj egymás ellen${mentettParbaj() ? ' (van megkezdett)' : ''}</button>`}${n === KARTYA.szabaly.pakli ? '' : '<p>A harchoz állíts össze egy teljes paklit.</p>'}${sorok}${kihSorok(d, n)}</div></div>`;
+      `<div class="gorget"><div class="lista">${d.var ? '<button class="g f" data-a="sorsol">🎁 Új lap vár rád – válassz!</button>' : ''}<button class="g f" data-a="gyujtemeny">📚 Gyűjtemény és pakli (${n}/${KARTYA.szabaly.pakli})</button>${diak ? '' : `<button class="g f" data-a="felszereles">🛡️ Felszerelés (${Object.keys(valasztott(d)).length}/3)</button>`}${diak ? '' : `<button class="g f" data-a="parbaj">⚔️ Párbaj egymás ellen${jatszmak().some(p => !p.rejtve) ? ' (vannak játszmáid)' : ''}</button>`}${n === KARTYA.szabaly.pakli ? '' : '<p>A harchoz állíts össze egy teljes paklit.</p>'}${sorok}${kihSorok(d, n)}</div></div>`;
   }
   function sugo() {
     const t = document.createElement('div'); t.className = 'takaro';
@@ -683,30 +705,75 @@ ${diak ? '' : '<p>Felszerelés: a Shopban vett tárgyakból helyenként egyet vi
   }
   // ---------- párbaj egy másik játékos ellen ----------
   // A saját hős mindig a 0. helyen látszik; a vendég oldalán ehhez az állást és a lépéseket tükrözzük.
-  const PARBAJ_KULCS = 'orarend.parbaj';
-  let duel = null;   // { kod, en: 'h'|'v', tukros, n: eddigi lépések, szoba, stop, dolgozik, vege }
-  const mentettParbaj = () => { try { const p = JSON.parse(localStorage.getItem(PARBAJ_KULCS)); return p?.ki === ki && Date.now() - p.t < 12 * 3600e3 ? p : null; } catch { return null; } };
-  const parbajMent = p => { try { p ? localStorage.setItem(PARBAJ_KULCS, JSON.stringify({ ...p, ki, t: Date.now() })) : localStorage.removeItem(PARBAJ_KULCS); } catch {} };
-  function parbajZar() { duel?.stop?.(); duel = null; }
-  let parbajFelsz = true, beirt = '';
-  const kodMezo = () => Array.from({ length: 4 }, (_, i) => `<span>${beirt[i] || ''}</span>`).join('');
+  const PARBAJ_KULCS = 'orarend.parbajok';
+  let duel = null;   // { kod, en: 'h'|'v', tukros, n: eddigi lépések, fordulo: a mostani kör kezdetét jelző időbélyeg kulcsa, ora: határidő, szoba, stop }
+  const HATAROK = [[0, 'Élő játék', 'mindketten most játszotok'], [12, 'Levelező – 12 óra', 'körönként'], [24, 'Levelező – 1 nap', 'körönként'], [72, 'Levelező – 3 nap', 'körönként']];
+  const NAP = 864e5;
+  // a saját játszmáim ezen a készüléken
+  const osszesJatszma = () => { try { const l = JSON.parse(localStorage.getItem(PARBAJ_KULCS)); return Array.isArray(l) ? l : []; } catch { return []; } };
+  const jatszmak = () => osszesJatszma().filter(p => p.ki === ki);
+  const jatszmaMent = (kod, adat) => {
+    const l = osszesJatszma(), i = l.findIndex(p => p.ki === ki && p.kod === kod);
+    if (!adat) { if (i >= 0) l.splice(i, 1); } else if (i >= 0) Object.assign(l[i], adat); else l.unshift({ kod, ki, t: Date.now(), ...adat });
+    try { localStorage.setItem(PARBAJ_KULCS, JSON.stringify(l)); } catch {}
+  };
+  function parbajZar() { duel?.stop?.(); clearInterval(duel?.ora_); duel = null; }
+  let parbajFelsz = true, parbajOra = 24, beirt = '', meghivas = opt?.parbaj || '';
+  const kodMezo = () => Array.from({ length: PARBAJ.HOSSZ }, (_, i) => `<span>${beirt[i] || ''}</span>`).join('');
   // saját betűgombok: az elforgatott arénában a telefon billentyűzete félreállna
-  function betu(b) { beirt = b ? (beirt + b).slice(0, 4) : beirt.slice(0, -1); $('.kodbe').innerHTML = kodMezo(); }
+  function betu(b) { beirt = b ? (beirt + b).slice(0, PARBAJ.HOSSZ) : beirt.slice(0, -1); $('.kodbe').innerHTML = kodMezo(); }
+  const hatraSzoveg = ms => ms <= 0 ? 'lejárt' : ms >= 2 * NAP ? `${Math.floor(ms / NAP)} nap` : ms >= 3600e3 ? `${Math.floor(ms / 3600e3)} óra ${Math.floor(ms / 60000) % 60} perc` : `${Math.max(1, Math.floor(ms / 60000))} perc`;
+  const ertesit = () => typeof parbajPush === 'object' ? parbajPush : null;
+  let ertesitUzenet = '';
+  const ertesitSor = () => {
+    const p = ertesit(); if (!p) return '';
+    return (p.be() ? '<p>🔔 Értesítést kapsz, ha te jössz, és a levelező játékban kb. 1 órával a határidő előtt.</p><button class="g" data-a="pb-ertesit-ki">Értesítés kikapcsolása</button>'
+      : p.lehet() ? '<button class="g f" data-a="pb-ertesit">🔔 Szólj, ha én jövök</button>'
+      : '<p>Értesítés ebben a böngészőben nem kérhető. iPhone-on a Főképernyőre tett appból lehet.</p>') + (ertesitUzenet ? `<p role="status">${ertesitUzenet}</p>` : '');
+  };
   function parbajMenu(uzen = '') {
     parbajZar(); jatekSzam++; A = null; foglalt = false; hatter('ej');
-    const regi = mentettParbaj(), d = KARTYA_TAR.betolt(ki), teli = KARTYA_TAR.db(d.pakli) === KARTYA.szabaly.pakli;
+    const d = KARTYA_TAR.betolt(ki), teli = KARTYA_TAR.db(d.pakli) === KARTYA.szabaly.pakli, lista = jatszmak().filter(p => !p.rejtve);
     kep.innerHTML = fej('⚔️ Párbaj', 'menu') + `<div class="gorget"><div class="lista parbaj">
 <p>Ketten játszhattok, mindenki a saját telefonján, a saját paklijával. A párbajért nem jár lap és tallér.</p>
 ${uzen ? `<p role="alert"><b>${uzen}</b></p>` : ''}
-${regi ? `<button class="g f" data-a="pb-folytat">↻ Megkezdett párbaj folytatása (${regi.kod})</button>` : ''}
+${lista.length ? '<h3>Játszmáim</h3>' + lista.map(p => `<div class="jatszma"><button class="g f" data-a="pb-folytat" data-id="${p.kod}"><b>${p.kod}</b><small data-allapot="${p.kod}">…</small></button><button class="g" data-a="pb-rejt" data-id="${p.kod}" aria-label="Eltávolítás a listából" hidden>✕</button></div>`).join('') : ''}
+${ertesitSor()}
 ${teli ? '' : '<p>A párbajhoz állíts össze egy teljes paklit.</p>'}
-<h3>Szoba nyitása</h3>
+<h3>Meghívok valakit</h3>
+<div class="valaszto">${HATAROK.map(([o, nev, al]) => `<button class="g${parbajOra === o ? ' f' : ''}" data-a="pb-ora" data-id="${o}" aria-pressed="${parbajOra === o}">${nev}<small>${al}</small></button>`).join('')}</div>
 <button class="g" data-a="pb-felsz" aria-pressed="${parbajFelsz}">${parbajFelsz ? '🛡️ Felszereléssel' : '✋ Felszerelés nélkül'} – koppintásra vált</button>
 <button class="g f" data-a="pb-nyit" ${teli ? '' : 'disabled'}>Szobát nyitok</button>
-<h3>Belépés a másik szobájába</h3>
+<h3>Meghívtak</h3>
+${typeof atvScan === 'function' ? `<button class="g f" data-a="pb-qr" ${teli ? '' : 'disabled'}>📷 QR-kód beolvasása</button><p>vagy írd be a kódot:</p>` : ''}
 <div class="kodbe" role="status" aria-label="A beírt szobakód">${kodMezo()}</div>
 <div class="betuk">${[...PARBAJ.BETUK].map(b => `<button class="g" data-a="betu" data-id="${b}">${b}</button>`).join('')}<button class="g torol" data-a="betu-le" aria-label="Utolsó betű törlése">⌫</button></div>
 <button class="g f" data-a="pb-belep" ${teli ? '' : 'disabled'}>Belépek</button></div></div>`;
+    jatszmaAllapotok(lista);
+  }
+  // a lista feliratai: minden szobát lekérünk és végigszámolunk; a 30 napnál régebbieket töröljük
+  async function jatszmaAllapotok(lista) {
+    const sz = jatekSzam;
+    for (const p of lista) {
+      let szoba, szoveg = 'most nem érhető el', kesz = false, teJossz = false;
+      try {
+        szoba = await PARBAJ.olvas(p.kod);
+        if (Date.now() - p.t > 30 * NAP + 3600e3) { await PARBAJ.torol(p.kod); jatszmaMent(p.kod, null); szoveg = 'törölve (30 napnál régebbi)'; }
+        else if (!szoba?.host) { szoveg = 'már nem létezik'; kesz = true; }
+        else {
+          const x = allas(szoba, p.en);
+          kesz = !!x.vege || x.rossz;
+          if (x.rossz) szoveg = 'a lapok azóta változtak, nem folytatható';
+          else if (x.vege) szoveg = x.vege.elmarad ? 'visszavonva' : x.vege.gy === null ? 'döntetlen' : (x.vege.gy ? '🏆 győzelem' : 'vereség') + (x.vege.ok === 'ido' ? ' (lejárt az idő)' : x.vege.ok === 'feladas' ? ' (feladás)' : '');
+          else if (!x.A) szoveg = p.en === 'h' ? 'még nem lépett be senki' : 'csatlakozás…';
+          else { teJossz = x.A.soron === 0; szoveg = (teJossz ? '➡️ Te jössz' : 'Az ellenfél jön') + (x.ora && x.kezdet ? ` · ${hatraSzoveg(x.kezdet + x.ora * 3600e3 - Date.now())}` : ' · élő'); }
+        }
+      } catch {}
+      if (!el || sz !== jatekSzam) return;
+      const s = $(`[data-allapot="${p.kod}"]`); if (!s) continue;
+      s.textContent = szoveg; s.parentElement.classList.toggle('mehet', teJossz);
+      s.parentElement.nextElementSibling.hidden = !kesz;
+    }
   }
   const sajatCsomag = felszereles => {
     const d = KARTYA_TAR.betolt(ki);
@@ -718,6 +785,35 @@ ${teli ? '' : '<p>A párbajhoz állíts össze egy teljes paklit.</p>'}
     return p.every(([id, n]) => KARTYA.lapok[id]?.gyujtheto && n > 0 && n <= KARTYA.maxPeldany(id)) && p.reduce((a, [, n]) => a + n, 0) === KARTYA.szabaly.pakli &&
       Array.isArray(c.f) && c.f.every(id => FELSZ[id]) && new Set(c.f.map(id => FELSZ[id].hely)).size === c.f.length;
   }
+  // a szoba teljes állása az én szemszögemből (a saját hős a 0. helyen)
+  function allas(szoba, en) {
+    let h, v;
+    try { h = JSON.parse(szoba.host); v = szoba.vendeg ? JSON.parse(szoba.vendeg) : null; } catch { return { rossz: true }; }
+    const feladta = szoba.felad?.[en === 'h' ? 'v' : 'h'] ? true : szoba.felad?.[en] ? false : null;
+    if (!v) return { h, ora: h.o || 0, vege: feladta !== null ? { elmarad: true } : null };
+    if (h.v !== PARBAJ.verzio() || !jo(h) || !jo(v)) return { rossz: true };
+    // ki kezd: a sorsolt magon múlik; a 0. játékos kezd
+    const hostHely = h.mag & 1, paklik = [], felsz = [];
+    paklik[hostHely] = h.p; paklik[1 - hostHely] = v.p; felsz[hostHely] = h.f; felsz[1 - hostHely] = v.f;
+    const tukros = (en === 'h' ? hostHely : 1 - hostHely) === 1;
+    const A_ = MOTOR.uj({ paklik, mag: h.mag, felsz: felsz.map(l => l.map(id => FELSZ[id])) });
+    if (tukros) PARBAJ.tukorAllas(A_);
+    const x = { h, v, A: A_, tukros, ora: h.o || 0, n: 0, fordulo: 'v', vege: null };
+    for (let s; A_.gyoztes === null && (s = szoba.lepesek?.['l' + x.n]); x.n++) {
+      if (PARBAJ.lejart(szoba.ido?.[x.fordulo], szoba.ido?.['l' + x.n], x.ora)) { x.vege = { gy: A_.soron === 1, ok: 'ido' }; break; }
+      const ki_ = A_.soron;
+      let m; try { m = JSON.parse(s); } catch {}
+      if (!m || !MOTOR.lep(A_, tukros ? PARBAJ.tukor(m) : m)) return { rossz: true };
+      if (A_.soron !== ki_) x.fordulo = 'l' + x.n;
+    }
+    x.kezdet = szoba.ido?.[x.fordulo];
+    if (!x.vege) {
+      if (A_.gyoztes !== null) x.vege = { gy: A_.gyoztes === -1 ? null : A_.gyoztes === 0, ok: 'jatek' };
+      else if (feladta !== null) x.vege = { gy: feladta, ok: 'feladas' };
+      else if (PARBAJ.lejart(x.kezdet, Date.now() - PARBAJ.RAHAGY, x.ora)) x.vege = { gy: A_.soron === 1, ok: 'ido' };
+    }
+    return x;
+  }
   let pbDolgozik = false;
   async function pbMuvelet(f) {
     if (pbDolgozik) return;
@@ -727,75 +823,118 @@ ${teli ? '' : '<p>A párbajhoz állíts össze egy teljes paklit.</p>'}
     catch (e) { if (el && sz === jatekSzam) parbajMenu(e.message || 'Nem sikerült.'); }
     finally { pbDolgozik = false; }
   }
+  // értesítés: sosem akaszthatja meg a játékot
+  const ertesitoFel = (kod, en) => ertesit()?.regisztral(kod, en).catch(() => {});
+  const ertesitoSzol = (kod, en, mit, ora) => ertesit()?.szol(kod, en, mit, ora).catch(() => {});
   const pbNyit = () => pbMuvelet(async meg => {
-    const adat = JSON.stringify({ v: PARBAJ.verzio(), felsz: parbajFelsz, mag: Math.random() * 1e9 | 0, t: Date.now(), ...sajatCsomag(parbajFelsz) });
+    const adat = JSON.stringify({ v: PARBAJ.verzio(), felsz: parbajFelsz, o: parbajOra, mag: Math.random() * 1e9 | 0, t: Date.now(), ...sajatCsomag(parbajFelsz) });
     let kod = '';
-    for (let i = 0; i < 5 && !kod; i++) { const k = PARBAJ.ujKod(); if (!await PARBAJ.olvas(k) && await PARBAJ.ir(k + '/host', adat)) kod = k; }
+    for (let i = 0; i < 5 && !kod; i++) { const k = PARBAJ.ujKod(); if (!await PARBAJ.olvas(k) && await PARBAJ.tesz(k, 'host', 'h', adat)) kod = k; }
     if (!kod) throw new Error('Nem sikerült szobát nyitni. Próbáld újra.');
-    if (!meg()) return;
-    parbajMent({ kod, en: 'h' }); parbajCsatlakozik(kod, 'h');
+    jatszmaMent(kod, { en: 'h', t: Date.now() });
+    await ertesitoFel(kod, 'h');
+    if (meg()) parbajCsatlakozik(kod);
   });
   const pbBelep = () => {
     const kod = beirt;
-    if (kod.length !== 4) return parbajMenu('A szobakód 4 betű.');
+    if (kod.length !== PARBAJ.HOSSZ) return parbajMenu(`A szobakód ${PARBAJ.HOSSZ} betű.`);
+    if (jatszmak().some(p => p.kod === kod)) return parbajCsatlakozik(kod);
     return pbMuvelet(async meg => {
       const szoba = await PARBAJ.olvas(kod);
       if (!szoba?.host) throw new Error(`Nincs ${kod} kódú szoba.`);
       const h = JSON.parse(szoba.host);
-      if (Date.now() - h.t > 12 * 3600e3) throw new Error('Ez a szoba már lejárt.');
+      if (Date.now() - h.t > (h.o ? 7 * NAP : NAP / 2)) throw new Error('Ez a meghívás már lejárt.');
       if (h.v !== PARBAJ.verzio()) throw new Error('A két készüléken más az app változata. Zárjátok be és nyissátok meg újra mindkettőn.');
       if (szoba.vendeg || szoba.felad) throw new Error('Ebbe a szobába már nem lehet belépni.');
       const adat = JSON.stringify(sajatCsomag(h.felsz));
-      if (!await PARBAJ.ir(kod + '/vendeg', adat)) throw new Error('Valaki megelőzött: ebbe a szobába már beléptek.');
-      if (!meg()) return;
-      beirt = ''; parbajMent({ kod, en: 'v' }); parbajCsatlakozik(kod, 'v');
+      if (!await PARBAJ.tesz(kod, 'vendeg', 'v', adat)) throw new Error('Valaki megelőzött: ebbe a szobába már beléptek.');
+      beirt = ''; jatszmaMent(kod, { en: 'v', t: h.t });
+      await ertesitoFel(kod, 'v');
+      ertesitoSzol(kod, 'v', 'belepett', h.o || 0);
+      if (meg()) parbajCsatlakozik(kod);
     });
   };
-  function parbajCsatlakozik(kod, en) {
+  const meghivoLink = kod => `${location.origin}${location.pathname.replace(/[^/]*$/, '')}#parbaj=${kod}`;
+  const meghivoSzoveg = (kod, ora) => `Hívlak egy kártyapárbajra a Belgyógyászat appban! ${ora ? `Levelező játék, körönként ${ora} óra.` : 'Élő játék.'}\n\nKód: ${kod}\n${meghivoLink(kod)}\n\niPhone-on a Főképernyőre tett appban: Aréna → Párbaj → írd be a kódot.`;
+  // várakozás a másik játékosra: kód, QR-kód, küldés
+  function varoKepernyo(kod, ora) {
+    kep.innerHTML = fej('⚔️ Meghívás', 'pb-vissza') + `<div class="gorget"><div class="lista parbaj"><p>Küldd el a másiknak, vagy olvassa be a QR-kódot az appban (Aréna → Párbaj).</p><div class="kod">${kod}</div><img class="qr" alt="QR-kód a meghíváshoz" hidden>
+${navigator.share ? '<button class="g f" data-a="pb-megoszt">📤 Meghívó küldése…</button>' : ''}<button class="g f" data-a="pb-email">✉️ Küldés e-mailben</button><button class="g" data-a="pb-masol">📋 Link másolása</button>
+<p role="status" class="jelzes">${ora ? `Levelező játék: körönként ${ora} óra. Bezárhatod az appot, a játszma a Párbaj menüben vár. A meghívás 7 napig él.` : 'Élő játék: maradj ezen a képernyőn, amíg belép.'}</p>
+<button class="g" data-a="pb-megse">Meghívás visszavonása</button></div></div>`;
+    duel.link = { kod, ora };
+    (async () => {
+      try { if (!window.qrcode) await loadScript('vendor/qrcode.js'); } catch { return; }
+      const q = qrcode(0, 'M'); q.addData(meghivoLink(kod)); q.make();
+      const img = $('.qr'); if (img && duel?.kod === kod) { img.src = q.createDataURL(6, 12); img.hidden = false; }
+    })();
+  }
+  function meghivoKuld(hogyan) {
+    const l = duel?.link; if (!l) return;
+    const szoveg = meghivoSzoveg(l.kod, l.ora), kesz = t => { const j = $('.jelzes'); if (j) j.textContent = t; };
+    // az e-mail a saját levelezőből megy; a címzettet az app nem látja és nem tárolja
+    if (hogyan === 'email') location.href = `mailto:?subject=${encodeURIComponent('Kártyapárbaj – meghívó')}&body=${encodeURIComponent(szoveg)}`;
+    else if (hogyan === 'megoszt') navigator.share({ text: szoveg }).catch(() => {});
+    else navigator.clipboard.writeText(meghivoLink(l.kod)).then(() => kesz('A link a vágólapon van.'), () => kesz(meghivoLink(l.kod)));
+  }
+  async function qrBeolvas() {
+    const sz = jatekSzam, talalt = await atvScan('Párbaj meghívó', location.origin);
+    const kod = talalt?.match(/#parbaj=([A-Z]+)$/)?.[1];
+    if (!el || sz !== jatekSzam) return;
+    if (!kod) return talalt ? parbajMenu('Ez nem párbaj-meghívó.') : null;
+    beirt = kod.slice(0, PARBAJ.HOSSZ); pbBelep();
+  }
+  function parbajCsatlakozik(kod) {
+    const p = jatszmak().find(p => p.kod === kod); if (!p) return parbajMenu();
     parbajZar(); jatekSzam++; A = null; foglalt = false; hatter('ej');
-    const sajat = duel = { kod, en, n: 0, szoba: {}, dolgozik: false, vege: false };
-    kep.innerHTML = fej('⚔️ Párbaj', 'pb-vissza') + `<div class="gorget"><div class="lista parbaj">${en === 'h' ? `<p>Mondd meg a másiknak ezt a kódot:</p><div class="kod">${kod}</div><p>Az ő telefonján: Aréna → Párbaj → Belépés. Amint belép, indul a játék.</p><button class="g" data-a="pb-megse">Mégse</button>` : '<p>Csatlakozás…</p>'}</div></div>`;
+    const sajat = duel = { kod, en: p.en, n: 0, szoba: {}, dolgozik: false, vege: false };
+    kep.innerHTML = fej('⚔️ Párbaj', 'pb-vissza') + '<div class="gorget"><div class="lista parbaj"><p>Csatlakozás…</p></div></div>';
+    ertesitoFel(kod, p.en);
+    let var_ = false;
     sajat.stop = PARBAJ.figyel(kod, szoba => {
       if (duel !== sajat) return;
       sajat.szoba = szoba;
-      if (!szoba.host) return;
-      if (!A && szoba.vendeg) parbajKezd();
-      else if (A) parbajPumpa();
+      if (!szoba.host) { if (!Object.keys(szoba).length) { jatszmaMent(kod, null); parbajMenu('Ez a szoba már nem létezik.'); } return; }
+      if (A) return parbajPumpa();
+      if (szoba.vendeg) return parbajKezd();
+      if (szoba.felad) { jatszmaMent(kod, null); return parbajMenu('A meghívást visszavonták.'); }
+      if (!var_) { var_ = true; let ora = 0; try { ora = JSON.parse(szoba.host).o || 0; } catch {} varoKepernyo(kod, ora); }
     }, uzen => { if (duel === sajat) parbajMenu(uzen); });
   }
   function parbajKezd() {
-    let h, v;
-    try { h = JSON.parse(duel.szoba.host); v = JSON.parse(duel.szoba.vendeg); } catch {}
-    if (!h || h.v !== PARBAJ.verzio() || !jo(h) || !jo(v)) { parbajMent(null); return parbajMenu('A szoba adatai nem olvashatók ezen a készüléken. Frissítsétek az appot, és nyissatok új szobát.'); }
-    // ki kezd: a sorsolt magon múlik; a 0. játékos kezd
-    const hostHely = h.mag & 1, paklik = [], felsz = [];
-    paklik[hostHely] = h.p; paklik[1 - hostHely] = v.p; felsz[hostHely] = h.f; felsz[1 - hostHely] = v.f;
-    const enHely = duel.en === 'h' ? hostHely : 1 - hostHely, masik = duel.en === 'h' ? v : h;
-    duel.tukros = enHely === 1;
+    const d = duel, x = allas(d.szoba, d.en);
+    if (x.rossz) return parbajMenu('Ez a játszma ezen a készüléken nem folytatható (a lapok azóta változtak). Frissítsétek az appot, és nyissatok új szobát.');
+    Object.assign(d, { tukros: x.tukros, n: x.n, fordulo: x.fordulo, ora: x.ora });
     kihivas = null; mozog = {}; volt = null; sugoSzoveg = ''; valasztas = null;
-    sajatFelsz = (duel.en === 'h' ? h : v).f;
-    ellen = { id: 'parbaj', nev: 'Ellenfél', kep: 'u10', hatter: ['kor', 'dzsungel', 'ocean', 'ho', 'lava'][h.mag % 5], felsz: masik.f };
-    A = MOTOR.uj({ paklik, mag: h.mag, felsz: felsz.map(l => l.map(id => FELSZ[id])) });
-    if (duel.tukros) PARBAJ.tukorAllas(A);
-    // folytatásnál az eddigi lépések azonnal lejátszódnak
-    const lepesek = duel.szoba.lepesek || {};
-    let uj = true;
-    for (let s; A.gyoztes === null && (s = lepesek['l' + duel.n]); duel.n++, uj = false) if (!MOTOR.lep(A, parbajLepes(s))) return parbajHiba();
+    sajatFelsz = (d.en === 'h' ? x.h : x.v).f;
+    ellen = { id: 'parbaj', nev: 'Ellenfél', kep: 'u10', hatter: ['kor', 'dzsungel', 'ocean', 'ho', 'lava'][x.h.mag % 5], felsz: (d.en === 'h' ? x.v : x.h).f };
+    A = x.A;
+    const uj = !x.n;
     if (!uj) volt = A.j.map(j => j.pakli.length);
     hatter(ellen.hatter);
     if (typeof stat === 'function' && uj) stat('parbaj-indul');
-    kep.innerHTML = fej('⚔️ ' + duel.kod, 'pb-vissza', '<button class="g" data-a="sugo">?</button>') + HARCTER;
+    kep.innerHTML = fej('⚔️ ' + d.kod, 'pb-vissza', '<button class="g" data-a="sugo">?</button>') + HARCTER;
     hosKeretek();
     foglalt = A.soron !== 0;
     rajzol(A.soron === 0 ? (uj ? 'Te kezdesz!' : 'Te jössz!') : (uj ? 'Az ellenfél kezd.' : 'Az ellenfél köre'));
+    if (x.vege) return parbajBefejez(x.vege);   // lezárt játszmánál az óra már nem számít
+    d.ora_ = setInterval(parbajOraFriss, 10000); parbajOraFriss();
     parbajPumpa();
+  }
+  // a fejlécben a hátralévő idő; ha letelt, vége
+  function parbajOraFriss() {
+    const d = duel;
+    if (!d || !A || d.vege || !d.ora || A.gyoztes !== null) return;
+    const kezdet = d.szoba.ido?.[d.fordulo], cim = $('.fej h2');
+    if (cim) cim.textContent = `⚔️ ${d.kod}` + (kezdet ? ` · ⏳ ${hatraSzoveg(kezdet + d.ora * 3600e3 - Date.now())}` : '');
+    if (!d.dolgozik && !d.szoba.lepesek?.['l' + d.n] && PARBAJ.lejart(kezdet, Date.now() - PARBAJ.RAHAGY, d.ora)) parbajBefejez({ gy: A.soron === 1, ok: 'ido' });
   }
   // a hálózaton az állás eredeti számozása szerint mennek a lépések
   function parbajLepes(s) {
     let m; try { m = JSON.parse(s); } catch {}
     return !m ? {} : duel.tukros ? PARBAJ.tukor(m) : m;
   }
-  function parbajHiba() { parbajMent(null); parbajMenu('A két készülék állása eltért, a párbaj megszakadt. Nyissatok új szobát.'); }
+  function parbajHiba() { parbajMenu('A két készülék állása eltért, a párbaj megszakadt. Nyissatok új szobát.'); }
   // az ellenfél megérkezett lépései, egyenként
   async function parbajPumpa() {
     const d = duel;
@@ -803,43 +942,60 @@ ${teli ? '' : '<p>A párbajhoz állíts össze egy teljes paklit.</p>'}
     d.dolgozik = true;
     const sz = jatekSzam;
     for (let s; A.gyoztes === null && A.soron === 1 && (s = d.szoba.lepesek?.['l' + d.n]);) {
+      const n = d.n;
+      if (PARBAJ.lejart(d.szoba.ido?.[d.fordulo], d.szoba.ido?.['l' + n], d.ora)) { d.dolgozik = false; return parbajBefejez({ gy: true, ok: 'ido' }); }
       d.n++; valasztas = null;
       await varj(350);
       if (!el || sz !== jatekSzam || duel !== d) return;
       if (!await vegrehajt(parbajLepes(s))) { if (el && sz === jatekSzam) parbajHiba(); return; }
+      if (A.soron === 0) d.fordulo = 'l' + n;
     }
     d.dolgozik = false;
     const feladta = d.szoba.felad?.[d.en === 'h' ? 'v' : 'h'];
-    foglalt = A.soron !== 0; rajzol();
-    if (A.gyoztes !== null || feladta) { d.vege = true; foglalt = true; await varj(A.gyoztes !== null ? 900 : 0); if (el && sz === jatekSzam) parbajVege(feladta && A.gyoztes === null); }
+    foglalt = A.soron !== 0; rajzol(); parbajOraFriss();
+    if (A.gyoztes !== null) parbajBefejez({ gy: A.gyoztes === -1 ? null : A.gyoztes === 0, ok: 'jatek' });
+    else if (feladta) parbajBefejez({ gy: true, ok: 'feladas' });
   }
   async function parbajLep(m) {
     const d = duel, sz = jatekSzam;
     if (!d || d.vege || d.dolgozik) return;
+    if (PARBAJ.lejart(d.szoba.ido?.[d.fordulo], Date.now() - PARBAJ.RAHAGY, d.ora)) return parbajBefejez({ gy: false, ok: 'ido' });
     d.dolgozik = true; valasztas = null; foglalt = true; rajzol();
     const kuld = JSON.stringify(d.tukros ? PARBAJ.tukor(m) : m), n = d.n;
     if (!await vegrehajt(m)) { if (el && sz === jatekSzam) { d.dolgozik = false; foglalt = false; rajzol(); } return; }
     d.n = n + 1;
-    parbajKuld(d, `${d.kod}/lepesek/l${n}`, kuld);
+    const atadta = A.soron !== 0, vegeLett = A.gyoztes !== null;
+    if (atadta) d.fordulo = 'l' + n;
+    // értesítés csak a kör átadásakor és a játszma végén megy, nem minden egyes lapnál
+    parbajKuld(d, () => PARBAJ.tesz(d.kod, 'lepesek/l' + n, 'l' + n, kuld), vegeLett ? 'vege' : atadta ? 'jossz' : '');
     d.dolgozik = false;
     parbajPumpa();
   }
   // a saját lépés elküldése; net nélkül addig próbálja, amíg sikerül (sorrendben)
-  function parbajKuld(d, hova, mit) {
+  function parbajKuld(d, muvelet, mit) {
     d.sor = (d.sor || Promise.resolve()).then(async () => {
-      for (let proba = 0; el && proba < 300; proba++) {
-        try { if (await PARBAJ.ir(hova, mit)) return; return parbajHiba(); }
+      for (let proba = 0; proba === 0 || (el && proba < 300); proba++) {
+        try {
+          if (!await muvelet()) return parbajHiba();
+          if (mit) ertesitoSzol(d.kod, d.en, mit, d.ora || 0);
+          return;
+        }
         catch { if (duel === d && $('#uzenet')) $('#uzenet').textContent = 'Nincs kapcsolat, újrapróbálom…'; await varj(2000); }
       }
     });
   }
-  function parbajVege(feladta) {
-    const gy = feladta || A.gyoztes === 0;
-    parbajMent(null);
+  async function parbajBefejez(vege) {
+    const d = duel, sz = jatekSzam;
+    if (!d || d.vege) return;
+    d.vege = true; foglalt = true; valasztas = null; rajzol();
+    if (vege.ok !== 'ido') ertesit()?.kesz?.(d.kod, d.en)?.catch(() => {});   // lezárt játszmára ne jöjjön emlékeztető
+    if (vege.ok === 'jatek') await varj(900);
+    if (!el || sz !== jatekSzam) return;
     if (typeof stat === 'function') stat('parbaj-vege');
     kep.querySelector('.takaro')?.remove();
     const t = document.createElement('div'); t.className = 'takaro';
-    t.innerHTML = `<h2>${gy ? '🏆 Győzelem!' : A.gyoztes === -1 ? 'Döntetlen' : 'Vereség'}</h2>${feladta ? '<p>A másik játékos feladta.</p>' : ''}<div class="sor"><button class="g" data-a="menu">Aréna</button><button class="g f" data-a="parbaj">Új párbaj</button></div>`;
+    const miert = vege.ok === 'ido' ? (vege.gy ? 'A másik játékos kifutott az időből.' : 'Lejárt a köröd ideje.') : vege.ok === 'feladas' ? (vege.gy ? 'A másik játékos feladta.' : 'Feladtad.') : '';
+    t.innerHTML = `<h2>${vege.gy === null ? 'Döntetlen' : vege.gy ? '🏆 Győzelem!' : 'Vereség'}</h2>${miert ? `<p>${miert}</p>` : ''}<div class="sor"><button class="g" data-a="menu">Aréna</button><button class="g f" data-a="parbaj">Párbaj menü</button></div>`;
     kep.append(t);
   }
   // kilépés a párbajból: feladás csak megerősítés után
@@ -847,18 +1003,25 @@ ${teli ? '' : '<p>A párbajhoz állíts össze egy teljes paklit.</p>'}
     if (!duel || duel.vege) return menu();
     if (!A) return parbajMenu();
     const t = document.createElement('div'); t.className = 'takaro';
-    t.innerHTML = '<h2>Kilépsz a párbajból?</h2><p>A „Később folytatom” után a Párbaj menüben visszatérhetsz.</p><div class="sor"><button class="g f" data-a="bezar">Maradok</button><button class="g" data-a="menu">Később folytatom</button><button class="g" data-a="pb-felad">Feladom</button></div>';
+    t.innerHTML = '<h2>Kilépsz a párbajból?</h2><p>A „Később folytatom” után a Párbaj menüben visszatérhetsz.</p><div class="sor"><button class="g f" data-a="bezar">Maradok</button><button class="g" data-a="parbaj">Később folytatom</button><button class="g" data-a="pb-felad">Feladom</button></div>';
     kep.append(t);
   }
   function parbajFelad() {
     const d = duel;
-    if (d) { parbajKuld(d, `${d.kod}/felad/${d.en}`, true); parbajMent(null); }
-    menu();
+    if (d) parbajKuld(d, () => PARBAJ.ir(`${d.kod}/felad/${d.en}`, true), 'vege');
+    parbajMenu();
   }
-  // a még be nem lépett szoba bezárása
+  // a még be nem lépett meghívás visszavonása
   function parbajMegse() {
-    if (duel) parbajKuld(duel, `${duel.kod}/felad/${duel.en}`, true);
-    parbajMent(null); parbajMenu();
+    const d = duel;
+    if (d) { parbajKuld(d, () => PARBAJ.ir(`${d.kod}/felad/${d.en}`, true), 'vege'); jatszmaMent(d.kod, null); }
+    parbajMenu();
+  }
+  function ertesitValt(be) {
+    const p = ertesit(); if (!p) return;
+    // az engedélykérésnek közvetlenül a koppintásból kell indulnia
+    (be ? p.bekapcsol() : p.kikapcsol()).then(uz => { ertesitUzenet = uz || ''; if (be && p.be()) for (const j of jatszmak()) ertesitoFel(j.kod, j.en); },
+      () => { ertesitUzenet = 'Nem sikerült.'; }).then(() => { if (el && $('.kodbe')) parbajMenu(); });
   }
   // ---------- meccs ----------
   const HARCTER = '<div class="meccs"><div class="hos" id="eh" data-hos="1"></div><div class="pakli" id="ep"></div><div class="tabla" id="et"></div><div id="koz"><div id="uzenet"></div><button class="g f" id="vege" data-a="vege">Kör vége</button><div id="info"></div></div><div class="pakli" id="sp"></div><div class="tabla" id="st"></div><div class="hos" id="sh" data-hos="0"></div><div id="kez"></div></div>';
@@ -1111,7 +1274,12 @@ ${teli ? '' : '<p>A párbajhoz állíts össze egy teljes paklit.</p>'}
       if (a === 'pb-felsz') { parbajFelsz = !parbajFelsz; return parbajMenu(); }
       if (a === 'pb-nyit') return pbNyit();
       if (a === 'pb-belep') return pbBelep();
-      if (a === 'pb-folytat') { const p = mentettParbaj(); return p ? parbajCsatlakozik(p.kod, p.en) : parbajMenu(); }
+      if (a === 'pb-ora') { parbajOra = +g.dataset.id; const y = $('.gorget').scrollTop; parbajMenu(); $('.gorget').scrollTop = y; return; }
+      if (a === 'pb-rejt') { jatszmaMent(g.dataset.id, { rejtve: true }); return parbajMenu(); }
+      if (a === 'pb-qr') return qrBeolvas();
+      if (a === 'pb-megoszt' || a === 'pb-email' || a === 'pb-masol') return meghivoKuld(a.slice(3));
+      if (a === 'pb-ertesit' || a === 'pb-ertesit-ki') return ertesitValt(a === 'pb-ertesit');
+      if (a === 'pb-folytat') return parbajCsatlakozik(g.dataset.id);
       if (a === 'pb-vissza') return parbajVissza();
       if (a === 'betu') return betu(g.dataset.id);
       if (a === 'betu-le') return betu('');
