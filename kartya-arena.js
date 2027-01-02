@@ -71,7 +71,7 @@ function kartyaArena(helyE, ki, kilep, opt) {
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .kep{image-rendering:pixelated;position:absolute;top:0;bottom:0;left:var(--nt,0px);right:var(--nb,0px);display:flex;flex-direction:column;background:#171228 center/cover;overflow:hidden}
 .fej{display:flex;align-items:center;gap:8px;padding:calc(8px + var(--pt,env(safe-area-inset-top,0px))) 10px 6px}
-.fej h2{flex:1;font-size:17px;text-align:center;text-shadow:0 2px 3px #000}
+.fej h2{flex:1;font-size:17px;text-align:center;text-shadow:0 2px 3px #000}.jobbak{display:flex;gap:6px;min-width:80px;justify-content:flex-end}
 .g{background:#3b2a58;border:2px solid #c9a44c;border-radius:10px;padding:7px 12px;font-weight:700;box-shadow:0 2px 4px #0007}
 .g:disabled{opacity:.45;cursor:default}
 .g.f{background:#8a5a14}
@@ -318,8 +318,38 @@ p{max-width:520px;margin:0 auto 8px}
       (egys ? `<div class="gomb t">${x ? x.t : l.t}</div><div class="gomb e ${x && x.e < x.max ? 'serult' : ''}">${x ? x.e : l.e}</div>` : '') +
       (jel.length ? `<div class="jel">${jel.map(j => `<span>${j}</span>`).join('')}</div>` : '') + (dz ? `<i class="disz d-${dz}"></i>` : '') + '</div>';
   }
-  const fej = (cim, vissza, jobb = '') => `<div class="fej"><button class="g" data-a="${vissza}">‹ Vissza</button><h2>${cim}</h2>${jobb || '<span style="width:80px"></span>'}</div>`;
-  const hatter = h => kep.style.backgroundImage = h ? `linear-gradient(${h === 'ej' ? '#0c081877,#0c081877' : '#0c081866,#0c081866'}),url(${KARTYA_KEPEK['bg_' + h]})` : '';
+  const fej = (cim, vissza, jobb = '') => `<div class="fej"><button class="g" data-a="${vissza}">‹ Vissza</button><h2>${cim}</h2><span class="jobbak">${zeneGomb()}${jobb}</span></div>`;
+  // ---------- zene: pályánként más; alapból néma, a készülék megjegyzi, ha bekapcsolták ----------
+  const ZENE = { ej: 'menu_ejszaka', kor: 'kokor', dzsungel: 'dzsungel', ocean: 'ocean', ho: 'ho', lava: 'lava' };
+  let zeneBe = false, zeneKell = 'ej', zeneSzol = '', hang = null, sav = null;
+  try { zeneBe = localStorage.getItem('orarend.zene') === '1'; } catch {}
+  const savok = {};
+  const zeneGomb = () => `<button class="g" data-a="zene" aria-pressed="${zeneBe}" aria-label="${zeneBe ? 'Zene kikapcsolása' : 'Zene bekapcsolása'}">${zeneBe ? '🔊' : '🔇'}</button>`;
+  async function zeneFriss() {
+    if (!el) return;
+    if (!zeneBe || document.hidden) { hang?.suspend(); return; }
+    const Ctx = window.AudioContext || window.webkitAudioContext; if (!Ctx) return;
+    hang ||= new Ctx(); hang.resume();
+    const nev = ZENE[zeneKell] || ZENE.ej;
+    if (nev === zeneSzol) return;
+    zeneSzol = nev;
+    let puffer;
+    try { puffer = savok[nev] ||= await hang.decodeAudioData(await (await fetch(nev + '.mp3')).arrayBuffer()); }
+    catch { if (zeneSzol === nev) zeneSzol = ''; return; }   // hiányzó fájl vagy nincs net: csend marad
+    if (!el || zeneSzol !== nev) return;
+    sav?.stop();
+    const erosito = hang.createGain(); erosito.gain.value = .6; erosito.connect(hang.destination);
+    sav = hang.createBufferSource(); sav.buffer = puffer; sav.loop = true; sav.connect(erosito); sav.start();
+  }
+  function zeneValt() {
+    zeneBe = !zeneBe;
+    try { localStorage.setItem('orarend.zene', zeneBe ? '1' : '0'); } catch {}
+    root.querySelectorAll('[data-a=zene]').forEach(g => g.outerHTML = zeneGomb());
+    zeneFriss();
+  }
+  const lathatosag = () => zeneFriss();
+  document.addEventListener('visibilitychange', lathatosag);
+  const hatter = h => (zeneKell = h || 'ej', zeneFriss(), kep.style.backgroundImage = h ? `linear-gradient(${h === 'ej' ? '#0c081877,#0c081877' : '#0c081866,#0c081866'}),url(${KARTYA_KEPEK['bg_' + h]})` : '');
 
   // egy ellenfél legfeljebb kétszer ad lapot
   // gótikus ablakkeret a hősök paneljéhez: a miénk a legyőzött ellenfelek számával fejlődik, az ellenfélé a kórokozóéhoz igazodik
@@ -813,6 +843,7 @@ ${diak ? '' : '<p>Felszerelés: a Shopban vett tárgyakból helyenként egyet vi
     const g = e.target.closest('[data-a]'), a = g?.dataset.a;
     if (a) {
       if (g.disabled) return;
+      if (a === 'zene') return zeneValt();
       if (a === 'kilep') return kilep();
       if (a === 'menu' || a === 'felad') return menu();
       if (a === 'sugo') return sugo();
@@ -871,8 +902,10 @@ ${diak ? '' : '<p>Felszerelés: a Shopban vett tárgyakból helyenként egyet vi
     if (!n || !e.isPrimary || !n.cel.isConnected || Math.hypot(e.clientX - n.x, e.clientY - n.y) > CSUSZAS) return;
     elintezve = Date.now(); koppint({ target: n.cel });
   });
+  // a böngésző csak érintésre engedi elindítani a hangot
+  root.addEventListener('click', () => { if (zeneBe && !document.hidden) hang?.resume(); }, true);
   root.addEventListener('click', e => { if (!(e.detail && Date.now() - elintezve < 400)) koppint(e); });
   diszFrissit();
   menu();
-  return () => { el = false; jatekSzam++; };
+  return () => { el = false; jatekSzam++; document.removeEventListener('visibilitychange', lathatosag); hang?.close(); };
 }
