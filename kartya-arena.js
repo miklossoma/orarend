@@ -1121,6 +1121,15 @@ ${navigator.share ? '<button class="g f" data-a="pb-megoszt">📤 Meghívó kül
     d.style.cssText += `position:absolute;left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px`;
     kep.append(d); setTimeout(() => d.remove(), 1000);
   }
+  // ütközés: rázkódás és villanás; elpusztulás: elhalványulás a helyén
+  const HALAL = 800, nyugi = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+  function talalat(e) {
+    if (!e || nyugi()) return;
+    e = e.closest('.hely') || e;
+    e.animate([0, -7, 6, -5, 3, 0].map(x => ({ translate: x + 'px 0' })), { duration: 320 });
+    e.animate([{ filter: 'brightness(2.4) saturate(.4)' }, { filter: 'none' }], { duration: 320, easing: 'ease-out' });
+  }
+  const elhal = e => e?.animate([{ opacity: 1 }, { opacity: .9, offset: .4 }, { opacity: 0, scale: .8, filter: 'grayscale(1)' }], { duration: HALAL, fill: 'forwards' });
   const MOZGAS = 2600;
   const asztalon = () => A.j.flatMap(j => j.tabla.filter(Boolean).map(x => x.u));
   const mozgoKep = id => matchMedia('(prefers-reduced-motion:reduce)').matches ? null : KARTYA_KEPEK[KARTYA.lapok[id].kep + '_a'];
@@ -1153,17 +1162,38 @@ ${navigator.share ? '<button class="g f" data-a="pb-megoszt">📤 Meghívó kül
     if (!el || sz !== jatekSzam) return false;
     const voltak = asztalon(), lapId = m.l === 'kijatsz' ? A.j[s].kez[m.i] : null;
     if (!MOTOR.lep(A, m)) return false;
-    for (const u of asztalon()) if (!voltak.includes(u)) elevenit(u);
+    const maradt = asztalon(), holtak = voltak.filter(u => !maradt.includes(u));
+    for (const u of maradt) if (!voltak.includes(u)) elevenit(u);
     const esem = A.esemeny;
-    rajzol(m.l === 'vege' ? (A.soron === 0 ? 'Te jössz!' : 'Az ellenfél köre') : undefined);
-    const utana = helyek(), hol = c => { const k = c.hos !== undefined ? 'h' + c.hos : 'u' + c.u; return utana[k] || elotte[k]; };
-    if (lapId && KARTYA.lapok[lapId].tipus !== 'egyseg') varazsol(lapId, m.cel && hol(m.cel));
-    for (const e of esem) {
-      if (e.e === 'sebez') szam(hol(e.cel), '−' + e.n, '#ff6a55');
-      else if (e.e === 'fagy') szam(hol(e.cel), '❄️', '#9fd8ff');
-      else if (e.e === 'gyogyit') szam(hol(e.cel), '+' + e.n, '#6dff8f');
-      else if (e.e === 'feltamad') szam(hol({ u: e.u }), 'Feltámad!', '#ffd23c');
+    const uzenet = m.l === 'vege' ? (A.soron === 0 ? 'Te jössz!' : 'Az ellenfél köre') : undefined;
+    const kulcs = c => c.hos !== undefined ? 'h' + c.hos : 'u' + c.u;
+    const varazslat = lapId && KARTYA.lapok[lapId].tipus !== 'egyseg' ? lapId : null;
+    // a találatok kiírása; ami még nincs az asztalon, azt visszaadja
+    const jelez = (lista, hol) => lista.filter(e => {
+      const c = e.e === 'feltamad' ? { u: e.u } : e.cel;
+      if (!c) return false;
+      const r = hol(c); if (!r) return true;
+      if (e.e === 'sebez') { szam(r, '−' + e.n, '#ff6a55'); talalat(celE(c)); }
+      else if (e.e === 'fagy') szam(r, '❄️', '#9fd8ff');
+      else if (e.e === 'gyogyit') szam(r, '+' + e.n, '#6dff8f');
+      else if (e.e === 'feltamad') szam(r, 'Feltámad!', '#ffd23c');
+      return false;
+    });
+    // ha valaki elpusztul, a sebzés még a régi helyeken látszik, a sor csak utána rendeződik át
+    let hatra = esem;
+    if (holtak.length) {
+      const regi = c => elotte[kulcs(c)];
+      if (m.l === 'tamad') { const a = $(`[data-u="${m.u}"]`); if (a) setTimeout(() => a.style.transform = '', 120); }
+      if (varazslat) varazsol(varazslat, m.cel && regi(m.cel));
+      hatra = jelez(esem, regi);
+      for (const u of holtak) elhal($(`[data-u="${u}"]`));
+      await varj(HALAL);
+      if (!el || sz !== jatekSzam) return false;
     }
+    rajzol(uzenet);
+    const utana = helyek(), hol = c => utana[kulcs(c)] || elotte[kulcs(c)];
+    if (varazslat && !holtak.length) varazsol(varazslat, m.cel && hol(m.cel));
+    jelez(hatra, hol);
     return sz === jatekSzam;
   }
   async function lepes(m) {
