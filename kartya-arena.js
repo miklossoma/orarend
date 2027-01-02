@@ -82,6 +82,25 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .ell small{display:block;font-weight:400;opacity:.8}
 /* lap */
 .lap{position:relative;container-type:size;aspect-ratio:5/7;border-radius:8px;background:linear-gradient(#4a3b6b,#261c3d);border:2px solid #b9b3c9;box-shadow:0 2px 5px #0009;flex:none;text-align:center}
+.disz{position:absolute;inset:0;border-radius:7px;pointer-events:none;z-index:2;overflow:hidden}
+.disz::before,.disz::after{content:"";position:absolute;inset:0}
+.d-arany{box-shadow:inset 0 0 0 2px #ffd766,inset 0 0 12px #ffb42e99}
+.d-arany::before{background:linear-gradient(115deg,#0000 38%,#ffe79a99 48%,#fffbe8cc 50%,#ffe79a99 52%,#0000 62%) 0 0/300% 100%;animation:dfeny 2.8s linear infinite}
+.d-csillag::before,.d-csillag::after{background:radial-gradient(circle at 18% 16%,#fff 0 1.5px,#ffe79a88 2.5px,#0000 5px),radial-gradient(circle at 82% 30%,#fff 0 1px,#a8f0ff88 2px,#0000 4px),radial-gradient(circle at 26% 52%,#fff 0 1px,#ff9ad888 2px,#0000 4px),radial-gradient(circle at 74% 58%,#fff 0 1.5px,#ffe79a88 2.5px,#0000 5px),radial-gradient(circle at 55% 9%,#fff 0 1px,#0000 3px);animation:dvillan 1.6s ease-in-out infinite}
+.d-csillag::after{transform:scale(-1,1);animation-delay:.8s}
+.d-holo::before{background:linear-gradient(125deg,#ff5f8f30,#ffd76630,#6dffb030,#5fc8ff30,#c466ff30,#ff5f8f30) 0 0/300% 300%;mix-blend-mode:screen;animation:dholo 4s linear infinite}
+.d-parazs{animation:dparazs 1.4s ease-in-out infinite alternate}
+.d-parazs::before{background:linear-gradient(0deg,#ff5a1a66,#0000 24%)}
+@keyframes dfeny{from{background-position:120% 0}to{background-position:-20% 0}}
+@keyframes dvillan{0%,100%{opacity:.15}50%{opacity:1}}
+@keyframes dholo{from{background-position:0 0}to{background-position:300% 300%}}
+@keyframes dparazs{from{box-shadow:inset 0 0 0 2px #ff7a1a,inset 0 0 8px #ff5a1a}to{box-shadow:inset 0 0 0 2px #ffd766,inset 0 0 20px #ff2a1a}}
+@media (prefers-reduced-motion:reduce){.disz,.disz::before,.disz::after{animation:none!important}}
+.diszelem.zarva>.lap,.diszelem.zarva>.hatlap{filter:grayscale(1) brightness(.7)}
+.diszelem{display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center}.diszelem .lap{width:100%;max-width:120px}.diszelem .hatlap{max-width:90px}.diszelem small{opacity:.8;font-size:12px}
+.hat-smaragd #sp .hatlap,.hat-smaragd .sorsolas .hatlap,.hatlap.minta-smaragd{background:radial-gradient(circle,#ffe79a 0 12%,#c9a44c 13% 17%,#0000 18%),repeating-linear-gradient(45deg,#ffffff1c 0 3px,#0000 3px 8px),linear-gradient(#1f8a62,#06332a)}
+.hat-ekg #sp .hatlap,.hat-ekg .sorsolas .hatlap,.hatlap.minta-ekg{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2050%2070%27%20preserveAspectRatio%3D%27none%27%3E%3Cpath%20d%3D%27M0%2036H14L18%2031L21%2036H23L27%2016L31%2052L34%2036H37L41%2030L45%2036H50%27%20fill%3D%27none%27%20stroke%3D%27%2368f898%27%20stroke-width%3D%272%27%20stroke-linejoin%3D%27round%27/%3E%3C/svg%3E") 0 0/100% 100% no-repeat,repeating-linear-gradient(0deg,#ffffff0d 0 1px,#0000 1px 9px),linear-gradient(#1c2c64,#080c26)}
+.hat-pecset #sp .hatlap,.hat-pecset .sorsolas .hatlap,.hatlap.minta-pecset{background:radial-gradient(circle,#8a2438 0 9%,#ffe79a 10% 16%,#c9882a 17% 25%,#ffd766 26% 28%,#0000 29%),repeating-conic-gradient(#ffd76633 0 8deg,#0000 8deg 22deg),linear-gradient(#8a1c38,#3a0818)}
 .lap.ritka{border-color:#4aa3ff}.lap.epikus{border-color:#c466ff}.lap.legendas{border-color:#ffb42e}
 .lap .mk{position:absolute;left:6%;right:6%;top:6%;height:56%;display:flex;align-items:center;justify-content:center;font-size:36cqw;background:radial-gradient(#8f7fb8,#3a2d59);border-radius:6px}
 .lap .mk img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
@@ -245,14 +264,16 @@ p{max-width:520px;margin:0 auto 8px}
     if (hosKep === null) { const f = typeof avatarCropped === 'function' && avatarCropped(ki); hosKep = f ? `<img src="${f.toDataURL()}" alt="">` : rajz('u10'); }
     return hosKep;
   };
-  function lapHtml(id, x, extra = '', attr = '') {
+  function lapHtml(id, x, extra = '', attr = '', proba = '') {
     const l = KARTYA.lapok[id], egys = l.tipus === 'egyseg';
+    // dísz csak a saját lapokra kerül, a kórokozókéra és a még hiányzókra nem
+    const dz = proba || (l.keszlet !== 'korok' && !extra.includes('nincs') ? viselt(KARTYA_TAR.betolt(ki), 'lap') : '');
     const jel = x ? [x.fagy && '❄️', x.mereg && '☠️', l.kulcs.includes('vedo') && '🛡️', l.kulcs.includes('ujjaszuletes') && !x.feltamadt && '✨', l.kulcs.includes('regeneral') && '➕'].filter(Boolean) : [];
     return `<div class="lap ${l.ritkasag || ''} ${l.keszlet === 'korok' ? 'keretes gotikus g' + (l.ar <= 2 ? 1 : l.ar <= 4 ? 2 : 3) : 'keretes'} ${extra}" ${attr} title="${l.nev}: ${l.szoveg}"><div class="mk">${x && mozog[x.u] > Date.now() && mozgoKep(id) ? `<img src="${mozgoKep(id)}" alt="">` : rajz(l.kep)}</div><div class="nv${/[A-Z]{3}/.test(l.nev) ? ' rov' : ''}${l.nev.length > 12 ? ' hosszu' : ''}">${l.nev}</div>` +
       (l.szoveg ? `<div class="hat">${l.szoveg}</div>` : '') +
       (x ? '' : `<div class="gomb ar">${l.ar}</div>${egys ? '' : '<div class="lr">varázslat</div>'}`) +
       (egys ? `<div class="gomb t">${x ? x.t : l.t}</div><div class="gomb e ${x && x.e < x.max ? 'serult' : ''}">${x ? x.e : l.e}</div>` : '') +
-      (jel.length ? `<div class="jel">${jel.map(j => `<span>${j}</span>`).join('')}</div>` : '') + '</div>';
+      (jel.length ? `<div class="jel">${jel.map(j => `<span>${j}</span>`).join('')}</div>` : '') + (dz ? `<i class="disz d-${dz}"></i>` : '') + '</div>';
   }
   const fej = (cim, vissza, jobb = '') => `<div class="fej"><button class="g" data-a="${vissza}">‹ Vissza</button><h2>${cim}</h2>${jobb || '<span style="width:80px"></span>'}</div>`;
   const hatter = h => kep.style.backgroundImage = h ? `linear-gradient(${h === 'ej' ? '#0c081877,#0c081877' : '#0c081866,#0c081866'}),url(${KARTYA_KEPEK['bg_' + h]})` : '';
@@ -349,7 +370,7 @@ p{max-width:520px;margin:0 auto 8px}
     }).join('');
     const penz = diakBalance(), ar = DIAK.porgetes, lehet = penz >= ar && hiany > 0 && !d.var;
     kep.innerHTML = fej('🛒 Shop', 'kilep', `<b class="penz">🪙 ${penz}</b>`) +
-      `<div class="gorget bolt"><div class="lista">${d.var ? '<button class="g f" data-a="sorsol">🎁 Új lap vár rád – válassz!</button>' : ''}<button class="g f" data-a="porget" ${lehet ? '' : 'disabled'}>🎰 Pörgetés – ${ar} tallér</button>` +
+      `<div class="gorget bolt"><div class="lista">${d.var ? '<button class="g f" data-a="sorsol">🎁 Új lap vár rád – válassz!</button>' : ''}<button class="g f" data-a="porget" ${lehet ? '' : 'disabled'}>🎰 Pörgetés – ${ar} tallér</button><button class="g f" data-a="diszek">✨ Díszek${diszNyitva(d) ? '' : ' 🔒'}</button>` +
       `<p style="text-align:center">${!hiany ? 'Minden lapot összegyűjtöttél!' : `Még ${hiany} lap hiányzik.${penz < ar ? ' Tallért az órák achievementjeiért kapsz.' : ''}`}</p></div>` +
       `<p id="leiras" style="text-align:center">Koppints egy lapra a leírásához.</p>${csoport}</div>`;
     if (itt) $('.gorget').scrollTop = gorg;
@@ -360,6 +381,45 @@ p{max-width:520px;margin:0 auto 8px}
     KARTYA_TAR.jutalom(ki, 1);
     bolt();
     sorsKepernyo(null);
+  }
+
+  // ---------- díszek: csak kinézet; akkor vehetők meg, ha már minden ellenfelet legyőzött ----------
+  const disz = d => d.disz ||= { veve: {}, lap: '', hat: '' };
+  const diszMegvan = (d, x) => diak ? !!disz(d).veve[x.id] : bought(ki).includes('disz.' + x.id);
+  const diszNyitva = d => KARTYA.ellenfelek.slice(0, ellenDb).every(e => d.legyozott[e.id]);
+  const penzem = () => diak ? diakBalance() : balance(ki) / 10;
+  const penzSzoveg = n => String(n).replace('.', ',');
+  // a viselt dísz csak akkor látszik, ha tényleg megvette
+  function viselt(d, fajta) { const x = DISZEK.find(x => x.fajta === fajta && x.id === disz(d)[fajta]); return x && diszMegvan(d, x) ? x.id : ''; }
+  function diszFrissit() { const h = viselt(KARTYA_TAR.betolt(ki), 'hat'); for (const x of DISZEK) if (x.fajta === 'hat') kep.classList.toggle('hat-' + x.id, x.id === h); }
+  function diszek() {
+    hatter('ej');
+    const d = KARTYA_TAR.betolt(ki), nyitva = diszNyitva(d), gorg = $('.gorget')?.scrollTop, itt = !!$('.diszek');
+    const vert = KARTYA.ellenfelek.slice(0, ellenDb).filter(e => d.legyozott[e.id]).length;
+    const sor = x => {
+      const van = diszMegvan(d, x), rajta = van && disz(d)[x.fajta] === x.id;
+      const minta = x.fajta === 'lap' ? lapHtml('varazslo', null, '', '', x.id) : `<div class="hatlap minta-${x.id}"></div>`;
+      const gomb = rajta ? `<button class="g" data-a="disz-le" data-id="${x.id}">✓ Viseled – levétel</button>`
+        : van ? `<button class="g f" data-a="disz-fel" data-id="${x.id}">Felveszem</button>`
+        : `<button class="g f" data-a="disz-vesz" data-id="${x.id}" ${nyitva && penzem() >= x.ar ? '' : 'disabled'}>${nyitva ? '' : '🔒 '}${x.ar} tallér</button>`;
+      return `<div class="diszelem${nyitva ? '' : ' zarva'}">${minta}<b>${x.nev}</b><small>${x.leiras}</small>${gomb}</div>`;
+    };
+    kep.innerHTML = fej('✨ Díszek', 'menu', `<b class="penz">🪙 ${penzSzoveg(penzem())}</b>`) +
+      `<div class="gorget diszek"><p style="text-align:center">${nyitva ? 'A díszek csak a kinézetet változtatják, a harcban nem adnak előnyt.' : `🔒 Akkor vásárolhatók, ha minden ellenfelet legyőztél (${vert}/${ellenDb}).`}</p>` +
+      `<h3>Lapdíszek</h3><div class="racs">${DISZEK.filter(x => x.fajta === 'lap').map(sor).join('')}</div><h3>Hátlapok</h3><div class="racs">${DISZEK.filter(x => x.fajta === 'hat').map(sor).join('')}</div></div>`;
+    if (itt) $('.gorget').scrollTop = gorg;
+  }
+  function diszMuvelet(a, id) {
+    const d = KARTYA_TAR.betolt(ki), x = DISZEK.find(x => x.id === id);
+    if (!x) return;
+    if (a === 'disz-vesz') {
+      if (!diszNyitva(d) || diszMegvan(d, x) || penzem() < x.ar) return;
+      if (diak ? !diakSpend(x.ar) : !buy(ki, 'disz.' + x.id, x.ar * 10)) return;
+      if (diak) disz(d).veve[x.id] = 1;
+      disz(d)[x.fajta] = x.id;
+    } else if (a === 'disz-fel' && diszMegvan(d, x)) disz(d)[x.fajta] = x.id;
+    else if (a === 'disz-le') disz(d)[x.fajta] = '';
+    KARTYA_TAR.ment(); diszFrissit(); diszek();
   }
 
   // ---------- menü ----------
@@ -659,6 +719,8 @@ p{max-width:520px;margin:0 auto 8px}
       if (a === 'elvisz') return elvisz(g);
       if (a === 'sorsol') return sorsKepernyo(null);
       if (a === 'gyujtemeny') return gyujtemeny();
+      if (a === 'diszek') return diszek();
+      if (a.startsWith('disz-')) return diszMuvelet(a, g.dataset.id);
       if (a === 'porget') return porget();
       if (a === 'auto') { kiegeszit(); return gyujtemeny(); }
       if (a === 'le' || a === 'fel') {
@@ -685,6 +747,7 @@ p{max-width:520px;margin:0 auto 8px}
     rajzol();
   }
   root.addEventListener('click', koppint);
+  diszFrissit();
   menu();
   return () => { el = false; jatekSzam++; };
 }

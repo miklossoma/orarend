@@ -444,3 +444,7 @@ dialog.cards .stage{overflow:hidden;background:#171228}
 @media (orientation:portrait){dialog.cards .stage{--nt:env(safe-area-inset-top);--nb:env(safe-area-inset-bottom);--pt:0px;--pb:0px}}
 dialog.cards .cityback{position:absolute}
 .savebox textarea{width:100%;box-sizing:border-box;margin:8px 0;padding:8px;border:2px solid #c3c8d8;border-radius:10px;font:13px ui-monospace,monospace;word-break:break-all;resize:vertical}
+.shopbar{flex-wrap:wrap}.shopbar .sign{font-size:1rem}
+.shopbar .sign.zarva{filter:grayscale(1);opacity:.6}
+.loot-item.zarva{filter:grayscale(1);opacity:.55}
+canvas.diszikon{width:48px;height:54px;image-rendering:pixelated}

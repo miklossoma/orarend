@@ -710,6 +710,73 @@ function stockShelves(ids, cards = []) {
   return placed;
 }
 
+// ---------- kártyadíszek: csak kinézet; akkor vehetők meg, ha már minden ellenfelet legyőzött ----------
+const DISZEK = [
+  { id: 'arany', fajta: 'lap', nev: 'Aranyfólia', ar: 6, leiras: 'Aranyló fénycsík söpör végig a lapjaidon.' },
+  { id: 'csillag', fajta: 'lap', nev: 'Csillagpor', ar: 8, leiras: 'Apró csillagok villannak fel a lapjaidon.' },
+  { id: 'holo', fajta: 'lap', nev: 'Szivárvány hologram', ar: 12, leiras: 'Színjátszó hologramréteg.' },
+  { id: 'parazs', fajta: 'lap', nev: 'Lángoló keret', ar: 15, leiras: 'Izzó, lüktető keret a lapjaid körül.' },
+  { id: 'smaragd', fajta: 'hat', nev: 'Smaragd hátlap', ar: 4, leiras: 'Zöld-arany hátlap a paklidnak.' },
+  { id: 'ekg', fajta: 'hat', nev: 'Éjszakai ügyelet hátlap', ar: 6, leiras: 'Sötétkék hátlap zöld EKG-vonallal.' },
+  { id: 'pecset', fajta: 'hat', nev: 'Aranypecsét hátlap', ar: 10, leiras: 'Bordó hátlap aranypecséttel.' }];
+function paintDisz(x) {
+  const c = document.createElement('canvas'); c.width = 16; c.height = 18; c.className = 'diszikon';
+  const g = c.getContext('2d'), szin = { arany: ['#ffd766', '#8a5a10', '#fff3c4'], csillag: ['#7a52c4', '#2a1150', '#ffffff'], holo: ['#5fc8ff', '#5a3aa0', '#ff9ad8'], parazs: ['#ff7a1a', '#5a0a0a', '#ffd766'],
+    smaragd: ['#c9a44c', '#0f5a42', '#6dffb0'], ekg: ['#f3d47a', '#101c48', '#68f898'], pecset: ['#f3d47a', '#6a1028', '#ffb42e'] }[x.id];
+  box(g, 2, 1, 12, 16, '#1a0f2e'); box(g, 3, 2, 10, 14, szin[0]); box(g, 4, 3, 8, 12, szin[1]);
+  if (x.id === 'arany') for (let i = 0; i < 8; i++) box(g, 11 - i, 3 + i, 1, 3, szin[2]);
+  if (x.id === 'csillag') for (const [px, py] of [[5, 5], [10, 7], [6, 11], [9, 13]]) { box(g, px - 1, py, 3, 1, szin[2]); box(g, px, py - 1, 1, 3, szin[2]); }
+  if (x.id === 'holo') ['#ff5f8f', '#ffd766', '#6dffb0', '#5fc8ff', '#c466ff'].forEach((f, i) => box(g, 4, 4 + i * 2, 8, 2, f));
+  if (x.id === 'parazs') for (const [px, h] of [[4, 5], [6, 8], [8, 6], [10, 9]]) { box(g, px, 15 - h, 2, h, szin[0]); box(g, px, 15 - h / 2, 2, h / 2, szin[2]); }
+  if (x.id === 'smaragd') { box(g, 7, 7, 2, 4, szin[2]); box(g, 6, 8, 4, 2, szin[2]); }
+  if (x.id === 'ekg') { for (const [px, py, h] of [[4, 9, 1], [5, 9, 1], [6, 8, 1], [7, 5, 8], [8, 10, 3], [9, 9, 1], [10, 9, 1], [11, 9, 1]]) box(g, px, py, 1, h, szin[2]); }
+  if (x.id === 'pecset') { box(g, 6, 7, 4, 4, szin[2]); box(g, 5, 8, 6, 2, szin[2]); box(g, 7, 8, 2, 2, szin[1]); }
+  return c;
+}
+// az oktatói Shop díszei: amíg zárva van, minden kiszürkítve látszik
+async function diszAllapot(who) {
+  try { await Promise.all([loadCards(), cardSync(who)]); } catch { return null; }
+  KARTYA_TAR.osszevet(who);
+  const d = KARTYA_TAR.betolt(who), vert = KARTYA.ellenfelek.filter(e => d.legyozott[e.id]).length;
+  d.disz ||= { veve: {}, lap: '', hat: '' };
+  return { d, vert, ossz: KARTYA.ellenfelek.length, nyitva: vert === KARTYA.ellenfelek.length };
+}
+async function openDisz(who, onBuy) {
+  const first = await diszAllapot(who);
+  if (!first) return toast('A díszek most nem tölthetők be. Ellenőrizd az internetkapcsolatot.');
+  if (document.querySelector('dialog.ask, dialog.herosheet')) return;
+  const d = el('dialog', 'herosheet'), body = el('div'), { d: state, vert, ossz, nyitva } = first;
+  d.style.borderImageSource = `url(${walletFrame()})`;
+  d.append(body);
+  d.onclose = () => d.remove();
+  d.onclick = ev => { if (ev.target === d) d.close(); };
+  const ware = x => {
+    const id = 'disz.' + x.id, owned = bought(who).includes(id), worn = owned && state.disz[x.fajta] === x.id, poor = balance(who) < x.ar * 10;
+    const b = el('button', 'loot-item' + (nyitva ? '' : ' zarva'));
+    b.type = 'button';
+    b.append(paintDisz(x), el('strong', '', x.nev), el('small', '', x.leiras),
+      el('b', 'price' + (nyitva && poor && !owned ? ' poor' : ''), !nyitva ? `🔒 ${x.ar} tallér` : worn ? '✓ Viseled' : owned ? 'Felveszem' : `${x.ar} tallér`));
+    b.disabled = !nyitva || (!owned && poor);
+    b.onclick = () => {
+      if (!owned) { if (!buy(who, id, x.ar * 10)) return; state.disz[x.fajta] = x.id; onBuy(); }
+      else state.disz[x.fajta] = worn ? '' : x.id;
+      KARTYA_TAR.ment(); draw();
+    };
+    return b;
+  };
+  const draw = () => {
+    const top = d.scrollTop, grid = fajta => { const g = el('div', 'loot'); g.append(...DISZEK.filter(x => x.fajta === fajta).map(ware)); return g; };
+    const close = el('button', 'primary', 'Bezárás'); close.type = 'button'; close.onclick = () => d.close();
+    body.replaceChildren(el('h2', '', 'Kártyadíszek'),
+      el('p', 'heroname', nyitva ? `Pénztárcád: ${thaler(balance(who))} arany tallér` : `🔒 Akkor nyílik meg, ha az arénában minden ellenfelet legyőztél (${vert}/${ossz}).`),
+      el('h3', '', 'Lapdíszek'), grid('lap'), el('h3', '', 'Hátlapok'), grid('hat'), close);
+    d.scrollTop = top;
+  };
+  document.body.append(d);
+  draw();
+  d.showModal(); d.scrollTop = 0;
+}
+
 // ---------- kártyalap a polcon: koppintásra tallérért pörgetés, három lapból egy választható ----------
 const CARD_PRICE = 20, SHELF_CARDS = ['lap:0', 'lap:1', 'lap:2', 'lap:3', 'lap:4', 'lap:5', 'lap:6'];
 function paintShelfCard(g, x, y) {
@@ -814,7 +881,9 @@ function shopPage(who) {
     frame.append(b);
   }
   const open = (tab, label) => pixelButton('sign', label, () => openShop(who, tab, restock));
-  counter.append(purse, open('potions', 'Bájitalok'), open('items', 'Felszerelés'));
+  const disz = pixelButton('sign zarva', 'Díszek 🔒', () => openDisz(who, restock));
+  diszAllapot(who).then(a => { if (a?.nyitva) { disz.classList.remove('zarva'); disz.textContent = 'Díszek'; } });
+  counter.append(purse, open('potions', 'Bájitalok'), open('items', 'Felszerelés'), disz);
   scene.prepend(counter);
   restock();
   return scene;

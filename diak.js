@@ -16,9 +16,10 @@ function diakRedeem(i, value) {
   if (i in s.bevaltva) return false;
   s.bevaltva[i] = value; diakSave(s); return true;
 }
-function diakSpend() {
-  if (diakBalance() < DIAK.porgetes) return false;
-  const s = diakState(); s.porgetes++; diakSave(s); return true;
+function diakSpend(ar = DIAK.porgetes) {
+  if (diakBalance() < ar) return false;
+  // a díszek ára pörgetésre átszámolva kerül a költések közé
+  const s = diakState(); s.porgetes += ar / DIAK.porgetes; diakSave(s); return true;
 }
 // hány órát olvasott be, és ebből hány kell egy-egy ellenfélhez
 function diakLessons() {
