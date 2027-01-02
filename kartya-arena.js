@@ -19,7 +19,7 @@ const KARTYA_TAR = (() => {
     const d = betolt(ki), suly = { alap: 6, ritka: 3, epikus: 1.5, legendas: .7 };
     if (!d.var) return [];
     if (d.var.lapok?.length && d.var.lapok.every(id => hianyzik(d, KARTYA.lapok[id]))) return d.var.lapok;
-    const hiany = Object.values(KARTYA.lapok).filter(l => hianyzik(d, l) && KARTYA.jar(l, ki)), harom = [];
+    const hiany = Object.values(KARTYA.lapok).filter(l => hianyzik(d, l) && KARTYA.jar(l, ki) && KARTYA.sorsolhato(l, d)), harom = [];
     while (harom.length < 3 && hiany.length) {
       let r = Math.random() * hiany.reduce((a, l) => a + (suly[l.ritkasag] || 1), 0);
       let i = hiany.findIndex(l => (r -= suly[l.ritkasag] || 1) <= 0); if (i < 0) i = 0;
@@ -394,6 +394,7 @@ p{max-width:520px;margin:0 auto 8px}
   const diak = typeof TEST_STUDENT === 'string' && ki === TEST_STUDENT;
   // a belgyógyászati ellenfelek (oktato) csak az oktatóknak látszanak; a lista végén állnak
   const ellenDb = KARTYA.ellenfelek.filter(e => !(diak && e.oktato)).length;
+  const eletE = e => (!diak && e.oktatoElet) || e.elet;   // az oktatóknál néhány ellenfél kevesebb életerővel indul
   const oraKell = i => diak ? Math.max(0, diakNeed(i)) : 0;
   const oraMegvan = i => !diak || diakLessons().have >= oraKell(i);
   const nyitvaE = (d, i) => (i === 0 || !!d.legyozott[KARTYA.ellenfelek[i - 1].id]) && oraMegvan(i);
@@ -527,7 +528,7 @@ p{max-width:520px;margin:0 auto 8px}
       const nyitva = nyitvaE(d, i), gyozelem = d.legyozott[e.id] || 0;
       const mi = !(i === 0 || d.legyozott[KARTYA.ellenfelek[i - 1].id]) ? 'Előbb győzd le az előzőt'
         : !oraMegvan(i) ? `🔒 A ${oraKell(i)}. órától (most: ${diakLessons().have})`
-        : `${e.elet} életerő · ${gyozelem < JUTALMAS ? `még ${JUTALMAS - gyozelem} győzelem ad lapot` : 'több lapot nem ad'}`;
+        : `${eletE(e)} életerő · ${gyozelem < JUTALMAS ? `még ${JUTALMAS - gyozelem} győzelem ad lapot` : 'több lapot nem ad'}`;
       return `<button class="g ell" data-a="harc" data-i="${i}" ${nyitva && n === KARTYA.szabaly.pakli ? '' : 'disabled'}>${rajz(e.kep)}<span>${e.nev}<small>${mi}</small></span></button>`;
     }).join('');
     kep.innerHTML = fej('🃏 Aréna', 'kilep', '<button class="g" data-a="sugo">?</button>') +
@@ -551,7 +552,7 @@ ${diak ? '' : '<p>Felszerelés: a Shopban vett tárgyakból helyenként egyet vi
     const csoport = KARTYA.keszletek.filter(k => k.gyujtheto !== false && !(k.oktato && diak)).map(k => {
       const lapok = k.lapok.map(l => KARTYA.lapok[l.id]).filter(l => l.gyujtheto).sort((a, b) => a.ar - b.ar);
       const van = lapok.reduce((s, l) => s + Math.min(d.gy[l.id] || 0, KARTYA.maxPeldany(l.id)), 0), ossz = lapok.reduce((s, l) => s + KARTYA.maxPeldany(l.id), 0);
-      return `<h3>${k.nev} – ${van}/${ossz} lap összegyűjtve</h3><div class="racs">` + lapok.map(l => {
+      return `<h3>${k.nev} – ${van}/${ossz} lap összegyűjtve</h3>` + (lapok.every(l => KARTYA.sorsolhato(l, d)) ? '' : '<p style="text-align:center">🔒 Ezek a lapok a COVID-19 hullám legyőzése után sorsolhatók.</p>') + `<div class="racs">` + lapok.map(l => {
         const t = d.gy[l.id] || 0, p = d.pakli[l.id] || 0;
         return `<div>${lapHtml(l.id, null, t ? '' : 'nincs', `data-a="leiras" data-id="${l.id}"`)}<div class="db">` +
           (t ? `<button class="g" data-a="le" data-id="${l.id}" ${p ? '' : 'disabled'}>−</button><span>${p}/${t}</span><button class="g" data-a="fel" data-id="${l.id}" ${p < t && n < KARTYA.szabaly.pakli ? '' : 'disabled'}>+</button>` : '<span style="margin:auto;opacity:.6">hiányzik</span>') + '</div></div>';
@@ -577,7 +578,7 @@ ${diak ? '' : '<p>Felszerelés: a Shopban vett tárgyakból helyenként egyet vi
     if (typeof stat === 'function') stat('csata-indul-' + ellen.id);
     const d = KARTYA_TAR.betolt(ki);
     sajatFelsz = Object.values(valasztott(d));
-    A = MOTOR.uj({ paklik: [d.pakli, ellen.pakli], elet: [KARTYA.szabaly.hosElet, Math.round(ellen.elet * (kihivas ? KIH_EROSEBB : 1))], mag: Math.random() * 1e9 | 0,
+    A = MOTOR.uj({ paklik: [d.pakli, ellen.pakli], elet: [KARTYA.szabaly.hosElet, kihivas ? Math.round(ellen.elet * KIH_EROSEBB) : eletE(ellen)], mag: Math.random() * 1e9 | 0,
       felsz: [sajatFelsz, diak ? [] : ellen.felsz || []].map(l => l.map(id => FELSZ[id])), kezdoElet: [kihivas?.elet] });   // a maximum marad a teljes életerő, addig lehet gyógyulni
     kep.innerHTML = fej(ellen.nev, 'felad', '<button class="g" data-a="sugo">?</button>') +
       '<div class="meccs"><div class="hos" id="eh" data-hos="1"></div><div class="pakli" id="ep"></div><div class="tabla" id="et"></div><div id="koz"><div id="uzenet"></div><button class="g f" id="vege" data-a="vege">Kör vége</button><div id="info"></div></div><div class="pakli" id="sp"></div><div class="tabla" id="st"></div><div class="hos" id="sh" data-hos="0"></div><div id="kez"></div></div>';
@@ -761,7 +762,7 @@ ${diak ? '' : '<p>Felszerelés: a Shopban vett tárgyakból helyenként egyet vi
       harom.map(() => '<div class="rekesz"><div class="elol"></div><div class="hatul"><div class="hatlap"></div></div></div>').join('') + '</div>' +
       `<button class="g f" data-a="elvisz" disabled>Ezt viszem</button>${hatra > 1 ? `<small>Még ${hatra} lapot választhatsz</small>` : ''}`;
     kep.append(t);
-    const rekeszek = [...t.querySelectorAll('.rekesz')], mind = Object.values(KARTYA.lapok).filter(l => KARTYA.jar(l, ki));
+    const rekeszek = [...t.querySelectorAll('.rekesz')], mind = Object.values(KARTYA.lapok).filter(l => KARTYA.jar(l, ki) && KARTYA.sorsolhato(l, KARTYA_TAR.betolt(ki)));
     const nyugodt = matchMedia('(prefers-reduced-motion:reduce)').matches;
     // a lap a saját tengelye körül forog; amíg a hátlapja látszik, az előlapja észrevétlenül cserélődik
     const mutat = (r, id) => { r.querySelector('.elol').innerHTML = lapHtml(id, null, '', `data-a="valaszt" data-id="${id}"`); };

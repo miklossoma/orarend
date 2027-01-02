@@ -24,6 +24,8 @@ const KARTYA = {
   // gyűjtheti-e ez a játékos: a klinikai lapok csak az oktatóknak járnak
   jar(l, ki) { return l.gyujtheto && !(l.oktato && typeof TEST_STUDENT === 'string' && ki === TEST_STUDENT); },
   // ebből a lapból legfeljebb ennyi lehet a gyűjteményben és a pakliban
+  // a klinikai lapok csak a COVID-19 hullám legyőzése után sorsolhatók; 'd' a játékos mentett állása
+  sorsolhato(l, d) { return l.keszlet !== 'klinika' || !!d.legyozott.covid; },
   maxPeldany(id) { return this.lapok[id]?.ritkasag === 'legendas' ? 1 : 2; },
 };
 // szabályok egy helyen
@@ -109,10 +111,10 @@ KARTYA.ellenfelek = [
   { id: 'mssa', nev: 'MSSA-raj', elet: 20, hatter: 'kor', kep: 'e_mssa', pakli: { mssa: 3, mssa2: 5, csokiagar: 3, mrsa: 4, veresagar: 2, laz: 3 } },
   { id: 'mrsa', felsz: ['pajzs'], nev: 'MRSA-banda', elet: 22, hatter: 'dzsungel', kep: 'e_mrsa', pakli: { mssa2: 3, csokiagar: 3, mrsa: 5, veresagar: 3, tumor: 2, laz: 2, gyulladas: 2 } },
   { id: 'blast', felsz: ['kagylo'], nev: 'Blasztok', elet: 24, hatter: 'ocean', kep: 'e_blast', pakli: { mssa2: 3, mrsa: 2, blast: 8, tumor: 3, gyulladas: 2, laz: 2 } },
-  { id: 'covid', felsz: ['rovidkard'], nev: 'COVID-19 hullám', elet: 22, hatter: 'ho', kep: 'e_covid', pakli: { mssa2: 5, mrsa: 5, covid: 6, tumor: 1, laz: 2, gyulladas: 1 } },
-  { id: 'cre', felsz: ['rozsdas', 'bohoc'], nev: 'CRE', elet: 30, hatter: 'lava', kep: 'e_cre', pakli: { mssa2: 2, mrsa: 5, covid: 4, tumor: 3, cre: 4, gyulladas: 2 } },
+  { id: 'covid', felsz: ['rovidkard'], nev: 'COVID-19 hullám', elet: 22, oktatoElet: 18, hatter: 'ho', kep: 'e_covid', pakli: { mssa2: 5, mrsa: 5, covid: 6, tumor: 1, laz: 2, gyulladas: 1 } },
+  { id: 'cre', felsz: ['rozsdas', 'bohoc'], nev: 'CRE', elet: 30, oktatoElet: 26, hatter: 'lava', kep: 'e_cre', pakli: { mssa2: 2, mrsa: 5, covid: 4, tumor: 3, cre: 4, gyulladas: 2 } },
   // a CRE után: csak az oktatóknak
-  { id: 'ra', felsz: ['vasvert'], nev: 'Rheumatoid arthritis', elet: 38, hatter: 'dzsungel', kep: 'e_ra', oktato: true, pakli: { anti: 3, pannus: 4, merevseg: 3, covid: 3, cre: 3, gyulladas: 4 } },
+  { id: 'ra', felsz: ['vasvert'], nev: 'Rheumatoid arthritis', elet: 38, oktatoElet: 34, hatter: 'dzsungel', kep: 'e_ra', oktato: true, pakli: { anti: 3, pannus: 4, merevseg: 3, covid: 3, cre: 3, gyulladas: 4 } },
   { id: 'sle', felsz: ['rozsdas', 'kard'], nev: 'SLE', elet: 44, hatter: 'ej', kep: 'e_sle', oktato: true, pakli: { anti: 4, immunkomplex: 5, flare: 4, covid: 2, cre: 4, gyulladas: 1 } },
   { id: 'colon', felsz: ['keresztes'], nev: 'Colon tumor', elet: 44, hatter: 'kor', kep: 'e_colon', oktato: true, pakli: { polip: 4, meta: 6, carcinoma: 3, verzes: 3, cre: 5, gyulladas: 2 } },
   { id: 'all', felsz: ['rozsdas', 'kagylo'], nev: 'T-ALL', elet: 58, hatter: 'ocean', kep: 'e_all', oktato: true, pakli: { blast: 5, hsm: 3, hiperleuk: 4, gyulladas: 3, covid: 2, cre: 5, infiltracio: 2 } },
