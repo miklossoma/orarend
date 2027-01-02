@@ -1059,23 +1059,39 @@ async function loadTeacherConfig(pw) {
 }
 async function showTeacherSet() {
   // a névlistában mindhárom képzés oktatói szerepelnek, akkor is, ha az eszközön most csak az egyik órarend van betöltve
-  const all = [...data.events];
-  for (const p of ['hu', 'en', 'de']) all.push(...((p === 'hu' ? await huData().catch(() => null) : await programData(p))?.events || []).map(e => ({ ...e, teachers: e.teachers.map(fixName) })));
-  const names = teacherList(all).sort((a,b) => a.localeCompare(b, 'hu'));
   let saved = {}; try { saved = JSON.parse(store.get(TEACHER)) || {}; } catch {}
-  if (testAlive()) names.push(TEST_TEACHER, TEST_STUDENT);
-  $('teacherName').replaceChildren(new Option('Válassz…', ''), ...names.map(n => new Option(n, n)));
-  $('teacherName').value = names.includes(saved.name) ? saved.name : '';
-  $('teacherName').onchange();
+  const loaded = {};
+  const fill = () => {
+    const all = [...data.events, ...Object.values(loaded).flatMap(d => d?.events || []).map(e => ({ ...e, teachers: e.teachers.map(fixName) }))];
+    const names = teacherList(all).sort((a,b) => a.localeCompare(b, 'hu'));
+    if (testAlive()) names.push(TEST_TEACHER, TEST_STUDENT);
+    const select = $('teacherName'), options = ['', ...names];
+    if (options.join('|') === [...select.options].map(o => o.value).join('|')) return;
+    const picked = select.value || saved.name;
+    select.replaceChildren(new Option('Válassz…', ''), ...names.map(n => new Option(n, n)));
+    select.value = names.includes(picked) ? picked : '';
+    select.onchange();
+  };
+  // először a készüléken meglévő órarendekből: ehhez nem kell a hálózatra várni
+  await Promise.all(['hu', 'en', 'de'].map(async p => { loaded[p] = await savedSheet(p); }));
+  $('teacherName').replaceChildren();
+  fill();
   $('teacherMail').value = saved.email || '';
   $('teacherBtn').hidden = $('teacherLogin').hidden = true; $('teacherSet').hidden = false;
   $('teacherOut').hidden = false;
+  // ami hiányzik, a háttérben, egyszerre töltődik le, és a lista utána kiegészül
+  for (const p of ['hu', 'en', 'de']) if (!loaded[p])
+    (p === 'hu' ? huData() : programData(p)).then(d => { loaded[p] = d; fill(); }).catch(() => {});
 }
 $('teacherBtn').onclick = async () => {
+  const btn = $('teacherBtn');
   if (store.get(TPW)) {
-    try { tcfg = await loadTeacherConfig(store.get(TPW)); return showTeacherSet(); } catch {}
+    const label = btn.textContent;
+    btn.disabled = true; btn.textContent = 'Betöltés…';
+    try { tcfg = await loadTeacherConfig(store.get(TPW)); return await showTeacherSet(); } catch {}
+    finally { btn.disabled = false; btn.textContent = label; }
   }
-  $('teacherBtn').hidden = true; $('teacherLogin').hidden = false; $('teacherPw').focus();
+  btn.hidden = true; $('teacherLogin').hidden = false; $('teacherPw').focus();
 };
 // kijelentkezés: az eszköz elfelejti az oktatói jelszót; az újratöltés a memóriából is törli a visszafejtett adatokat
 $('teacherOut').onclick = async () => {
