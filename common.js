@@ -68,11 +68,13 @@ function readBlock(rows, headRow) {
   rows.forEach((r, i) => {
     if (i <= headRow) return;
     const [a, b, c, d, e, f] = [0,1,2,3,4,5].map(k => String(r[k] ?? '').trim());
-    if (r[0] instanceof Date) { date = toDate(r[0]); time = null; lastSpan = null; }
+    // a dátum lehet dátumcella vagy szövegként beírt dátum (pl. 2027.01.11)
+    const day = toDate(r[0] instanceof Date ? r[0] : a);
+    if (day) { date = day; time = null; lastSpan = null; }
     // többnapos (külső) gyakorlat: az A vagy a „Mikor?” oszlopban dátumtartomány, a neve a „Mi?” (vagy a „Mikor?”) oszlopban
     const year = date?.slice(0, 4) || String(rows.slice(0, headRow).flat().join(' ').match(/20\d\d/)?.[0] || '');
     const lunchRow = LUNCH.test(b);
-    const inA = a && !(r[0] instanceof Date) && !lunchRow ? parseSpan(a, year) : null;
+    const inA = a && !day && !lunchRow ? parseSpan(a, year) : null;
     // a „Mikor?” oszlopban csak évszámmal együtt, hogy egy pontos írású időpont ne számítson dátumnak
     const inB = !inA && /20\d\d|[a-záéíóöőúüű]{3}/i.test(b) ? parseSpan(b, year) : null;
     let span = inA || inB;
