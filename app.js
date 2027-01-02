@@ -936,7 +936,7 @@ function render() {
   if (view === 'ach') { $('pager').hidden = true; return renderAchievements(); }
   if (view === 'materials') { $('pager').hidden = true; return renderMaterials(); }
   if (view === 'topics') { $('pager').hidden = true; return renderTopics(); }
-  if (teacher && ['day','week','month'].includes(view)) {
+  if (teacher && iso(new Date()) < TEST_END && ['day','week','month'].includes(view)) {
     const demo = item(demoLesson(), 'row');
     demo.classList.add('demo'); demo.onclick = null;
     $('list').append(demo);
@@ -1321,7 +1321,7 @@ const appBox = el('div', 'pushbox');
 appBox.append(el('b', '', 'Az app letöltése'), el('p', '', 'Mutasd meg a kódot: a telefon kamerájával beolvasva megnyílik az app.'));
 appBox.append(Object.assign(el('button', 'primary', '▦ QR-kód az app letöltéséhez'), { onclick: showAppQr }));
 
-// próbaóra: minden oktató látja, a többi óra fölött
+// próbaóra: TEST_END-ig minden oktató látja, a többi óra fölött
 const demoLesson = () => ({ demo:true, date:iso(new Date()), start:'00:00', end:'23:59', type:'', title:'Próba óra', place:'Kipróbáláshoz', groups:[], groupText:'próba', teachers:[teacher.name], lang:'' });
 
 // e-mailben küldött vetítési link: csak az oktatói jelszó kell hozzá
@@ -1687,9 +1687,9 @@ function load() {
   })().finally(() => loading = null);
 }
 
-// Tesztórák a blokk kezdete előtt: minden alcsoportnak, minden oktató órarendjében. 2027.01.04-től eltűnnek,
+// Tesztórák a blokk kezdete előtt: minden alcsoportnak, minden oktató órarendjében. 2027.01.03-tól eltűnnek (a „Próba óra” is),
 // és az értük a készüléken gyűjtött achievmentek is törlődnek.
-const TEST_END = '2027-01-04';
+const TEST_END = '2027-01-03';
 // csupa olyan helyszín, amit a térkép ismer
 const TEST_PLACES = ['Tanterem', 'Haynal terem', 'MSD terem', 'Baross 2. emelet', 'Könyvtár', 'B épület', 'G épület', 'Bőr klinika'];
 function testLessons() {
