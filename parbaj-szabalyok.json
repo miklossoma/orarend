@@ -1,0 +1,29 @@
+{
+  "rules": {
+    "szobak": {
+      "$kod": {
+        ".read": true,
+        "host": {
+          ".write": "!data.exists() && $kod.matches(/^[A-Z]{4}$/)",
+          ".validate": "newData.isString() && newData.val().length < 3000"
+        },
+        "vendeg": {
+          ".write": "!data.exists() && root.child('szobak').child($kod).child('host').exists()",
+          ".validate": "newData.isString() && newData.val().length < 3000"
+        },
+        "lepesek": {
+          "$n": {
+            ".write": "!data.exists() && root.child('szobak').child($kod).child('vendeg').exists()",
+            ".validate": "newData.isString() && newData.val().length < 200"
+          }
+        },
+        "felad": {
+          "$ki": {
+            ".write": "!data.exists() && root.child('szobak').child($kod).child('host').exists()",
+            ".validate": "newData.val() === true && ($ki === 'h' || $ki === 'v')"
+          }
+        }
+      }
+    }
+  }
+}
