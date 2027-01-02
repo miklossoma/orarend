@@ -9,12 +9,27 @@ const MOTOR = (K => {
   const pakliLista = p => Object.entries(p).flatMap(([id, n]) => Array(n).fill(id));
   const jelez = (a, e) => a.esemeny && a.esemeny.push(e);
 
-  function uj({ paklik, elet = [SZ.hosElet, SZ.hosElet], mag = 1 }) {
+  // a hős felszerelése: a tárgyak hatásai összeadva
+  function felszerel(j, lista) {
+    for (const f of lista) {
+      j.maxElet += f.elet || 0; j.elet += f.elet || 0; j.pajzs += f.pajzs || 0; j.tompit += f.tompit || 0;
+      if (f.fegyver) j.fegyver = { ...f.fegyver, kesz: false };
+      if (f.huzKor) j.huzKor = f.huzKor;
+      if (f.gyogyKor) j.gyogyKor = f.gyogyKor;
+      if (f.manaKor) j.manaKor = f.manaKor;
+    }
+  }
+  function uj({ paklik, elet = [SZ.hosElet, SZ.hosElet], mag = 1, felsz = [], kezdoElet = [] }) {
     const a = { mag, kor: 0, soron: 0, gyoztes: null, uid: 1, esemeny: [],
-      j: paklik.map((p, i) => ({ elet: elet[i], maxElet: elet[i], mana: 0, maxMana: 0, faradas: 0, kez: [], pakli: [], tabla: [] })) };
+      j: paklik.map((p, i) => ({ elet: elet[i], maxElet: elet[i], mana: 0, maxMana: 0, faradas: 0, pajzs: 0, tompit: 0, sajatKor: 0, fegyver: null, kez: [], pakli: [], tabla: [] })) };
+    a.j.forEach((j, i) => { felszerel(j, felsz[i] || []); if (kezdoElet[i] != null) j.elet = Math.min(j.maxElet, kezdoElet[i]); });
     a.j.forEach((j, i) => { j.pakli = kever(a, pakliLista(paklik[i])); });
     for (let i = 0; i < SZ.kezdoLap; i++) { huz(a, 0); huz(a, 1); }
     huz(a, 1);   // a másodiknak lépő egy lappal többet kap
+    a.j.forEach((j, s) => (felsz[s] || []).forEach(f => {
+      for (let i = 0; i < (f.lap || 0); i++) huz(a, s);
+      if (f.kezdoSeb) sebez(a, { hos: 1 - s }, f.kezdoSeb);
+    }));
     korKezd(a, 0);
     return a;
   }
@@ -33,7 +48,9 @@ const MOTOR = (K => {
 
   function sebez(a, cel, n, varazs) {
     if (n <= 0) return 0;
-    if (cel.hos !== undefined) { a.j[cel.hos].elet -= n; jelez(a, { e: 'sebez', cel, n }); return n; }
+    if (cel.hos !== undefined) {
+      const j = a.j[cel.hos], p = Math.min(j.pajzs, n);   // előbb a pajzspontok fogynak
+      j.pajzs -= p; j.elet -= n - p; jelez(a, { e: 'sebez', cel, n }); return n; }
     const h = keres(a, cel.u); if (!h) return 0;
     if (varazs && van(h.x, 'rezisztens')) n = Math.floor(n / 2);
     if (n <= 0) return 0;
@@ -97,7 +114,11 @@ const MOTOR = (K => {
   function korKezd(a, s) {
     a.soron = s; a.kor++;
     const j = a.j[s];
-    j.maxMana = Math.min(SZ.maxMana, j.maxMana + 1); j.mana = j.maxMana;
+    j.maxMana = Math.min(SZ.maxMana, j.maxMana + 1); j.sajatKor++;
+    j.mana = j.maxMana + (j.sajatKor <= (j.manaKor || 0) ? 1 : 0);
+    if (j.fegyver) j.fegyver.kesz = true;
+    if (j.huzKor && j.sajatKor % j.huzKor === 0) huz(a, s);
+    if (j.gyogyKor && j.sajatKor % j.gyogyKor[0] === 0) gyogyit(a, { hos: s }, j.gyogyKor[1]);
     for (const x of j.tabla) { x.kesz = true; if (van(x, 'regeneral')) gyogyitMereg(a, x, 2); }
     huz(a, s);
     takarit(a);
@@ -129,6 +150,13 @@ const MOTOR = (K => {
     // Védő: csak a hőst óvja, az egységek közben is támadhatók
     return vedok.length ? t.map(x => ({ u: x.u })) : [...t.map(x => ({ u: x.u })), { hos: o }];
   }
+  // a fegyver lehetséges célpontjai; a védő a hőst itt is óvja
+  function fegyverCelok(a) {
+    const s = a.soron, f = a.j[s].fegyver, o = 1 - s, t = a.j[o].tabla;
+    if (!f || !f.kesz || f.toltes <= 0 || a.gyoztes !== null) return [];
+    const egys = t.map(x => ({ u: x.u }));
+    return f.mind || t.some(x => van(x, 'vedo')) ? egys : [...egys, { hos: o }];
+  }
   const egyezik = (c, d) => c && d && c.hos === d.hos && c.u === d.u;
   // végrehajt egy lépést; hibás lépésnél false, és nem változik semmi
   function lep(a, m) {
@@ -152,12 +180,22 @@ const MOTOR = (K => {
       hatas(a, s, id, 'kijatszas', m.cel, forras);
       takarit(a); return true;
     }
+    if (m.l === 'fegyver') {
+      if (!fegyverCelok(a).some(c => egyezik(c, m.cel))) return false;
+      const f = j.fegyver; f.kesz = false; f.toltes--;
+      jelez(a, { e: 'fegyver', s, cel: m.cel });
+      for (const c of f.mind ? a.j[1 - s].tabla.map(x => ({ u: x.u })) : [m.cel]) {
+        sebez(a, c, f.seb);
+        if (f.fagy && c.u) { const x = keres(a, c.u)?.x; if (x) { x.fagy = 1; jelez(a, { e: 'fagy', cel: c }); } }
+      }
+      takarit(a); return true;
+    }
     if (m.l === 'tamad') {
       if (!tamadCelok(a, m.u).some(c => egyezik(c, m.cel))) return false;
       const x = keres(a, m.u).x, y = m.cel.u ? keres(a, m.cel.u).x : null;
       x.kesz = false;
       jelez(a, { e: 'tamad', u: x.u, cel: m.cel });
-      const adott = sebez(a, m.cel, x.t);
+      const adott = sebez(a, m.cel, y ? x.t : Math.max(0, x.t - a.j[m.cel.hos].tompit));
       if (y) {
         if (adott && van(x, 'mereg')) y.mereg = true;
         if (sebez(a, { u: x.u }, y.t) && van(y, 'mereg')) x.mereg = true;
@@ -166,7 +204,7 @@ const MOTOR = (K => {
     }
     return false;
   }
-  return { uj, lep, lapCelok, tamadCelok, keres, pakliLista };
+  return { uj, lep, lapCelok, tamadCelok, fegyverCelok, keres, pakliLista };
 })(typeof KARTYA !== 'undefined' ? KARTYA : require('./kartyak.js'));
 
 // ---------- gépi játékos ----------
@@ -175,7 +213,7 @@ const GEP = (K => {
     const o = 1 - s;
     if (a.gyoztes !== null) return a.gyoztes === s ? 1e6 : a.gyoztes === o ? -1e6 : 0;
     const egyseg = x => { const k = K.lapok[x.id].kulcs; return x.t * 1.6 + x.e + 1 + (k.includes('vedo') ? 1.5 : 0) + (k.includes('ujjaszuletes') && !x.feltamadt ? 3 : 0) - (x.mereg ? 1.5 : 0) - (x.fagy ? x.t * .6 : 0); };
-    const fel = i => { const j = a.j[i]; return Math.sqrt(Math.max(0, j.elet)) * 7 + j.elet * .25 + j.tabla.reduce((n, x) => n + egyseg(x), 0) + j.kez.length * 1.2; };
+    const fel = i => { const j = a.j[i]; return Math.sqrt(Math.max(0, j.elet + j.pajzs)) * 7 + (j.elet + j.pajzs) * .25 + (j.fegyver ? j.fegyver.toltes * j.fegyver.seb * .5 : 0) + j.tabla.reduce((n, x) => n + egyseg(x), 0) + j.kez.length * 1.2; };
     return fel(s) - fel(o);
   }
   function lepesek(a) {
@@ -188,6 +226,7 @@ const GEP = (K => {
       else { c.forEach(cel => out.push({ l: 'kijatsz', i, cel })); if (K.lapok[id].tipus === 'egyseg') out.push({ l: 'kijatsz', i }); }
     });
     for (const x of j.tabla) for (const cel of MOTOR.tamadCelok(a, x.u)) out.push({ l: 'tamad', u: x.u, cel });
+    for (const cel of MOTOR.fegyverCelok(a)) { out.push({ l: 'fegyver', cel }); if (j.fegyver.mind) break; }
     return out;
   }
   // a legjobb következő lépés; 'gyengeseg' (0–1): ennyi eséllyel kapkodva választ

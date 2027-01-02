@@ -660,17 +660,24 @@ function pixelAsk(title, lines, ok = 'Oké', icon = null) {
   });
 }
 // minden árucikk egy helyen: tárgy vagy bájital
+// az Aréna-felszerelés egy része csak egy ellenfél legyőzése után vehető meg; a visszaadott név az ellenfélé, ha még zárva
+function felszZar(who, id) {
+  const k = FELSZ[id]?.kell;
+  return !k || (typeof KARTYA_TAR !== 'undefined' && KARTYA_TAR.betolt(who).legyozott[k]) ? '' : FELSZ_ELLEN[k];
+}
 function wareInfo(who, id) {
   const p = POTIONS[id];
   if (p) return { name: p.name, icon: size => potionIcon(id, size), lines: [POTION_KINDS[p.kind].text(p.value)], price: p.price, sold: false, have: potionCount(who, id) };
   const it = ITEMS[id], sold = heroOf(who).owned.includes(id), slot = Object.entries(SLOTS).find(([s]) => slotKind(s) === it.slot)[1];
-  return { name: it.name, icon: size => itemIcon(id, size), price: Math.round(it.price * 10), sold, have: 0,
-    lines: [`${slot}${it.type === 'kard' ? ' · kard' : it.type === 'bot' ? ' · varázsbot' : ''}${it.two ? ' · kétkezes' : ''}`, ...itemText(it).split(', ')] };
+  const f = FELSZ[id];
+  return { name: it.name, icon: size => itemIcon(id, size), price: Math.round(it.price * 10), sold, have: 0, zar: felszZar(who, id),
+    lines: f ? [`${FELSZ_HELY[f.hely]}${it.two ? ' · kétkezes' : ''}`, f.szoveg]
+      : [`${slot}${it.type === 'kard' ? ' · kard' : it.type === 'bot' ? ' · varázsbot' : ''}${it.two ? ' · kétkezes' : ''}`, ...itemText(it).split(', ')] };
 }
 // megvétel rákérdezéssel; igaz, ha megtörtént
 async function purchase(who, id) {
   const w = wareInfo(who, id);
-  if (w.sold || balance(who) < w.price) return false;
+  if (w.sold || w.zar || balance(who) < w.price) return false;
   if (!await pixelAsk('Megveszed?', [w.name, `${thaler(w.price)} arany tallér`], 'Oké', w.icon(72))) return false;
   return buy(who, id, w.price);
 }
@@ -679,11 +686,12 @@ function openWare(who, id, onBuy) {
   const w = wareInfo(who, id), d = el('dialog', 'herosheet ask'), row = el('div', 'askrow'), poor = balance(who) < w.price;
   d.style.borderImageSource = `url(${walletFrame()})`;
   const stats = el('ul', 'props'); stats.append(...w.lines.map(t => el('li', '', t)));
-  const take = pixelButton('pix ok', w.sold ? 'Megvan' : 'Megveszem', async () => { d.close(); if (await purchase(who, id)) onBuy(); });
-  take.disabled = w.sold || poor;
+  const take = pixelButton('pix ok', w.sold ? 'Megvan' : w.zar ? '🔒 Zárva' : 'Megveszem', async () => { d.close(); if (await purchase(who, id)) onBuy(); });
+  take.disabled = w.sold || !!w.zar || poor;
   row.append(pixelButton('pix back', 'Vissza', () => d.close()), take);
   d.append(el('h2', '', w.name), w.icon(96), stats, el('p', 'price', `${thaler(w.price)} arany tallér`),
-    el('p', 'heroname', `Pénztárcád: ${thaler(balance(who))}${w.have ? ` · nálad: ${w.have}` : ''}${poor && !w.sold ? ' · nincs rá elég' : ''}`), row);
+    el('p', 'heroname', `Pénztárcád: ${thaler(balance(who))}${w.have ? ` · nálad: ${w.have}` : ''}${poor && !w.sold && !w.zar ? ' · nincs rá elég' : ''}`), row);
+  if (w.zar) row.before(el('p', 'heroname', `Előbb győzd le az arénában: ${w.zar}`));
   d.onclose = () => d.remove();
   d.onclick = ev => { if (ev.target === d) d.close(); };
   document.body.append(d);
@@ -697,7 +705,7 @@ const SHELF_SPOTS = [[9, 62, 66], [119, 169, 73], [116, 172, 104], [10, 82, 109]
 function stockShelves(ids, cards = []) {
   const goods = [...ids];
   for (let i = goods.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [goods[i], goods[j]] = [goods[j], goods[i]]; }
-  const room = SHELF_SPOTS.map(([x0, x1]) => Math.floor((x1 - x0) / 15.5)), count = room.map(() => 0);
+  const room = SHELF_SPOTS.map(([x0, x1]) => Math.max(1, Math.floor((x1 - x0 + 4) / 23.5))), count = room.map(() => 0);
   // a kártyalapok mindig a felrakott áruk közé kerülnek
   const places = room.reduce((a, b) => a + b, 0) - cards.length;
   for (const card of cards) goods.splice(Math.floor(Math.random() * Math.min(goods.length + 1, places)), 0, card);
@@ -705,7 +713,7 @@ function stockShelves(ids, cards = []) {
   const placed = [];
   SHELF_SPOTS.forEach(([x0, x1, y], i) => {
     const gap = (x1 - x0) / (count[i] || 1);
-    for (let k = 0; k < count[i]; k++) placed.push({ id: goods[placed.length], x: Math.round(x0 + gap * (k + .5) - 8), y: y - 17 });
+    for (let k = 0; k < count[i]; k++) placed.push({ id: goods[placed.length], x: Math.round(x0 + gap * (k + .5) - 11), y: y - 23 });
   });
   return placed;
 }
@@ -840,10 +848,16 @@ function openShop(who, tab, onBuy) {
         .map(([id, p]) => ware(potionIcon(id), p.name, k.text(p.value), p.price, potionCount(who, id), id))));
     } else {
       const owned = new Set(heroOf(who).owned);
-      for (const [slot, label] of Object.entries(SLOTS)) {
-        if (slot === 'gyuru2') continue;
-        parts.push(el('h3', '', label), grid(Object.entries(ITEMS).filter(([, it]) => it.slot === slotKind(slot))
-          .map(([id, it]) => ware(itemIcon(id, 40), it.name, itemText(it) + (it.two ? ' · kétkezes' : ''), Math.round(it.price * 10), owned.has(id), id))));
+      parts.push(el('p', 'heroname', 'Ezek a tárgyak az Arénában is hatnak. Harc előtt a Harc menü „Felszerelés” gombjánál választhatsz közülük.'));
+      for (const [hely, label] of [['fegyver', 'Fegyverek'], ['vedelem', 'Pajzsok és páncélok'], ['kiegeszito', 'Sisakok, kalapok, nyakékek']]) {
+        const list = Object.keys(FELSZ).filter(id => FELSZ[id].hely === hely).sort((a, b) => FELSZ[a].ar - FELSZ[b].ar).map(id => {
+          const it = ITEMS[id], zar = owned.has(id) ? '' : felszZar(who, id);
+          const b = ware(itemIcon(id, 72), it.name, FELSZ[id].szoveg + (it.two ? ' · kétkezes' : ''), Math.round(it.price * 10), owned.has(id), id);
+          if (zar) { b.classList.add('zarva'); b.disabled = true; b.append(el('small', 'why', `🔒 Győzd le: ${zar}`)); b.querySelector('.price').classList.remove('poor'); }
+          return b;
+        });
+        const g = grid(list); g.classList.add('nagy');
+        parts.push(el('h3', '', label), g);
       }
     }
     parts.push(button('primary', 'Bezárás', () => d.close()));
@@ -853,22 +867,23 @@ function openShop(who, tab, onBuy) {
   document.body.append(d);
   draw();
   d.showModal(); d.scrollTop = 0;
+  if (tab !== 'potions') diszAllapot(who).then(a => a && d.isConnected && draw());   // a zárak az aréna állásától függenek
 }
 function shopPage(who) {
   const scene = shopScene(), counter = el('div', 'shopbar'), purse = purseButton(who);
   const canvas = scene.querySelector('canvas'), frame = el('div', 'frame'), wares = el('canvas', 'wares');
-  wares.width = TW; wares.height = SHOP_H;
+  wares.width = TW * 3; wares.height = SHOP_H * 3;   // a nagyobb árucikkek élesek maradjanak
   canvas.replaceWith(frame); frame.append(canvas, wares);
-  const placed = stockShelves([...Object.keys(ITEMS), ...Object.keys(POTIONS)], SHELF_CARDS), g = wares.getContext('2d');
+  const placed = stockShelves(Object.keys(FELSZ), SHELF_CARDS), g = wares.getContext('2d');
   // a már megvett tárgy halványabb, zöld pipával
   const restock = () => {
-    purse.update(); g.clearRect(0, 0, TW, SHOP_H);
+    purse.update(); g.setTransform(3, 0, 0, 3, 0, 0); g.imageSmoothingEnabled = false; g.clearRect(0, 0, TW, SHOP_H);
     const owned = new Set(heroOf(who).owned);
     for (const { id, x, y } of placed) {
-      if (id.startsWith('lap:')) { paintShelfCard(g, x, y); continue; }
+      if (id.startsWith('lap:')) { g.save(); g.translate(x, y); g.scale(4 / 3, 4 / 3); paintShelfCard(g, 0, 0); g.restore(); continue; }
       const icon = POTIONS[id] ? potionIcon(id) : itemIcon(id);
-      g.globalAlpha = owned.has(id) ? .5 : 1; g.drawImage(icon, x, y); g.globalAlpha = 1;
-      if (owned.has(id)) { line(g, x + 11, y + 13, x + 13, y + 15, '#7aff6a'); line(g, x + 13, y + 15, x + 17, y + 11, '#7aff6a'); }
+      g.globalAlpha = owned.has(id) ? .5 : FELSZ[id] && felszZar(who, id) ? .35 : 1; g.drawImage(icon, x, y, 24, 24); g.globalAlpha = 1;
+      if (owned.has(id)) { line(g, x + 15, y + 18, x + 17, y + 20, '#7aff6a'); line(g, x + 17, y + 20, x + 22, y + 15, '#7aff6a'); }
     }
   };
   for (const { id, x, y } of placed) {
@@ -877,13 +892,13 @@ function shopPage(who) {
     b.setAttribute('aria-label', card ? 'Új kártyalap: pörgetés' : (POTIONS[id] || ITEMS[id]).name);
     if (card && !matchMedia('(prefers-reduced-motion: reduce)').matches)   // a lapok finoman felragyognak
       b.animate([{ boxShadow: '0 0 0 0 #ffd76600' }, { boxShadow: '0 0 8px 2px #ffd766aa' }, { boxShadow: '0 0 0 0 #ffd76600' }], { duration: 2400, iterations: Infinity, delay: -Math.random() * 2400 });
-    Object.assign(b.style, { left: `${x / TW * 100}%`, top: `${y / SHOP_H * 100}%`, width: `${16 / TW * 100}%`, height: `${18 / SHOP_H * 100}%` });
+    Object.assign(b.style, { left: `${x / TW * 100}%`, top: `${y / SHOP_H * 100}%`, width: `${22 / TW * 100}%`, height: `${24 / SHOP_H * 100}%` });
     frame.append(b);
   }
   const open = (tab, label) => pixelButton('sign', label, () => openShop(who, tab, restock));
   const disz = pixelButton('sign zarva', 'Díszek 🔒', () => openDisz(who, restock));
-  diszAllapot(who).then(a => { if (a?.nyitva) { disz.classList.remove('zarva'); disz.textContent = 'Díszek'; } });
-  counter.append(purse, open('potions', 'Bájitalok'), open('items', 'Felszerelés'), disz);
+  diszAllapot(who).then(a => { if (a) restock(); if (a?.nyitva) { disz.classList.remove('zarva'); disz.textContent = 'Díszek'; } });
+  counter.append(purse, open('items', 'Felszerelés'), disz);
   scene.prepend(counter);
   restock();
   return scene;

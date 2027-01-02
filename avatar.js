@@ -991,8 +991,59 @@ function heroStats(who) {
   total.dmg = (weapon?.dmg || 0) + (weapon?.type === 'bot' ? total.int : total.str);
   return { hero, level, base, bonus, total, free };
 }
+// ---------- az Aréna felszerelése: a tárgyak egy része a kártyacsatában is hat ----------
+// hely: fegyver | vedelem (pajzs vagy páncél) | kiegeszito (sapka vagy nyakék); kell: ennek az ellenfélnek a legyőzése nyitja meg; ar: tallér
+const FELSZ_HELY = { fegyver: 'Fegyver', vedelem: 'Védelem', kiegeszito: 'Kiegészítő' };
+const FELSZ_ELLEN = { mssa: 'MSSA-raj', mrsa: 'MRSA-banda', blast: 'Blasztok', covid: 'COVID-19 hullám', cre: 'CRE', ra: 'Rheumatoid arthritis', sle: 'SLE', colon: 'Colon tumor', all: 'T-ALL' };
+const FELSZ = {
+  kard: { hely: 'fegyver', ar: 1.5, fegyver: { seb: 1, toltes: 3 } },
+  rovidkard: { hely: 'fegyver', ar: 2, fegyver: { seb: 2, toltes: 2 } },
+  holdbot: { hely: 'fegyver', ar: 3, kell: 'mrsa', fegyver: { seb: 1, toltes: 2, fagy: true } },
+  pallos: { hely: 'fegyver', ar: 3, kell: 'blast', fegyver: { seb: 2, toltes: 3 } },
+  fejsze: { hely: 'fegyver', ar: 3, kell: 'covid', fegyver: { seb: 2, toltes: 2 }, pajzs: 2 },
+  darda: { hely: 'fegyver', ar: 4, kell: 'cre', fegyver: { seb: 3, toltes: 2 } },
+  tuzbot: { hely: 'fegyver', ar: 4.5, kell: 'ra', fegyver: { seb: 1, toltes: 2, mind: true } },
+  szekerce: { hely: 'fegyver', ar: 6, kell: 'sle', fegyver: { seb: 2, toltes: 4 } },
+  pajzs: { hely: 'vedelem', ar: 1.5, pajzs: 3 },
+  keresztes: { hely: 'vedelem', ar: 2, kell: 'mrsa', pajzs: 4 },
+  korpajzs: { hely: 'vedelem', ar: 3, kell: 'blast', pajzs: 5 },
+  pottyos: { hely: 'vedelem', ar: 3.5, kell: 'covid', pajzs: 3, kezdoSeb: 2 },
+  nagypajzs: { hely: 'vedelem', ar: 5, kell: 'ra', pajzs: 7 },
+  rozsdas: { hely: 'vedelem', ar: 1, elet: 2 },
+  vasvert: { hely: 'vedelem', ar: 2, elet: 4 },
+  sodrony: { hely: 'vedelem', ar: 3.5, kell: 'covid', tompit: 1 },
+  mellvert: { hely: 'vedelem', ar: 4, kell: 'cre', elet: 6 },
+  lovagivert: { hely: 'vedelem', ar: 6, kell: 'colon', elet: 5, pajzs: 3 },
+  szalma: { hely: 'kiegeszito', ar: 1.5, lap: 1 },
+  bohoc: { hely: 'kiegeszito', ar: 1.5, huzKor: 6 },
+  sisak: { hely: 'kiegeszito', ar: 2, pajzs: 2, elet: 1 },
+  varazskalap: { hely: 'kiegeszito', ar: 3.5, kell: 'blast', huzKor: 4 },
+  korona: { hely: 'kiegeszito', ar: 4, kell: 'cre', lap: 1, elet: 2 },
+  lovagisisak: { hely: 'kiegeszito', ar: 5, kell: 'sle', lap: 1, pajzs: 2 },
+  rubin: { hely: 'kiegeszito', ar: 1.5, elet: 3 },
+  kagylo: { hely: 'kiegeszito', ar: 2, gyogyKor: [3, 2] },
+  aranylanc: { hely: 'kiegeszito', ar: 2.5, kell: 'mrsa', gyogyKor: [2, 1] },
+  vaslanc: { hely: 'kiegeszito', ar: 2.5, kell: 'mssa', kezdoSeb: 3 },
+  zafir: { hely: 'kiegeszito', ar: 3.5, kell: 'covid', manaKor: 3 },
+  tuzlanc: { hely: 'kiegeszito', ar: 5, kell: 'all', kezdoSeb: 5 },
+};
+for (const [id, f] of Object.entries(FELSZ)) {
+  const w = f.fegyver, t = [];
+  if (w) t.push(w.mind ? `Körönként egyszer ${w.seb} sebzés minden ellenséges egységnek (${w.toltes}×)` : `Körönként egyszer ${w.seb} sebzés${w.fagy ? ' és fagyasztás' : ''} egy célpontra (${w.toltes}×)`);
+  if (f.elet) t.push(`+${f.elet} életerő`);
+  if (f.pajzs) t.push(`${f.pajzs} pajzspont`);
+  if (f.tompit) t.push(`az ellenséges egységek ${f.tompit}-gyel kisebbet ütnek a hősödre`);
+  if (f.lap) t.push(`+${f.lap} kezdőlap`);
+  if (f.huzKor) t.push(`minden ${f.huzKor}. körödben +1 lap`);
+  if (f.gyogyKor) t.push(`minden ${f.gyogyKor[0]}. körödben +${f.gyogyKor[1]} gyógyulás`);
+  if (f.manaKor) t.push(`az első ${f.manaKor} körödben +1 manna`);
+  if (f.kezdoSeb) t.push(`a harc elején ${f.kezdoSeb} sebzés az ellenfél hősének`);
+  const s = t.join(', ');
+  Object.assign(f, { szoveg: s[0].toUpperCase() + s.slice(1) });
+  ITEMS[id].price = f.ar; ITEMS[id].arena = f.szoveg;
+}
 const signed = v => v > 0 ? `+${v}` : `−${-v}`;
-const itemText = it => [...(it.dmg ? [`sebzés ${it.dmg}`] : []), ...Object.entries(it.b).map(([k, v]) => `${signed(v)} ${STATS[k].toLowerCase()}`)].join(', ');
+const itemText = it => it.arena ? it.arena : [...(it.dmg ? [`sebzés ${it.dmg}`] : []), ...Object.entries(it.b).map(([k, v]) => `${signed(v)} ${STATS[k].toLowerCase()}`)].join(', ');
 // 18×18-as tárgyikonok: forma szerint rajzolva, a tárgy színeivel
 const ICONS = {
   helm(g, it) { disc(g, 9, 8, 6, it.color); box(g, 3, 9, 13, 3, it.color); box(g, 3, 9, 13, 1, it.dark); box(g, 8, 9, 3, 7, it.color); box(g, 3, 12, 2, 4, it.color); box(g, 14, 12, 2, 4, it.color); box(g, 9, 0, 1, 3, '#c0303a'); dot(g, 6, 5, it.light); },

@@ -448,3 +448,5 @@ dialog.cards .cityback{position:absolute}
 .shopbar .sign.zarva{filter:grayscale(1);opacity:.6}
 .loot-item.zarva{filter:grayscale(1);opacity:.55}
 canvas.diszikon{width:48px;height:54px;image-rendering:pixelated}
+
+.loot.nagy{grid-template-columns:repeat(2,1fr)}.loot.nagy .loot-item{padding:10px 4px}.loot.nagy .loot-item strong{font-size:1.05rem}.loot.nagy .loot-item small{font-size:.74rem}
