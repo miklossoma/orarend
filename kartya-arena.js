@@ -42,7 +42,8 @@ const KARTYA_TAR = (() => {
   function osszevet(ki) {
     if (!szinkronos(ki)) return;
     const d = betolt(ki), held = walletState(ki).held, lapok = {}, gyoz = {};
-    for (const k of Object.keys(held)) { const [fajta, id] = k.split('|'); if (fajta === 'lap') lapok[id] = (lapok[id] || 0) + 1; else if (fajta === 'gyoz') gyoz[id] = (gyoz[id] || 0) + 1; }
+    for (const k of Object.keys(held)) { const [fajta, id] = k.split('|'); if (fajta === 'lap') lapok[id] = (lapok[id] || 0) + 1; else if (fajta === 'gyoz') gyoz[id] = (gyoz[id] || 0) + 1; else if (fajta === 'kihivas') (d.kihivas ||= {})[id] = 1; }
+    for (const id of Object.keys(d.kihivas || {})) if (!(`kihivas|${id}` in held)) record(ki, `kihivas|${id}`, 1);
     for (const l of Object.values(KARTYA.lapok).filter(l => l.gyujtheto)) {
       const alap = KARTYA.kezdo[l.id] || 0, van = lapok[l.id] || 0, uj = (d.gy[l.id] || 0) - alap - van;   // a még be nem jegyzett lapok
       for (let i = 1; i <= uj; i++) record(ki, `lap|${l.id}|regi${van + i}`, 1);
@@ -101,6 +102,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .hat-smaragd #sp .hatlap,.hat-smaragd .sorsolas .hatlap,.hatlap.minta-smaragd{background:radial-gradient(circle,#ffe79a 0 12%,#c9a44c 13% 17%,#0000 18%),repeating-linear-gradient(45deg,#ffffff1c 0 3px,#0000 3px 8px),linear-gradient(#1f8a62,#06332a)}
 .hat-ekg #sp .hatlap,.hat-ekg .sorsolas .hatlap,.hatlap.minta-ekg{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2050%2070%27%20preserveAspectRatio%3D%27none%27%3E%3Cpath%20d%3D%27M0%2036H14L18%2031L21%2036H23L27%2016L31%2052L34%2036H37L41%2030L45%2036H50%27%20fill%3D%27none%27%20stroke%3D%27%2368f898%27%20stroke-width%3D%272%27%20stroke-linejoin%3D%27round%27/%3E%3C/svg%3E") 0 0/100% 100% no-repeat,repeating-linear-gradient(0deg,#ffffff0d 0 1px,#0000 1px 9px),linear-gradient(#1c2c64,#080c26)}
 .hat-pecset #sp .hatlap,.hat-pecset .sorsolas .hatlap,.hatlap.minta-pecset{background:radial-gradient(circle,#8a2438 0 9%,#ffe79a 10% 16%,#c9882a 17% 25%,#ffd766 26% 28%,#0000 29%),repeating-conic-gradient(#ffd76633 0 8deg,#0000 8deg 22deg),linear-gradient(#8a1c38,#3a0818)}
+.ell.zarva{filter:grayscale(1)}
 .lap.ritka{border-color:#4aa3ff}.lap.epikus{border-color:#c466ff}.lap.legendas{border-color:#ffb42e}
 .lap .mk{position:absolute;left:6%;right:6%;top:6%;height:56%;display:flex;align-items:center;justify-content:center;font-size:36cqw;background:radial-gradient(#8f7fb8,#3a2d59);border-radius:6px}
 .lap .mk img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
@@ -422,6 +424,54 @@ p{max-width:520px;margin:0 auto 8px}
     KARTYA_TAR.ment(); diszFrissit(); diszek();
   }
 
+  // ---------- kihívások: ha már minden ellenfél elesett; két ellenfél egymás után, a hős életereje átjön ----------
+  const KIHIVASOK = [
+    { id: 'kettos', nev: 'Kettős fertőzés', par: ['mssa', 'mrsa'] },
+    { id: 'lazas', nev: 'Lázas ügyelet', par: ['blast', 'covid'] },
+    { id: 'immun', nev: 'Immunszupprimált beteg', par: ['cre', 'ra'] },
+    { id: 'neutro', nev: 'Neutropéniás láz', par: ['cre', 'all'] },
+    { id: 'vizit', nev: 'Nagyvizit', par: ['sle', 'colon'] }];
+  const KIH_GYOGYUL = 10;
+  let kihivas = null;   // { k, n: hányadik ellenfél, elet: ennyi életerővel indul }
+  const ellenfel = id => KARTYA.ellenfelek.findIndex(e => e.id === id);
+  const kihLista = () => KIHIVASOK.filter(k => k.par.every(id => ellenfel(id) >= 0 && ellenfel(id) < ellenDb));
+  function kihSorok(d, n) {
+    const nyitva = diszNyitva(d);
+    return `<h3>⚔️ Kihívások</h3><p>${nyitva ? `Két ellenfél egymás után. Az életerőd átjön a második harcra, és közben ${KIH_GYOGYUL}-et gyógyulsz.` : '🔒 Akkor nyílnak meg, ha minden ellenfelet legyőztél.'}</p>` +
+      kihLista().map(k => `<button class="g ell${nyitva ? '' : ' zarva'}" data-a="kihivas" data-id="${k.id}" ${nyitva && n === KARTYA.szabaly.pakli ? '' : 'disabled'}>${rajz(KARTYA.ellenfelek[ellenfel(k.par[0])].kep)}${rajz(KARTYA.ellenfelek[ellenfel(k.par[1])].kep)}<span>${k.nev}${d.kihivas?.[k.id] ? ' 🏆' : ''}<small>${k.par.map(id => KARTYA.ellenfelek[ellenfel(id)].nev).join(' → ')}</small></span></button>`).join('');
+  }
+  function kihIndul(id) {
+    const k = kihLista().find(k => k.id === id);
+    if (!k || !diszNyitva(KARTYA_TAR.betolt(ki))) return;
+    kihivas = { k, n: 0, elet: KARTYA.szabaly.hosElet };
+    harc(ellenfel(k.par[0]), true);
+  }
+  function kihTovabb() {
+    if (!kihivas) return menu();
+    harc(ellenfel(kihivas.k.par[kihivas.n]), true);
+  }
+  function kihVege(gy) {
+    const { k, n } = kihivas, kesz = gy && n === k.par.length - 1;
+    const t = document.createElement('div'); t.className = 'takaro';
+    let gombok = '';
+    if (kesz) {
+      const d = KARTYA_TAR.betolt(ki); (d.kihivas ||= {})[k.id] = 1; KARTYA_TAR.ment(); KARTYA_TAR.osszevet(ki);
+      t.innerHTML = `<h2>🏆 Kihívás teljesítve!</h2><p>${k.nev}</p>`;
+      kihivas = null;
+    } else if (gy) {
+      kihivas.n++; kihivas.elet = Math.min(KARTYA.szabaly.hosElet, A.j[0].elet + KIH_GYOGYUL);
+      const kov = KARTYA.ellenfelek[ellenfel(k.par[kihivas.n])];
+      t.innerHTML = `<h2>${kihivas.n}/${k.par.length} kész</h2><p>Következik: ${kov.nev}. ${kihivas.elet} életerővel indulsz.</p>`;
+      gombok = '<button class="g f" data-a="kih-tovabb">Tovább</button>';
+    } else {
+      t.innerHTML = `<h2>A kihívás most nem sikerült</h2><p>${k.nev}: elölről kezdheted.</p>`;
+      gombok = `<button class="g f" data-a="kihivas" data-id="${k.id}">Újra</button>`;
+      kihivas = null;
+    }
+    t.innerHTML += `<div class="sor"><button class="g" data-a="menu">Aréna</button>${gombok}</div>`;
+    kep.append(t);
+  }
+
   // ---------- menü ----------
   function menu() {
     if (opt?.bolt) return bolt();
@@ -440,7 +490,7 @@ p{max-width:520px;margin:0 auto 8px}
       return `<button class="g ell" data-a="harc" data-i="${i}" ${nyitva && n === KARTYA.szabaly.pakli ? '' : 'disabled'}>${rajz(e.kep)}<span>${e.nev}<small>${mi}</small></span></button>`;
     }).join('');
     kep.innerHTML = fej('🃏 Aréna', 'kilep', '<button class="g" data-a="sugo">?</button>') +
-      `<div class="gorget"><div class="lista">${d.var ? '<button class="g f" data-a="sorsol">🎁 Új lap vár rád – válassz!</button>' : ''}<button class="g f" data-a="gyujtemeny">📚 Gyűjtemény és pakli (${n}/${KARTYA.szabaly.pakli})</button>${n === KARTYA.szabaly.pakli ? '' : '<p>A harchoz állíts össze egy teljes paklit.</p>'}${sorok}</div></div>`;
+      `<div class="gorget"><div class="lista">${d.var ? '<button class="g f" data-a="sorsol">🎁 Új lap vár rád – válassz!</button>' : ''}<button class="g f" data-a="gyujtemeny">📚 Gyűjtemény és pakli (${n}/${KARTYA.szabaly.pakli})</button>${n === KARTYA.szabaly.pakli ? '' : '<p>A harchoz állíts össze egy teljes paklit.</p>'}${sorok}${kihSorok(d, n)}</div></div>`;
   }
   function sugo() {
     const t = document.createElement('div'); t.className = 'takaro';
@@ -479,14 +529,16 @@ p{max-width:520px;margin:0 auto 8px}
     KARTYA_TAR.ment();
   }
   // ---------- meccs ----------
-  function harc(i) {
+  function harc(i, folyik) {
+    if (!folyik) kihivas = null;
     jatekSzam++; mozog = {}; volt = null; sugoSzoveg = ''; ellen = KARTYA.ellenfelek[i]; valasztas = null; foglalt = false; hatter(ellen.hatter);   // ellenfelenként más táj a kőkör körül
     if (typeof stat === 'function') stat('csata-indul-' + ellen.id);
     A = MOTOR.uj({ paklik: [KARTYA_TAR.betolt(ki).pakli, ellen.pakli], elet: [KARTYA.szabaly.hosElet, ellen.elet], mag: Math.random() * 1e9 | 0 });
+    if (kihivas) A.j[0].elet = kihivas.elet;   // a maximum marad a teljes életerő, addig lehet gyógyulni
     kep.innerHTML = fej(ellen.nev, 'felad', '<button class="g" data-a="sugo">?</button>') +
       '<div class="meccs"><div class="hos" id="eh" data-hos="1"></div><div class="pakli" id="ep"></div><div class="tabla" id="et"></div><div id="koz"><div id="uzenet"></div><button class="g f" id="vege" data-a="vege">Kör vége</button><div id="info"></div></div><div class="pakli" id="sp"></div><div class="tabla" id="st"></div><div class="hos" id="sh" data-hos="0"></div><div id="kez"></div></div>';
     hosKeretek();
-    rajzol('Te kezdesz!');
+    rajzol(kihivas ? `${kihivas.k.nev}: ${kihivas.n + 1}. ellenfél` : 'Te kezdesz!');
   }
   const celE = c => c.hos !== undefined ? $(`[data-hos="${c.hos}"]`) : $(`[data-u="${c.u}"]`);
   function celok() {
@@ -632,6 +684,7 @@ p{max-width:520px;margin:0 auto 8px}
     const gy = A.gyoztes === 0, i = KARTYA.ellenfelek.indexOf(ellen);
     let jutalmazva = true;
     if (typeof stat === 'function') stat(`csata-${gy ? 'nyert' : A.gyoztes === -1 ? 'dontetlen' : 'vesztett'}-${ellen.id}`);
+    if (kihivas) return kihVege(gy);   // kihívásban nem jár lap
     if (gy) {
       const d = KARTYA_TAR.betolt(ki), eddig = d.legyozott[ellen.id] || 0;
       d.legyozott[ellen.id] = eddig + 1; KARTYA_TAR.ment(); KARTYA_TAR.osszevet(ki);
@@ -720,6 +773,8 @@ p{max-width:520px;margin:0 auto 8px}
       if (a === 'sorsol') return sorsKepernyo(null);
       if (a === 'gyujtemeny') return gyujtemeny();
       if (a === 'diszek') return diszek();
+      if (a === 'kihivas') return kihIndul(g.dataset.id);
+      if (a === 'kih-tovabb') return kihTovabb();
       if (a.startsWith('disz-')) return diszMuvelet(a, g.dataset.id);
       if (a === 'porget') return porget();
       if (a === 'auto') { kiegeszit(); return gyujtemeny(); }
