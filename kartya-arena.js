@@ -158,7 +158,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 }
 /* hatás vége */
 /* meccs */
-.meccs{display:grid;flex:1;min-height:0;gap:4px;padding:4px 6px calc(4px + var(--pb,env(safe-area-inset-bottom,0px)));grid-template:"eh eh" auto "ep et" 1fr "koz koz" auto "sp st" 1fr "sh sh" auto "sp kez" 1fr / 48px 1fr}
+.meccs{touch-action:none;-webkit-touch-callout:none;display:grid;flex:1;min-height:0;gap:4px;padding:4px 6px calc(4px + var(--pb,env(safe-area-inset-bottom,0px)));grid-template:"eh eh" auto "ep et" 1fr "koz koz" auto "sp st" 1fr "sh sh" auto "sp kez" 1fr / 48px 1fr}
 .hos{display:flex;align-items:center;gap:10px;justify-content:center;border-radius:12px;background:#0b0816b8;border:2px solid #6a5a8c;padding:4px 10px;white-space:nowrap;overflow:hidden}
 .felsz{display:flex;gap:3px;justify-content:center}.targy{position:relative;width:26px;height:26px;padding:1px;border:1px solid #c9a44c88;border-radius:6px;background:#0008;flex:none}.targy img,.meccs .targy img{display:block;margin:auto;width:20px;height:20px;object-fit:contain;image-rendering:pixelated}.targy i{position:absolute;right:-3px;bottom:-4px;font:700 10px/13px system-ui;font-style:normal;min-width:13px;border-radius:7px;background:#8a1c2c;color:#fff}.targy.mehet{border-color:#6dff8f;box-shadow:0 0 6px #6dff8f}.targy.ures{opacity:.4}.targy.kivalasztott{border-color:#ffd766;box-shadow:0 0 8px #ffd766}.paj{color:#9fd8ff}.felszlista .ell img{width:48px;height:48px;image-rendering:pixelated}.felszlista .visel{border-color:#6dff8f;background:#2e4a3a}
 .hos img{height:34px;width:34px;object-fit:contain;image-rendering:pixelated}
@@ -840,7 +840,8 @@ ${diak ? '' : '<p>Felszerelés: a Shopban vett tárgyakból helyenként egyet vi
     }
     if (!A || foglalt || A.gyoztes !== null) return;
     const t = e.target.closest('[data-f]');
-    if (t) {   // saját fegyver: célpontot lehet választani; más tárgy: csak a leírása
+    if (t && !(t.dataset.f === '1' && $('#eh').classList.contains('cel'))) {   // célzáskor az ellenfél tárgyai is a hősnek számítanak
+      // saját fegyver: célpontot lehet választani; más tárgy: csak a leírása
       const id = t.dataset.t, s = +t.dataset.f;
       if (s === 0 && FELSZ[id].fegyver && MOTOR.fegyverCelok(A).length) valasztas = valasztas?.f ? null : { f: true, id };
       else valasztas = valasztas?.t === id && valasztas.s === s ? null : { t: id, s };
@@ -858,7 +859,18 @@ ${diak ? '' : '<p>Felszerelés: a Shopban vett tárgyakból helyenként egyet vi
     else valasztas = null;
     rajzol();
   }
-  root.addEventListener('click', koppint);
+  // A harctéren a böngésző "kattintása" helyett mi figyeljük az érintést: ha az ujj koppintás közben kicsit elcsúszik,
+  // a böngésző nem küld kattintást, és a lap látszólag nem reagál.
+  const CSUSZAS = 45;   // ennyi képpontig még koppintásnak számít
+  let nyomas = null, elintezve = 0;
+  root.addEventListener('pointerdown', e => { nyomas = e.isPrimary && e.button === 0 && e.target.closest('.meccs') ? { x: e.clientX, y: e.clientY, cel: e.target } : null; });
+  root.addEventListener('pointercancel', () => { nyomas = null; });
+  root.addEventListener('pointerup', e => {
+    const n = nyomas; nyomas = null;
+    if (!n || !e.isPrimary || !n.cel.isConnected || Math.hypot(e.clientX - n.x, e.clientY - n.y) > CSUSZAS) return;
+    elintezve = Date.now(); koppint({ target: n.cel });
+  });
+  root.addEventListener('click', e => { if (!(e.detail && Date.now() - elintezve < 400)) koppint(e); });
   diszFrissit();
   menu();
   return () => { el = false; jatekSzam++; };
